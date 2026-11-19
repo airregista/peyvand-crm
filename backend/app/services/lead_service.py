@@ -3,6 +3,7 @@ import uuid
 from typing import Optional
 from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -195,7 +196,14 @@ class LeadService:
             custom_fields=payload.custom_fields,
         )
         self.db.add(lead)
-        await self.db.commit()
+        try:
+            await self.db.commit()
+        except IntegrityError as exc:
+            await self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="این شماره موبایل در سبد بازیافت موجود است؛ رکورد قبلی را بازیابی کنید یا شماره دیگری وارد کنید.",
+            ) from exc
         await self.db.refresh(lead)
 
         try:

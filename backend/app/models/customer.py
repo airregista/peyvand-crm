@@ -1,6 +1,6 @@
 import uuid
 from typing import List, Optional, TYPE_CHECKING
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import ForeignKey, Index, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -56,6 +56,16 @@ class Company(Base, TimestampMixin, SoftDeleteMixin):
 class Customer(Base, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "customers"
 
+    __table_args__ = (
+        # با 0002 هم‌نام است تا autogenerate متادیتا و DB را «هم‌خوان» ببیند (FR-007a)
+        Index(
+            "ix_customers_phone_active",
+            "phone",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+    )
+
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         primary_key=True,
@@ -66,11 +76,12 @@ class Customer(Base, TimestampMixin, SoftDeleteMixin):
         nullable=False,
         index=True,
     )
+    # بدون index=True: ایندکس سراسری phone حذف شده (0003) و ایندکس پارشیال
+    # فعال‌ها (ix_customers_phone_active) پوشش جست‌وجو را می‌دهد — وگرنه
+    # autogenerate مدام پیشنهاد بازسازی ایندکس سراسری را می‌دهد.
     phone: Mapped[str] = mapped_column(
         String(20),
-        unique=True,
         nullable=False,
-        index=True,
     )
     email: Mapped[str | None] = mapped_column(
         String(255),
