@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 from app.core.config import settings
@@ -9,11 +10,13 @@ from app.models.deal import CurrencyCode, Deal, DealStatus, Pipeline, PipelineSt
 from app.models.lead import Lead, LeadPriority, LeadStatus
 from app.models.user import User, UserRole
 
+logger = logging.getLogger(__name__)
+
 
 async def seed_data():
     if settings.ENVIRONMENT == "production":
         raise SystemExit("Refusing to seed demo users into a production database")
-    print("[Seed] Starting Peyvand CRM database seeding...")
+    logger.info("Seed: starting Peyvand CRM database seeding...")
     async with AsyncSessionLocal() as db:
         # 1. Seed Users
         users_seed = [
@@ -54,7 +57,7 @@ async def seed_data():
                 )
                 db.add(user)
                 await db.flush()
-                print(f"[Seed] Created User: {user.full_name} ({user.phone})")
+                logger.info("Seed: created User: %s (%s)", user.full_name, user.phone)
             created_users[u_data["role"]] = user
 
         admin = created_users[UserRole.ADMIN]
@@ -88,7 +91,7 @@ async def seed_data():
                 db.add(stage)
                 created_stages.append(stage)
             await db.flush()
-            print(f"[Seed] Created Default Pipeline with 4 stages.")
+            logger.info("Seed: created default pipeline with 4 stages.")
         else:
             res_stages = await db.execute(select(PipelineStage).where(PipelineStage.pipeline_id == pipeline.id))
             created_stages = res_stages.scalars().all()
@@ -106,7 +109,7 @@ async def seed_data():
             )
             db.add(company)
             await db.flush()
-            print(f"[Seed] Created Company: {company.name}")
+            logger.info("Seed: created Company: %s", company.name)
 
         # 4. Seed Customers
         res_cust = await db.execute(select(Customer).where(Customer.phone == "09122222222"))
@@ -134,7 +137,7 @@ async def seed_data():
                 author_id=agent.id,
             )
             db.add(t)
-            print(f"[Seed] Created Customer: {customer1.name}")
+            logger.info("Seed: created Customer: %s", customer1.name)
 
         # 5. Seed Deals
         if created_stages and customer1:
@@ -153,7 +156,7 @@ async def seed_data():
                     last_activity_at=datetime.now(timezone.utc),
                 )
                 db.add(deal)
-                print(f"[Seed] Created Deal: {deal.title} (185,000,000 تومان)")
+                logger.info("Seed: created Deal: %s (185,000,000 تومان)", deal.title)
 
         # 6. Seed Leads
         leads_seed = [
@@ -188,7 +191,7 @@ async def seed_data():
                     assigned_to_id=agent.id,
                 )
                 db.add(lead)
-                print(f"[Seed] Created Lead: {lead.full_name}")
+                logger.info("Seed: created Lead: %s", lead.full_name)
 
         # 7. Seed Activities
         if customer1:
@@ -203,7 +206,7 @@ async def seed_data():
             db.add(act)
 
         await db.commit()
-        print("[Seed] Successfully completed database seeding for Peyvand CRM!")
+        logger.info("Seed: successfully completed database seeding for Peyvand CRM!")
 
 
 if __name__ == "__main__":

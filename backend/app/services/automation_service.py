@@ -1,3 +1,4 @@
+import logging
 import uuid
 from typing import Any, Dict, List
 from fastapi import HTTPException
@@ -5,6 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.automation import AutomationRule
+
+logger = logging.getLogger(__name__)
 
 # Exact strings fired by services (lead_service.py:188, deal_service.py:222/268/310).
 # Frontend automation builder must use these values; schema validates against them.
@@ -25,7 +28,7 @@ class AutomationEngine:
         self, event_trigger: str, entity_data: Dict[str, Any], depth: int = 1
     ) -> List[Dict[str, Any]]:
         if depth > self.MAX_DEPTH:
-            print(f"[Automation Safeguard] Recursion depth {depth} exceeded max {self.MAX_DEPTH}. Aborting.")
+            logger.warning("Automation Safeguard: recursion depth %s exceeded max %s. Aborting.", depth, self.MAX_DEPTH)
             return []
 
         # Find active rules matching this trigger
@@ -95,11 +98,11 @@ class AutomationEngine:
                     )
                 else:
                     # Action types not implemented yet must not be reported as executed
-                    print(f"[Automation] Unsupported action type skipped: {action_type}")
+                    logger.warning("Automation: unsupported action type skipped: %s", action_type)
                 await arq_redis.aclose()
                 if action_type in ("send_sms", "send_email"):
                     executed.append(action_type)
-            except Exception as exc:
+            except Exception:
                 # Error boundary: one failed dispatch never breaks the triggering request
-                print(f"[Automation] ARQ dispatch failed for {action_type}: {exc}")
+                logger.exception("Automation: ARQ dispatch failed for %s", action_type)
         return executed

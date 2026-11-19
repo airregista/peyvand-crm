@@ -186,8 +186,10 @@ class LeadService:
                 "assigned_to_id": str(lead.assigned_to_id) if lead.assigned_to_id else None,
             }
             await AutomationEngine(self.db).execute_event("on_lead_created", lead_data)
-        except Exception as e:
-            pass
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "automation event on_lead_created failed for lead payload keys=%s", list(lead_data.keys()),
+            )
 
         res = await self.db.execute(
             select(Lead).where(Lead.id == lead.id).options(selectinload(Lead.assigned_to))

@@ -1,3 +1,5 @@
+import logging
+import uuid as uuid_mod
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -18,6 +20,12 @@ from app.api.trash import router as trash_router
 from app.api.automations import router as automations_router
 from app.api.ai_agent import router as ai_router
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+logger = logging.getLogger("peyvand")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -30,10 +38,10 @@ async def lifespan(app: FastAPI):
             raise RuntimeError("SECRET_KEY must be at least 32 characters in production")
         if settings.DEV_OTP_BYPASS:
             raise RuntimeError("DEV_OTP_BYPASS must never be enabled in production")
-    print(f"[*] CRM Backend booting up in [{settings.ENVIRONMENT}] mode...")
+    logger.info("CRM Backend booting up in [%s] mode...", settings.ENVIRONMENT)
     yield
     # Shutdown
-    print("[*] CRM Backend shutting down...")
+    logger.info("CRM Backend shutting down...")
     await close_redis()
 
 
@@ -52,6 +60,15 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Correlation handle for support: the request ID travels in the response header
+# only — per-request logging would need contextvars (deliberately out of scope).
+@app.middleware("http")
+async def request_id_middleware(request: Request, call_next):
+    rid = uuid_mod.uuid4().hex[:12]
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = rid
+    return response
 
 # API Routers
 app.include_router(auth_router, prefix="/api/v1")
@@ -112,8 +129,12 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    # Log uncaught exception safely
+    # Log uncaught exception safely — traceback must reach the logs (audit CORRECTNESS-08)
+    logger.exception(
+        "Unhandled exception on %s %s: %s",
+        request.method, request.url.path, exc,
+    )
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={"detail": "خطای داخلی سرور رخ داده است. لطفاً با پشتیبانی تماس بگیرید."}
+        content={"detail": "خطای داخلی سرور رخ داده است. لطفاً با پشتیبانی تماس بگیرید."},
     )

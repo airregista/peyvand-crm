@@ -1,24 +1,27 @@
 import asyncio
+import logging
 import uuid
 from typing import Any, Dict
+
+logger = logging.getLogger(__name__)
 
 
 async def send_sms_task(ctx: Dict[str, Any], phone: str, message: str) -> Dict[str, Any]:
     # Mock SMS dispatch in sandbox mode — never log full recipient or message body
-    print(f"[ARQ Worker - SMS] Dispatching to {phone[:4]}****")
+    logger.info("ARQ Worker - SMS: dispatching to %s****", phone[:4])
     await asyncio.sleep(0.1)
     return {"status": "sent", "phone": phone}
 
 
 async def send_email_task(ctx: Dict[str, Any], email: str, subject: str, message: str) -> Dict[str, Any]:
     # Mock Email dispatch in sandbox mode — never log recipient address or body
-    print(f"[ARQ Worker - Email] Dispatching to <recipient omitted> ({subject[:30]})")
+    logger.info("ARQ Worker - Email: dispatching to <recipient omitted> (%s)", subject[:30])
     await asyncio.sleep(0.1)
     return {"status": "sent", "email": email}
 
 
 async def dispatch_campaign_batch(ctx: Dict[str, Any], campaign_id_str: str) -> Dict[str, Any]:
-    print(f"[ARQ Worker] Processing Campaign dispatch batch for ID: {campaign_id_str}")
+    logger.info("ARQ Worker: processing campaign dispatch batch for ID: %s", campaign_id_str)
     import uuid as uuid_mod
     from sqlalchemy import select
     from app.core.database import AsyncSessionLocal
@@ -54,8 +57,8 @@ async def dispatch_campaign_batch(ctx: Dict[str, Any], campaign_id_str: str) -> 
             if c2:
                 c2.status = CampaignStatus.FAILED
                 await db.commit()
-            print(f"[ARQ Worker] Campaign {campaign_id_str} dispatch FAILED: {exc}")
+            logger.error("ARQ Worker: campaign %s dispatch FAILED: %s", campaign_id_str, exc)
             return {"status": "failed", "campaign_id": campaign_id_str}
 
-    print(f"[ARQ Worker] Campaign {campaign_id_str} dispatch completed successfully.")
+    logger.info("ARQ Worker: campaign %s dispatch completed successfully.", campaign_id_str)
     return {"status": "completed", "campaign_id": campaign_id_str}

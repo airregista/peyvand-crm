@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import logging
 import uuid
 from typing import List, Optional
 from fastapi import HTTPException, status
@@ -30,6 +31,16 @@ def ensure_utc(dt: datetime) -> datetime:
 class DealService:
     def __init__(self, db: AsyncSession):
         self.db = db
+
+    async def _fire_deal_event(self, event_trigger: str, deal_data: dict) -> None:
+        # One failed automation dispatch never breaks the triggering request (FR boundary)
+        try:
+            from app.services.automation_service import AutomationEngine
+            await AutomationEngine(self.db).execute_event(event_trigger, deal_data)
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "automation event %s failed for deal payload keys=%s", event_trigger, list(deal_data.keys()),
+            )
 
     async def get_or_create_default_pipeline(self) -> Pipeline:
         # FR-006a: prefer explicit default; multiple defaults → deterministic (lowest id)
@@ -208,20 +219,15 @@ class DealService:
         await self.db.commit()
         await self.db.refresh(deal)
 
-        try:
-            from app.services.automation_service import AutomationEngine
-            deal_data = {
-                "id": str(deal.id),
-                "title": deal.title,
-                "customer_id": str(deal.customer_id),
-                "stage_id": str(deal.stage_id) if deal.stage_id else None,
-                "value": float(deal.value),
-                "status": deal.status.value if hasattr(deal.status, "value") else str(deal.status),
-                "owner_id": str(deal.owner_id),
-            }
-            await AutomationEngine(self.db).execute_event("on_deal_created", deal_data)
-        except Exception:
-            pass
+        await self._fire_deal_event("on_deal_created", {
+            "id": str(deal.id),
+            "title": deal.title,
+            "customer_id": str(deal.customer_id),
+            "stage_id": str(deal.stage_id) if deal.stage_id else None,
+            "value": float(deal.value),
+            "status": deal.status.value if hasattr(deal.status, "value") else str(deal.status),
+            "owner_id": str(deal.owner_id),
+        })
 
         res = await self.db.execute(
             select(Deal)
@@ -254,20 +260,15 @@ class DealService:
         deal.last_activity_at = datetime.now(timezone.utc)
         await self.db.commit()
 
-        try:
-            from app.services.automation_service import AutomationEngine
-            deal_data = {
-                "id": str(deal.id),
-                "title": deal.title,
-                "customer_id": str(deal.customer_id),
-                "stage_id": str(deal.stage_id) if deal.stage_id else None,
-                "value": float(deal.value),
-                "status": deal.status.value if hasattr(deal.status, "value") else str(deal.status),
-                "owner_id": str(deal.owner_id),
-            }
-            await AutomationEngine(self.db).execute_event("on_deal_stage_changed", deal_data)
-        except Exception:
-            pass
+        await self._fire_deal_event("on_deal_stage_changed", {
+            "id": str(deal.id),
+            "title": deal.title,
+            "customer_id": str(deal.customer_id),
+            "stage_id": str(deal.stage_id) if deal.stage_id else None,
+            "value": float(deal.value),
+            "status": deal.status.value if hasattr(deal.status, "value") else str(deal.status),
+            "owner_id": str(deal.owner_id),
+        })
 
         loaded_res = await self.db.execute(
             select(Deal)
@@ -296,20 +297,15 @@ class DealService:
         deal.last_activity_at = datetime.now(timezone.utc)
         await self.db.commit()
 
-        try:
-            from app.services.automation_service import AutomationEngine
-            deal_data = {
-                "id": str(deal.id),
-                "title": deal.title,
-                "customer_id": str(deal.customer_id),
-                "stage_id": str(deal.stage_id) if deal.stage_id else None,
-                "value": float(deal.value),
-                "status": deal.status.value if hasattr(deal.status, "value") else str(deal.status),
-                "owner_id": str(deal.owner_id),
-            }
-            await AutomationEngine(self.db).execute_event("on_deal_stage_changed", deal_data)
-        except Exception:
-            pass
+        await self._fire_deal_event("on_deal_stage_changed", {
+            "id": str(deal.id),
+            "title": deal.title,
+            "customer_id": str(deal.customer_id),
+            "stage_id": str(deal.stage_id) if deal.stage_id else None,
+            "value": float(deal.value),
+            "status": deal.status.value if hasattr(deal.status, "value") else str(deal.status),
+            "owner_id": str(deal.owner_id),
+        })
 
         loaded_res = await self.db.execute(
             select(Deal)

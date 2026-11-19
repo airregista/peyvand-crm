@@ -1,9 +1,12 @@
 import json
+import logging
 import secrets
 from fastapi import HTTPException, status
 from redis.asyncio import Redis
 
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 class OtpService:
@@ -42,7 +45,7 @@ class OtpService:
         # 4. Mock SMS dispatch (sandbox logging)
         # Never log the code itself: logs are a code-distribution channel (audit SEC-01)
         masked = phone[:4] + "****" + phone[-2:] if len(phone) >= 6 else "***"
-        print(f"[SMS Gateway Mock] OTP dispatched to {masked} (TTL: {settings.OTP_TTL_SECONDS}s)")
+        logger.info("SMS Gateway Mock: OTP dispatched to %s (TTL: %ss)", masked, settings.OTP_TTL_SECONDS)
 
         return code
 

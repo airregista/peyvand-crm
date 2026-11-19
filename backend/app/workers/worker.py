@@ -1,3 +1,5 @@
+import logging
+
 from arq.connections import RedisSettings
 from app.core.config import settings
 from app.workers.tasks import (
@@ -6,13 +8,15 @@ from app.workers.tasks import (
     send_sms_task,
 )
 
+logger = logging.getLogger(__name__)
+
 
 async def startup(ctx: dict) -> None:
-    print("[Worker] ARQ worker started successfully.")
+    logger.info("ARQ worker started successfully.")
 
 
 async def shutdown(ctx: dict) -> None:
-    print("[Worker] ARQ worker shutting down.")
+    logger.info("ARQ worker shutting down.")
 
 
 class WorkerSettings:
