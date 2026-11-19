@@ -18,6 +18,7 @@ from app.schemas.deal import (
     DealUpdate,
     PipelineBoardResponse,
 )
+from app.utils.csv_sanitize import sanitize_csv_cell
 from app.services.deal_service import DealService
 
 router = APIRouter(prefix="/deals", tags=["Deals & Pipelines"])
@@ -70,14 +71,14 @@ async def export_deals_csv(
         stage_name = d.stage.title if d.stage else ""
         owner_name = d.owner.full_name if d.owner else ""
         writer.writerow([
-            d.title,
-            cust_name,
-            stage_name,
+            sanitize_csv_cell(d.title),
+            sanitize_csv_cell(cust_name),
+            sanitize_csv_cell(stage_name),
             float(d.value) if d.value is not None else 0.0,
             d.currency.value if hasattr(d.currency, "value") else str(d.currency),
             status_labels.get(d.status, str(d.status)),
-            d.lost_reason_category or "",
-            owner_name,
+            sanitize_csv_cell(d.lost_reason_category or ""),
+            sanitize_csv_cell(owner_name),
             d.created_at.strftime("%Y-%m-%d %H:%M") if d.created_at else "",
         ])
 

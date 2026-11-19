@@ -13,6 +13,7 @@ from app.core.database import get_db
 from app.models.customer import Company, Customer, CustomerTimeline
 from app.models.user import User, UserRole
 from app.schemas.common import PaginatedResponse
+from app.utils.csv_sanitize import sanitize_csv_cell
 from app.utils.normalize import normalize_phone
 from app.schemas.customer import (
     CompanyCreate,
@@ -54,12 +55,12 @@ async def export_customers_csv(
         comp_name = c.company.name if c.company else ""
         owner_name = c.owner.full_name if c.owner else ""
         writer.writerow([
-            c.name,
-            c.phone,
-            c.email or "",
-            comp_name,
-            c.source or "",
-            owner_name,
+            sanitize_csv_cell(c.name),
+            sanitize_csv_cell(c.phone),
+            sanitize_csv_cell(c.email or ""),
+            sanitize_csv_cell(comp_name),
+            sanitize_csv_cell(c.source or ""),
+            sanitize_csv_cell(owner_name),
             c.created_at.strftime("%Y-%m-%d %H:%M") if c.created_at else "",
         ])
 
@@ -96,7 +97,13 @@ async def import_customers_csv(
     current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.SALES_MANAGER])),
 ):
     """Bulk import customers from CSV with deduplication and company linkage."""
-    content = await file.read()
+    MAX_IMPORT_BYTES = 5 * 1024 * 1024  # 5MB CSV cap (audit SEC-07)
+    content = await file.read(MAX_IMPORT_BYTES + 1)
+    if len(content) > MAX_IMPORT_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="حجم فایل CSV بیش از حد مجاز (۵ مگابایت) است.",
+        )
     decoded = None
     for encoding in ("utf-8-sig", "utf-8", "cp1256"):
         try:

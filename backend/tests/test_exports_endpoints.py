@@ -11,13 +11,12 @@ pytestmark = pytest.mark.db
 async def test_customers_export_bom_and_formula_name(
     client, db_session_commit, seeded_users, manager_headers, cleanup
 ):
-    """Seeded name starting with '=' pins CURRENT raw-cell behavior — plan 011 (CSV
-    injection sanitizer) will flip this assertion when it lands."""
+    """Formula-named customer is prefixed on export — sanitizer landed (plan 011)."""
     from app.models.customer import Customer
 
     suffix = uuid_mod.uuid4().hex[:8]
     cust = Customer(
-        name="=SUM(A1)" + suffix,  # formula metachar, exported raw today
+        name="=SUM(A1)" + suffix,  # formula metachar, must be neutralized
         phone="0936" + suffix,
         owner_id=seeded_users["manager"].id,
     )
@@ -30,7 +29,7 @@ async def test_customers_export_bom_and_formula_name(
     assert res.status_code == 200
     assert res.content.startswith(b"\xef\xbb\xbf")  # single utf-8-sig BOM
     assert not res.content.startswith(b"\xef\xbb\xbf\xef\xbb\xbf")
-    assert ("=SUM(A1)" + suffix).encode("utf-8") in res.content
+    assert ("'=SUM(A1)" + suffix).encode("utf-8") in res.content
 
 
 @pytest.mark.asyncio

@@ -14,6 +14,7 @@ from app.models.customer import Customer
 from app.models.lead import Lead, LeadPriority, LeadStatus
 from app.models.user import User, UserRole
 from app.schemas.common import PaginatedResponse
+from app.utils.csv_sanitize import sanitize_csv_cell
 from app.utils.normalize import normalize_phone
 from app.schemas.lead import (
     LeadConvertRequest,
@@ -66,14 +67,14 @@ async def export_leads_csv(
     for l in leads:
         assigned_name = l.assigned_to.full_name if l.assigned_to else "تخصیص‌نیافته"
         writer.writerow([
-            l.full_name,
-            l.phone,
-            l.email or "",
-            l.company_name or "",
-            l.source or "",
+            sanitize_csv_cell(l.full_name),
+            sanitize_csv_cell(l.phone),
+            sanitize_csv_cell(l.email or ""),
+            sanitize_csv_cell(l.company_name or ""),
+            sanitize_csv_cell(l.source or ""),
             status_labels.get(l.status, str(l.status)),
             priority_labels.get(l.priority, str(l.priority)),
-            assigned_name,
+            sanitize_csv_cell(assigned_name),
             l.created_at.strftime("%Y-%m-%d %H:%M") if l.created_at else "",
         ])
 
@@ -111,7 +112,13 @@ async def import_leads_csv(
     service: LeadService = Depends(get_lead_service),
 ):
     """Bulk import leads from CSV with deduplication and phone format checks."""
-    content = await file.read()
+    MAX_IMPORT_BYTES = 5 * 1024 * 1024  # 5MB CSV cap (audit SEC-07)
+    content = await file.read(MAX_IMPORT_BYTES + 1)
+    if len(content) > MAX_IMPORT_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="حجم فایل CSV بیش از حد مجاز (۵ مگابایت) است.",
+        )
     decoded = None
     for encoding in ("utf-8-sig", "utf-8", "cp1256"):
         try:
