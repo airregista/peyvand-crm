@@ -49,7 +49,7 @@ class DealUpdate(BaseModel):
 
 class DealStageTransition(BaseModel):
     stage_id: uuid.UUID
-    status: Optional[DealStatus] = DealStatus.OPEN
+    status: Optional[DealStatus] = None
     lost_reason_category: Optional[str] = None
     lost_reason_notes: Optional[str] = None
 
