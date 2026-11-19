@@ -1,6 +1,7 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
+from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.models.activity import Activity, ActivityType
 from app.models.customer import Company, Customer, CustomerTimeline
@@ -10,6 +11,8 @@ from app.models.user import User, UserRole
 
 
 async def seed_data():
+    if settings.ENVIRONMENT == "production":
+        raise SystemExit("Refusing to seed demo users into a production database")
     print("[Seed] Starting Peyvand CRM database seeding...")
     async with AsyncSessionLocal() as db:
         # 1. Seed Users

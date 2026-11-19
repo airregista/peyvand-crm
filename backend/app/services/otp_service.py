@@ -26,7 +26,7 @@ class OtpService:
 
         # 2. Generate 5-digit OTP
         # In dev mode, deterministic code for standard test accounts or random 5-digit
-        if settings.ENVIRONMENT == "development" and phone in ["09121234567", "09129876543", "09121111111"]:
+        if settings.DEV_OTP_BYPASS and phone in ["09121234567", "09129876543", "09121111111"]:
             code = "12345"
         else:
             code = str(secrets.randbelow(90000) + 10000)  # CSPRNG; 5-digit, same distribution as before

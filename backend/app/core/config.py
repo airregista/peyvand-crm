@@ -6,6 +6,9 @@ from typing import List
 class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     SECRET_KEY: str = "crm-super-secret-dev-key-change-in-production-min-32-chars"
+    # Explicit opt-in for the fixed dev OTP code (12345) on seeded phones.
+    # Never enable in production; guarded at boot (main.py).
+    DEV_OTP_BYPASS: bool = False
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7

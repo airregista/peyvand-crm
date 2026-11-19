@@ -22,6 +22,14 @@ from app.api.ai_agent import router as ai_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
+    # Fail fast on insecure production configuration (audit SEC-03/04)
+    if settings.ENVIRONMENT == "production":
+        if settings.SECRET_KEY == "crm-super-secret-dev-key-change-in-production-min-32-chars":
+            raise RuntimeError("SECRET_KEY must be set to a real secret in production (default key refused at boot)")
+        if len(settings.SECRET_KEY) < 32:
+            raise RuntimeError("SECRET_KEY must be at least 32 characters in production")
+        if settings.DEV_OTP_BYPASS:
+            raise RuntimeError("DEV_OTP_BYPASS must never be enabled in production")
     print(f"[*] CRM Backend booting up in [{settings.ENVIRONMENT}] mode...")
     yield
     # Shutdown
