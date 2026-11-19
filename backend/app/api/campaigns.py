@@ -52,10 +52,19 @@ async def create_campaign(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.SALES_MANAGER])),
 ):
-    # Calculate initial recipient count
-    cust_cnt = (
-        await db.execute(select(func.count(Customer.id)).where(Customer.deleted_at.is_(None)))
-    ).scalar() or 0
+    # Honor target_filter.target_type like preview-count does (audit CORRECTNESS-04)
+    target_type = "customers"
+    if isinstance(payload.target_filter, dict):
+        target_type = payload.target_filter.get("target_type", "customers")
+
+    if target_type == "leads":
+        cust_cnt = (
+            await db.execute(select(func.count(Lead.id)).where(Lead.deleted_at.is_(None)))
+        ).scalar() or 0
+    else:
+        cust_cnt = (
+            await db.execute(select(func.count(Customer.id)).where(Customer.deleted_at.is_(None)))
+        ).scalar() or 0
 
     campaign = Campaign(
         title=payload.title,
@@ -85,9 +94,19 @@ async def launch_campaign(
     if not campaign:
         raise HTTPException(status_code=404, detail="کمپین یافت نشد.")
 
+    if campaign.status != CampaignStatus.DRAFT:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="فقط کمپین‌های پیش‌نویس قابل ارسال هستند.",
+        )
+
     # Principle IV / Contracts §6.1: dispatch via ARQ; on queue failure revert to draft + 503
     from arq import create_pool
     from arq.connections import RedisSettings
+
+    # Commit SENDING before enqueue so the worker's terminal-state guard cannot be raced by a later commit
+    campaign.status = CampaignStatus.SENDING
+    await db.commit()
 
     try:
         arq_redis = await create_pool(
@@ -105,8 +124,6 @@ async def launch_campaign(
             detail="خطا در برقراری ارتباط با صف پردازش پیام‌ها. وضعیت کمپین در حالت پیش‌نویس باقی ماند.",
         )
 
-    campaign.status = CampaignStatus.SENDING
-    await db.commit()
     await db.refresh(campaign)
 
     return CampaignResponse.model_validate(campaign)

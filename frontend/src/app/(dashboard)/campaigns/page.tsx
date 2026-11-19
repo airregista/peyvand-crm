@@ -132,6 +132,18 @@ export default function CampaignsPage() {
                 variant: "secondary",
               };
 
+              const statusBadge: Record<string, { label: string; className: string }> = {
+                draft: { label: "پیش‌نویس", className: "text-muted-foreground" },
+                queued: { label: "در صف ارسال", className: "text-amber-600" },
+                sending: { label: "در حال ارسال...", className: "text-primary" },
+                completed: { label: `ارسال موفق (${toPersianDigits(camp.sent_count)})`, className: "text-emerald-600" },
+                failed: { label: "ارسال ناموفق", className: "text-destructive" },
+              };
+              const badge = statusBadge[camp.status] || {
+                label: camp.status,
+                className: "text-muted-foreground",
+              };
+
               return (
                 <div
                   key={camp.id}
@@ -185,9 +197,14 @@ export default function CampaignsPage() {
                         <span>ارسال گروهی</span>
                       </Button>
                     ) : (
-                      <span className="text-[11px] text-emerald-600 font-bold inline-flex items-center gap-1">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        ارسال موفق ({toPersianDigits(camp.sent_count)})
+                      <span className={`text-[11px] font-bold inline-flex items-center gap-1 ${badge.className}`}>
+                        {camp.status === "completed" && (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        )}
+                        {camp.status === "failed" && (
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                        )}
+                        {badge.label}
                       </span>
                     )}
                   </div>

@@ -19,21 +19,43 @@ async def send_email_task(ctx: Dict[str, Any], email: str, subject: str, message
 
 async def dispatch_campaign_batch(ctx: Dict[str, Any], campaign_id_str: str) -> Dict[str, Any]:
     print(f"[ARQ Worker] Processing Campaign dispatch batch for ID: {campaign_id_str}")
-    # Mark sending → completed with real DB transition (sandbox: mock delivery)
+    import uuid as uuid_mod
     from sqlalchemy import select
     from app.core.database import AsyncSessionLocal
     from app.models.campaign import Campaign, CampaignStatus
 
     async with AsyncSessionLocal() as db:
-        res = await db.execute(select(Campaign).where(Campaign.id == uuid.UUID(campaign_id_str)))
+        res = await db.execute(
+            select(Campaign).where(Campaign.id == uuid_mod.UUID(campaign_id_str))
+        )
         campaign = res.scalar_one_or_none()
-        if campaign:
-            campaign.status = CampaignStatus.SENDING
-            await db.commit()
-            # Simulated batch delivery (sandbox)
+        if not campaign:
+            return {"status": "skipped", "reason": "campaign not found"}
+        # Idempotency guard: retries of a finished dispatch must not re-run (audit CORRECTNESS-03)
+        if campaign.status in (CampaignStatus.COMPLETED, CampaignStatus.FAILED):
+            return {"status": "skipped", "reason": f"already {campaign.status.value}"}
+
+        campaign.status = CampaignStatus.SENDING
+        await db.commit()
+
+        try:
+            # Sandbox delivery simulation (real gateway lands in plans/012)
             await asyncio.sleep(0.5)
             campaign.sent_count = campaign.total_recipients
             campaign.status = CampaignStatus.COMPLETED
             await db.commit()
+        except Exception as exc:
+            await db.rollback()
+            # Re-read inside a fresh transaction; set FAILED so ops can see it
+            res2 = await db.execute(
+                select(Campaign).where(Campaign.id == uuid_mod.UUID(campaign_id_str))
+            )
+            c2 = res2.scalar_one_or_none()
+            if c2:
+                c2.status = CampaignStatus.FAILED
+                await db.commit()
+            print(f"[ARQ Worker] Campaign {campaign_id_str} dispatch FAILED: {exc}")
+            return {"status": "failed", "campaign_id": campaign_id_str}
+
     print(f"[ARQ Worker] Campaign {campaign_id_str} dispatch completed successfully.")
     return {"status": "completed", "campaign_id": campaign_id_str}
