@@ -49,6 +49,30 @@ class LeadService:
         counts = dict(counts_res.all())
         return min(agents, key=lambda a: counts.get(a.id, 0)).id
 
+    async def get_round_robin_agents_and_counts(self):
+        """Active sales agents + their active-lead counts (plan 014: the bulk
+        import rotates them in memory per row instead of one agent for all)."""
+        agents_res = await self.db.execute(
+            select(User).where(
+                User.role == UserRole.SALES_AGENT,
+                User.is_active == True,
+                User.deleted_at.is_(None),
+            )
+        )
+        agent_ids = [a.id for a in agents_res.scalars().all()]
+        if not agent_ids:
+            return [], {}
+        counts_res = await self.db.execute(
+            select(Lead.assigned_to_id, func.count(Lead.id))
+            .where(
+                Lead.assigned_to_id.in_(agent_ids),
+                Lead.deleted_at.is_(None),
+                Lead.status != LeadStatus.CONVERTED,
+            )
+            .group_by(Lead.assigned_to_id)
+        )
+        return agent_ids, dict(counts_res.all())
+
     async def list_leads(
         self,
         current_user: User,

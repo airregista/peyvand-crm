@@ -1,5 +1,3 @@
-import csv
-import io
 import uuid
 from typing import Optional
 from fastapi import APIRouter, Depends, Query, Response, status
@@ -19,6 +17,7 @@ from app.schemas.deal import (
     PipelineBoardResponse,
 )
 from app.utils.csv_sanitize import sanitize_csv_cell
+from app.services.csv_import import write_export_csv
 from app.services.deal_service import DealService
 
 router = APIRouter(prefix="/deals", tags=["Deals & Pipelines"])
@@ -46,31 +45,18 @@ async def export_deals_csv(
     )
     deals = res.scalars().all()
 
-    output = io.StringIO()
-    writer = csv.writer(output, lineterminator="\r\n")
-    writer.writerow([
-        "عنوان معامله",
-        "مشتری",
-        "مرحله کاریز",
-        "مبلغ",
-        "ارز",
-        "وضعیت",
-        "علت باخت",
-        "کارشناس مسئول",
-        "تاریخ ثبت",
-    ])
-
     status_labels = {
         DealStatus.OPEN: "باز / در جریان",
         DealStatus.WON: "برنده (موفق)",
         DealStatus.LOST: "باخته (ناموفق)",
     }
 
+    rows = []
     for d in deals:
         cust_name = d.customer.name if d.customer else ""
         stage_name = d.stage.title if d.stage else ""
         owner_name = d.owner.full_name if d.owner else ""
-        writer.writerow([
+        rows.append([
             sanitize_csv_cell(d.title),
             sanitize_csv_cell(cust_name),
             sanitize_csv_cell(stage_name),
@@ -82,11 +68,20 @@ async def export_deals_csv(
             d.created_at.strftime("%Y-%m-%d %H:%M") if d.created_at else "",
         ])
 
-    csv_data = output.getvalue().encode("utf-8-sig")
-    return Response(
-        content=csv_data,
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": "attachment; filename=peyvand_deals.csv"},
+    return write_export_csv(
+        [
+            "عنوان معامله",
+            "مشتری",
+            "مرحله کاریز",
+            "مبلغ",
+            "ارز",
+            "وضعیت",
+            "علت باخت",
+            "کارشناس مسئول",
+            "تاریخ ثبت",
+        ],
+        rows,
+        "peyvand_deals.csv",
     )
 
 

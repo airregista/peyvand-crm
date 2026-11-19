@@ -1,10 +1,7 @@
-import csv
-import io
 import uuid
 from typing import List, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -14,7 +11,6 @@ from app.models.customer import Company, Customer, CustomerTimeline
 from app.models.user import User, UserRole
 from app.schemas.common import PaginatedResponse
 from app.utils.csv_sanitize import sanitize_csv_cell
-from app.utils.normalize import normalize_phone
 from app.schemas.customer import (
     CompanyCreate,
     CompanyResponse,
@@ -24,6 +20,7 @@ from app.schemas.customer import (
     CustomerTimelineResponse,
     CustomerUpdate,
 )
+from app.services.csv_import import run_csv_import, write_export_csv, ImportSpec
 from app.services.customer_service import CustomerService
 
 router = APIRouter(prefix="/customers", tags=["Customers & Companies"])
@@ -47,14 +44,11 @@ async def export_customers_csv(
     )
     customers = res.scalars().all()
 
-    output = io.StringIO()
-    writer = csv.writer(output, lineterminator="\r\n")
-    writer.writerow(["نام مشتری", "شماره تماس", "ایمیل", "شرکت / سازمان", "منبع آشنایی", "کارشناس مسئول", "تاریخ ثبت"])
-
+    rows = []
     for c in customers:
         comp_name = c.company.name if c.company else ""
         owner_name = c.owner.full_name if c.owner else ""
-        writer.writerow([
+        rows.append([
             sanitize_csv_cell(c.name),
             sanitize_csv_cell(c.phone),
             sanitize_csv_cell(c.email or ""),
@@ -64,11 +58,10 @@ async def export_customers_csv(
             c.created_at.strftime("%Y-%m-%d %H:%M") if c.created_at else "",
         ])
 
-    csv_data = output.getvalue().encode("utf-8-sig")
-    return Response(
-        content=csv_data,
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": "attachment; filename=peyvand_customers.csv"},
+    return write_export_csv(
+        ["نام مشتری", "شماره تماس", "ایمیل", "شرکت / سازمان", "منبع آشنایی", "کارشناس مسئول", "تاریخ ثبت"],
+        rows,
+        "peyvand_customers.csv",
     )
 
 
@@ -77,16 +70,10 @@ async def download_customers_csv_template(
     current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.SALES_MANAGER])),
 ):
     """Download standard CSV template for bulk importing customers."""
-    output = io.StringIO()
-    writer = csv.writer(output, lineterminator="\r\n")
-    writer.writerow(["name", "phone", "email", "company", "source"])
-    writer.writerow(["سارا حسینی", "09123334455", "sara@example.com", "شرکت فناوری نوین", "معرفی دوستان"])
-
-    csv_data = "\ufeff" + output.getvalue()
-    return Response(
-        content=csv_data.encode("utf-8-sig"),
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": "attachment; filename=customers_import_template.csv"},
+    return write_export_csv(
+        ["name", "phone", "email", "company", "source"],
+        [["سارا حسینی", "09123334455", "sara@example.com", "شرکت فناوری نوین", "معرفی دوستان"]],
+        "customers_import_template.csv",
     )
 
 
@@ -97,182 +84,106 @@ async def import_customers_csv(
     current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.SALES_MANAGER])),
 ):
     """Bulk import customers from CSV with deduplication and company linkage."""
-    MAX_IMPORT_BYTES = 5 * 1024 * 1024  # 5MB CSV cap (audit SEC-07)
-    content = await file.read(MAX_IMPORT_BYTES + 1)
-    if len(content) > MAX_IMPORT_BYTES:
-        raise HTTPException(
-            status_code=413,
-            detail="حجم فایل CSV بیش از حد مجاز (۵ مگابایت) است.",
-        )
-    decoded = None
-    for encoding in ("utf-8-sig", "utf-8", "cp1256"):
-        try:
-            decoded = content.decode(encoding)
-            break
-        except UnicodeDecodeError:
-            continue
-    if decoded is None:
-        raise HTTPException(
-            status_code=400,
-            detail="فایل CSV قابل رمزگشایی نیست. فرمت‌های مجاز: UTF-8 یا Windows-1256.",
-        )
+    content = await file.read()
+    return await run_csv_import(content, db, _customers_spec(), current_user)
 
-    reader = csv.reader(io.StringIO(decoded))
-    rows = list(reader)
-    if not rows:
-        raise HTTPException(status_code=400, detail="فایل CSV ارسالی خالی است.")
 
-    raw_headers = [h.strip().lower() for h in rows[0]]
-    header_map = {}
-    for idx, h in enumerate(raw_headers):
-        if h in ["name", "full_name", "نام", "نام مشتری"]:
-            header_map["name"] = idx
-        elif h in ["phone", "mobile", "شماره", "شماره تماس", "تلفن"]:
-            header_map["phone"] = idx
-        elif h in ["email", "ایمیل", "پست الکترونیکی"]:
-            header_map["email"] = idx
-        elif h in ["company", "company_name", "شرکت", "نام شرکت"]:
-            header_map["company"] = idx
-        elif h in ["source", "منبع", "کانال ورود"]:
-            header_map["source"] = idx
+def _customers_spec() -> ImportSpec:
+    """Customer-specific pipeline steps for the shared CSV importer (plan 014)."""
 
-    if "phone" not in header_map or "name" not in header_map:
-        raise HTTPException(
-            status_code=400,
-            detail="فایل CSV باید حداقل شامل ستون‌های نام (name) و شماره تماس (phone) باشد.",
-        )
-
-    imported_count = 0
-    skipped_count = 0
-    errors = []
-    seen_in_batch = set()
-
-    valid_rows = []
-    for row_idx, row in enumerate(rows[1:], start=2):
-        if not row or not any(row):
-            continue
-
-        name = row[header_map["name"]].strip() if len(row) > header_map["name"] else ""
-        phone_raw = row[header_map["phone"]].strip() if len(row) > header_map["phone"] else ""
-
-        if not phone_raw or not name:
-            errors.append({"row": row_idx, "phone": phone_raw, "reason": "نام یا شماره تماس خالی است."})
-            skipped_count += 1
-            continue
-
-        phone_clean = normalize_phone(phone_raw)
-        if not phone_clean:
-            errors.append({"row": row_idx, "phone": phone_raw, "reason": "فرمت شماره تماس نامعتبر است."})
-            skipped_count += 1
-            continue
-
-        if phone_clean in seen_in_batch:
-            errors.append({"row": row_idx, "phone": phone_clean, "reason": "شماره در همین فایل تکرار شده است."})
-            skipped_count += 1
-            continue
-        seen_in_batch.add(phone_clean)
-
-        valid_rows.append({
-            "row": row_idx,
-            "name": name,
-            "phone": phone_clean,
+    def build_row(base_row, row, header_map):
+        return {
+            **base_row,
             "email": row[header_map["email"]].strip() if "email" in header_map and len(row) > header_map["email"] else None,
             "company": row[header_map["company"]].strip() if "company" in header_map and len(row) > header_map["company"] else None,
             "source": row[header_map["source"]].strip() if "source" in header_map and len(row) > header_map["source"] else "ورود با فایل CSV",
-        })
+        }
 
-    existing_phones = set()
-    if valid_rows:
-        phones = [r["phone"] for r in valid_rows]
+    async def dedup_query(db, phones):
         res = await db.execute(
             select(Customer.phone).where(Customer.phone.in_(phones), Customer.deleted_at.is_(None))
         )
-        existing_phones = {p for (p,) in res.all()}
+        return {p for (p,) in res.all()}
 
-    company_names = {r["company"] for r in valid_rows if r["company"]}
-    company_map = {}
-    if company_names:
-        comp_res = await db.execute(
-            select(Company).where(Company.name.in_(company_names), Company.deleted_at.is_(None))
-        )
-        company_map = {c.name: c for c in comp_res.scalars().all()}
+    async def finalize(db, valid_rows, existing_phones, current_user, errors):
+        imported = 0
+        skipped = 0
+        attempted = []
 
-    # FR-007a + SC-002: bulk insert with ONE flush (no per-row savepoints — a
-    # savepoint per row costs a network round-trip each and blows the 1s budget:
-    # measured 6.1s for 1000 rows). A concurrent-import unique-index race would
-    # abort the whole INSERT, so we reconcile after commit: any attempted phone
-    # missing from the DB afterwards is reported as skipped (Skip & Report).
-    customers_to_add = []
-    for r in valid_rows:
-        if r["phone"] in existing_phones:
-            errors.append({"row": r["row"], "phone": r["phone"], "reason": "مشتری با این شماره تماس از قبل وجود دارد."})
-            skipped_count += 1
-            continue
+        company_names = {r["company"] for r in valid_rows if r["company"]}
+        company_map = {}
+        if company_names:
+            comp_res = await db.execute(
+                select(Company).where(Company.name.in_(company_names), Company.deleted_at.is_(None))
+            )
+            company_map = {c.name: c for c in comp_res.scalars().all()}
 
-        company = None
-        if r["company"]:
-            company = company_map.get(r["company"])
-            if not company:
-                company = Company(name=r["company"], owner_id=current_user.id)
-                db.add(company)
-                company_map[r["company"]] = company
-
-        customer = Customer(
-            name=r["name"],
-            phone=r["phone"],
-            email=r["email"],
-            company_id=company.id if company else None,
-            source=r["source"],
-            owner_id=current_user.id,
-        )
-        db.add(customer)
-        customers_to_add.append(customer)
-        imported_count += 1
-
-    await db.flush()
-
-    # timelines in bulk after ids exist (same single flush batch)
-    db.add_all([
-        CustomerTimeline(
-            customer_id=c.id,
-            type="note",
-            title="ثبت مشتری از طریق ورود گروهی CSV",
-            detail=f"مشتری توسط {current_user.full_name} از طریق فایل CSV ایجاد شد.",
-            author_id=current_user.id,
-        )
-        for c in customers_to_add
-    ])
-
-    try:
-        await db.commit()
-    except IntegrityError:
-        # extremely wide batch race: report generically, keep Skip & Report semantics
-        await db.rollback()
-        raise HTTPException(
-            status_code=409,
-            detail="ورود گروهی به دلیل هم‌زمانی با عملیات دیگری متوقف شد. لطفاً فایل را دوباره بارگذاری کنید؛ ردیف‌های تکراری گزارش خواهند شد.",
-        )
-
-    # reconcile: phones that raced with a concurrent import are reported as skipped
-    if imported_count:
-        attempted = [r["phone"] for r in valid_rows if r["phone"] not in existing_phones]
-        res = await db.execute(
-            select(Customer.phone).where(Customer.phone.in_(attempted), Customer.deleted_at.is_(None))
-        )
-        landed = {p for (p,) in res.all()}
+        customers_to_add = []
         for r in valid_rows:
-            if r["phone"] not in existing_phones and r["phone"] not in landed:
-                errors.append({"row": r["row"], "phone": r["phone"], "reason": "مشتری با این شماره تماس در حین عملیات توسط کاربر دیگری ثبت شد."})
-                skipped_count += 1
-                imported_count -= 1
+            if r["phone"] in existing_phones:
+                errors.append({"row": r["row"], "phone": r["phone"], "reason": "مشتری با این شماره تماس از قبل وجود دارد."})
+                skipped += 1
+                continue
 
-    return {
-        "status": "success",
-        "total_rows": len(rows) - 1,
-        "imported_count": imported_count,
-        "skipped_count": skipped_count,
-        "errors": errors,
-    }
+            company = None
+            if r["company"]:
+                company = company_map.get(r["company"])
+                if not company:
+                    company = Company(name=r["company"], owner_id=current_user.id)
+                    db.add(company)
+                    company_map[r["company"]] = company
+
+            customer = Customer(
+                name=r["name"],
+                phone=r["phone"],
+                email=r["email"],
+                company_id=company.id if company else None,
+                source=r["source"],
+                owner_id=current_user.id,
+            )
+            db.add(customer)
+            customers_to_add.append(customer)
+            imported += 1
+            attempted.append((r["row"], r["phone"]))
+
+        # ids must exist before timelines reference them (same flush batch as the original)
+        await db.flush()
+
+        # timelines in bulk after ids exist (same single flush batch)
+        db.add_all([
+            CustomerTimeline(
+                customer_id=c.id,
+                type="note",
+                title="ثبت مشتری از طریق ورود گروهی CSV",
+                detail=f"مشتری توسط {current_user.full_name} از طریق فایل CSV ایجاد شد.",
+                author_id=current_user.id,
+            )
+            for c in customers_to_add
+        ])
+        return {"imported": imported, "skipped": skipped, "attempted": attempted}
+
+    async def reconcile_query(db, phones):
+        res = await db.execute(
+            select(Customer.phone).where(Customer.phone.in_(phones), Customer.deleted_at.is_(None))
+        )
+        return {p for (p,) in res.all()}
+
+    return ImportSpec(
+        name_column="name",
+        header_synonyms={
+            "name": ["name", "full_name", "نام", "نام مشتری"],
+            "phone": ["phone", "mobile", "شماره", "شماره تماس", "تلفن"],
+            "email": ["email", "ایمیل", "پست الکترونیکی"],
+            "company": ["company", "company_name", "شرکت", "نام شرکت"],
+            "source": ["source", "منبع", "کانال ورود"],
+        },
+        required_error="فایل CSV باید حداقل شامل ستون‌های نام (name) و شماره تماس (phone) باشد.",
+        build_row=build_row,
+        dedup_query=dedup_query,
+        finalize=finalize,
+        reconcile_query=reconcile_query,
+        reconcile_reason="مشتری با این شماره تماس در حین عملیات توسط کاربر دیگری ثبت شد.",
+    )
 
 @router.get("", response_model=PaginatedResponse[CustomerResponse])
 async def list_customers(

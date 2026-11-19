@@ -25,7 +25,7 @@ the working tree of 2026-11-19, and drift checks compare live files against the
 | 011 | CSV sanitizer + import size cap | P2 | S | 010 recommended | DONE |
 | 012 | Real SMS/email gateway + honest campaign delivery | P2 | M | 007 | DONE |
 | 013 | Next.js 14.2.35 → 15.5.x upgrade | P2 | M | 001 | TODO |
-| 014 | Shared CSV import pipeline (dedup customers/leads) | P2 | M | 010 | TODO |
+| 014 | Shared CSV import pipeline (dedup customers/leads) | P2 | M | 010 | DONE |
 | 015 | Phone partial-unique alignment (trash-collision 500 → 409) | P2 | M | 010 recommended | TODO |
 | 016 | Purge FK handling + upload streaming/content sniffing | P2 | M | 010 recommended | TODO |
 | 017 | Frontend type contracts + shared scaffolding + vitest | P3 | M | 001, 006 | TODO |
