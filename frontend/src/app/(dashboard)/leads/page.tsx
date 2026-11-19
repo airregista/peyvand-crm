@@ -1,20 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   UserPlus,
   Search,
   Plus,
   Phone,
-  Mail,
-  Building2,
-  Filter,
   CheckCircle2,
   Clock,
   AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
   UserCheck,
   ArrowRight,
   Sparkles,
@@ -24,6 +19,9 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, downloadBlob } from "@/lib/api";
 import { toPersianDigits } from "@/lib/formatters";
+import { LeadResponse, Paginated } from "@/lib/types";
+import { useListQuery } from "@/lib/use-list-query";
+import { PaginationFooter } from "@/components/shared/pagination-footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -37,13 +35,23 @@ import { LeadConvertDialog } from "@/components/leads/lead-convert-dialog";
 import { CsvImportDialog } from "@/components/shared/csv-import-dialog";
 
 export default function LeadsPage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [priorityFilter, setPriorityFilter] = useState<string>("");
+  const {
+    page,
+    setPage,
+    search,
+    setSearch,
+    data: leadsData,
+    isLoading,
+    refetch,
+  } = useListQuery<LeadResponse>("/leads", {
+    status: statusFilter || undefined,
+    priority: priorityFilter || undefined,
+  });
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [convertModalOpen, setConvertModalOpen] = useState(false);
@@ -69,18 +77,6 @@ export default function LeadsPage() {
 
   const [formError, setFormError] = useState<string | null>(null);
   const [duplicateCustomerAlert, setDuplicateCustomerAlert] = useState<any>(null);
-
-  // Query leads
-  const { data: leadsData, isLoading, refetch } = useQuery({
-    queryKey: ["leads", page, search, statusFilter, priorityFilter],
-    queryFn: () => {
-      let url = `/leads?page=${page}&page_size=12`;
-      if (search) url += `&search=${encodeURIComponent(search)}`;
-      if (statusFilter) url += `&status=${statusFilter}`;
-      if (priorityFilter) url += `&priority=${priorityFilter}`;
-      return apiFetch<any>(url);
-    },
-  });
 
   const handleCreateLead = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -257,7 +253,7 @@ export default function LeadsPage() {
         ) : (
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {leadsData?.items?.map((lead: any) => {
+              {leadsData?.items?.map((lead) => {
                 const statusMeta = statusLabelMap[lead.status] || {
                   label: lead.status,
                   variant: "secondary",
@@ -360,34 +356,14 @@ export default function LeadsPage() {
             </div>
 
             {/* Pagination */}
-            {leadsData?.total_pages > 1 && (
-              <div className="flex items-center justify-between pt-4 text-xs text-muted-foreground">
-                <span>
-                  نمایش صفحه {toPersianDigits(leadsData.page)} از{" "}
-                  {toPersianDigits(leadsData.total_pages)} (مجموع{" "}
-                  {toPersianDigits(leadsData.total)} سرنخ)
-                </span>
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={leadsData.page <= 1}
-                    onClick={() => setPage((p) => p - 1)}
-                  >
-                    <ChevronRight className="h-4 w-4 ms-1" />
-                    قبلی
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={leadsData.page >= leadsData.total_pages}
-                    onClick={() => setPage((p) => p + 1)}
-                  >
-                    بعدی
-                    <ChevronLeft className="h-4 w-4 me-1" />
-                  </Button>
-                </div>
-              </div>
+            {leadsData && (
+              <PaginationFooter
+                page={leadsData.page}
+                totalPages={leadsData.total_pages}
+                total={leadsData.total}
+                onPageChange={setPage}
+                itemLabel="سرنخ"
+              />
             )}
           </div>
         )}

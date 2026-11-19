@@ -20,7 +20,7 @@ import { formatMoney, toPersianDigits } from "@/lib/formatters";
 import { Badge } from "@/components/ui/badge";
 
 export default function ReportingPage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
 
   const isManagerOrAdmin =
     user?.role === "admin" || user?.role === "sales_manager";

@@ -11,8 +11,9 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+# Python (root-level only — a bare "lib/" was swallowing frontend/src/lib/)
+/lib/
+/lib64/
 parts/
 sdist/
 var/

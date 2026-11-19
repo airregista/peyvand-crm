@@ -33,7 +33,7 @@ import {
 } from "@/components/deals/deal-sheet";
 
 export default function PipelinePage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const [selectedDeal, setSelectedDeal] = useState<any>(null);

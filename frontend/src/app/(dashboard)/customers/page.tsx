@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Users,
   Building2,
@@ -9,10 +9,7 @@ import {
   Plus,
   Phone,
   Mail,
-  Tag,
   ChevronLeft,
-  ChevronRight,
-  Filter,
   UserCheck,
   Download,
   Upload,
@@ -20,6 +17,9 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, downloadBlob } from "@/lib/api";
 import { toPersianDigits } from "@/lib/formatters";
+import { CustomerResponse, CompanyResponse, Paginated } from "@/lib/types";
+import { useListQuery } from "@/lib/use-list-query";
+import { PaginationFooter } from "@/components/shared/pagination-footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -33,12 +33,19 @@ import { CustomerProfileSheet } from "@/components/customers/customer-profile-sh
 import { CsvImportDialog } from "@/components/shared/csv-import-dialog";
 
 export default function CustomersPage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<"customers" | "companies">("customers");
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  const {
+    page,
+    setPage,
+    search,
+    setSearch,
+    data: customersData,
+    isLoading: loadingCustomers,
+    refetch: refetchCustomers,
+  } = useListQuery<CustomerResponse>("/customers");
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
   const [createCustomerOpen, setCreateCustomerOpen] = useState(false);
   const [createCompanyOpen, setCreateCompanyOpen] = useState(false);
@@ -60,19 +67,10 @@ export default function CustomersPage() {
   const [custCompanyId, setCustCompanyId] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Fetch customers
-  const { data: customersData, isLoading: loadingCustomers, refetch: refetchCustomers } = useQuery({
-    queryKey: ["customers", page, search],
-    queryFn: () =>
-      apiFetch<any>(
-        `/customers?page=${page}&page_size=12${search ? `&search=${encodeURIComponent(search)}` : ""}`
-      ),
-  });
-
   // Fetch companies
   const { data: companiesData, isLoading: loadingCompanies, refetch: refetchCompanies } = useQuery({
     queryKey: ["companies"],
-    queryFn: () => apiFetch<any>("/customers/companies/all"),
+    queryFn: () => apiFetch<Paginated<CompanyResponse>>("/customers/companies/all"),
   });
 
   const companies = companiesData?.items ?? [];
@@ -220,7 +218,7 @@ export default function CustomersPage() {
           ) : (
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {customersData?.items?.map((cust: any) => (
+                {customersData?.items?.map((cust) => (
                   <div
                     key={cust.id}
                     onClick={() => setSelectedCustomer(cust)}
@@ -273,34 +271,14 @@ export default function CustomersPage() {
               </div>
 
               {/* Pagination */}
-              {customersData?.total_pages > 1 && (
-                <div className="flex items-center justify-between pt-4 text-xs text-muted-foreground">
-                  <span>
-                    نمایش صفحه {toPersianDigits(customersData.page)} از{" "}
-                    {toPersianDigits(customersData.total_pages)} (مجموع{" "}
-                    {toPersianDigits(customersData.total)} مخاطب)
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={customersData.page <= 1}
-                      onClick={() => setPage((p) => p - 1)}
-                    >
-                      <ChevronRight className="h-4 w-4 ms-1" />
-                      قبلی
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={customersData.page >= customersData.total_pages}
-                      onClick={() => setPage((p) => p + 1)}
-                    >
-                      بعدی
-                      <ChevronLeft className="h-4 w-4 me-1" />
-                    </Button>
-                  </div>
-                </div>
+              {customersData && (
+                <PaginationFooter
+                  page={customersData.page}
+                  totalPages={customersData.total_pages}
+                  total={customersData.total}
+                  onPageChange={setPage}
+                  itemLabel="مخاطب"
+                />
               )}
             </div>
           )

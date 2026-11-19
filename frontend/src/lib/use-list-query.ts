@@ -1,0 +1,40 @@
+"use client";
+
+import { useState, useDeferredValue } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiFetch } from "@/lib/api";
+import { Paginated } from "@/lib/types";
+
+function buildUrl(
+  endpoint: string,
+  page: number,
+  search: string,
+  extraFilters: Record<string, string | undefined>
+): string {
+  let url = `${endpoint}?page=${page}&page_size=12`;
+  if (search) url += `&search=${encodeURIComponent(search)}`;
+  for (const [key, value] of Object.entries(extraFilters)) {
+    if (value) url += `&${key}=${value}`;
+  }
+  return url;
+}
+
+/**
+ * الگوی مشترک لیست‌ها (leads/customers): صفحه + جستجو با debounce (useDeferredValue)
+ * + فیلترهای اضافی؛ تغییر جستجو/فیلتر صفحه را به ۱ برمی‌گرداند.
+ */
+export function useListQuery<T>(
+  endpoint: string,
+  extraFilters: Record<string, string | undefined> = {}
+) {
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
+
+  const query = useQuery<Paginated<T>, Error>({
+    queryKey: [endpoint, page, deferredSearch, extraFilters],
+    queryFn: () => apiFetch<Paginated<T>>(buildUrl(endpoint, page, deferredSearch, extraFilters)),
+  });
+
+  return { page, setPage, search, setSearch, ...query };
+}

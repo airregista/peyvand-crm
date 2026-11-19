@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Workflow,
   Plus,
@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/dialog";
 
 export default function AutomationsPage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const isManagerOrAdmin =
