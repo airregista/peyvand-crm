@@ -72,8 +72,10 @@ export default function CustomersPage() {
   // Fetch companies
   const { data: companiesData, isLoading: loadingCompanies, refetch: refetchCompanies } = useQuery({
     queryKey: ["companies"],
-    queryFn: () => apiFetch<any[]>("/customers/companies/all"),
+    queryFn: () => apiFetch<any>("/customers/companies/all"),
   });
+
+  const companies = companiesData?.items ?? [];
 
   const handleCreateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -305,7 +307,7 @@ export default function CustomersPage() {
         ) : (
           /* Companies Grid */
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {companiesData?.map((comp: any) => (
+            {companies.map((comp: any) => (
               <div
                 key={comp.id}
                 className="p-5 rounded-3xl border border-border bg-card space-y-3"

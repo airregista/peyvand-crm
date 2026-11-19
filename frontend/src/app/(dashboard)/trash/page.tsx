@@ -25,11 +25,13 @@ export default function TrashPage() {
   const isManagerOrAdmin =
     user?.role === "admin" || user?.role === "sales_manager";
 
-  const { data: trashItems, isLoading, refetch } = useQuery({
+  const { data: trashPage, isLoading, refetch } = useQuery({
     queryKey: ["trash-items"],
-    queryFn: () => apiFetch<any[]>("/trash"),
+    queryFn: () => apiFetch<any>("/trash"),
     enabled: isManagerOrAdmin,
   });
+
+  const trashItems = trashPage?.items ?? [];
 
   const handleRestore = async (entityType: string, itemId: string) => {
     try {

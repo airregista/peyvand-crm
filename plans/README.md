@@ -17,7 +17,7 @@ the working tree of 2026-11-19, and drift checks compare live files against the
 | 003 | Automation UI trigger alignment | P1 | S | 001 | DONE |
 | 004 | OTP security (logs/randomness/atomicity/enumeration) | P1 | S | 001 | DONE |
 | 005 | Production boot guards (SECRET_KEY/dev-bypass) | P1 | M | 001 | TODO |
-| 006 | Paginated-response crash fixes (4 pages) | P1 | M | 001 | TODO |
+| 006 | Paginated-response crash fixes (4 pages) | P1 | M | 001 | DONE |
 | 007 | Campaign state machine | P1 | M | 001 | TODO |
 | 008 | RBAC consistency (AI KPI/owner transfer/activity links/preview-count) | P1 | S | 001 | DONE |
 | 009 | Exception logging + observability | P2 | M | — | TODO |

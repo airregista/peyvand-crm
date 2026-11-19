@@ -29,7 +29,7 @@ export default function DashboardPage() {
   const { user, logout } = useAuth();
 
   const { data: boardData } = useQuery({
-    queryKey: ["pipeline-board-quick"],
+    queryKey: ["pipeline-board"],
     queryFn: () => apiFetch<any>("/deals/board"),
   });
 
@@ -40,8 +40,10 @@ export default function DashboardPage() {
 
   const { data: activitiesData } = useQuery({
     queryKey: ["activities-quick"],
-    queryFn: () => apiFetch<any[]>("/activities?is_done=false"),
+    queryFn: () => apiFetch<any>("/activities?is_done=false"),
   });
+
+  const activities = activitiesData?.items ?? [];
 
   return (
     <div className="space-y-6 select-none font-vazirmatn">
@@ -121,7 +123,7 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="text-xl font-black text-foreground">
-              {toPersianDigits(activitiesData?.length || 0)}
+              {toPersianDigits(activities.length || 0)}
             </div>
             <p className="text-[11px] text-muted-foreground">
               تماس‌ها و جلسات تقویم کاری
@@ -211,12 +213,12 @@ export default function DashboardPage() {
             </div>
 
             <div className="space-y-2.5">
-              {activitiesData?.length === 0 ? (
+              {activities.length === 0 ? (
                 <div className="text-center py-8 text-xs text-muted-foreground">
                   تمامی وظایف انجام شده‌اند!
                 </div>
               ) : (
-                activitiesData?.slice(0, 5).map((act: any) => (
+                activities.slice(0, 5).map((act: any) => (
                   <div
                     key={act.id}
                     className="p-3.5 rounded-2xl bg-muted/30 border border-border/60 flex items-center justify-between gap-3 text-xs"

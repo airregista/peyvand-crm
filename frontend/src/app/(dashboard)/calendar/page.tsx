@@ -54,15 +54,17 @@ export default function CalendarPage() {
   const weekDays = ["شنبه", "۱شنبه", "۲شنبه", "۳شنبه", "۴شنبه", "۵شنبه", "جمعه"];
   const currentMonthDays = Array.from({ length: 30 }, (_, i) => i + 1);
 
-  const { data: activities, isLoading, refetch } = useQuery({
+  const { data: activitiesData, isLoading, refetch } = useQuery({
     queryKey: ["activities", filterType, filterDone],
     queryFn: () => {
       let url = "/activities?";
       if (filterType) url += `activity_type=${filterType}&`;
       if (filterDone !== "") url += `is_done=${filterDone}&`;
-      return apiFetch<any[]>(url);
+      return apiFetch<any>(url);
     },
   });
+
+  const activities = activitiesData?.items ?? [];
 
   const handleToggleDone = async (activity: any) => {
     try {
