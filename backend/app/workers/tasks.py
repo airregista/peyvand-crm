@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import uuid
 from typing import Any, Dict
@@ -7,17 +6,17 @@ logger = logging.getLogger(__name__)
 
 
 async def send_sms_task(ctx: Dict[str, Any], phone: str, message: str) -> Dict[str, Any]:
-    # Mock SMS dispatch in sandbox mode — never log full recipient or message body
-    logger.info("ARQ Worker - SMS: dispatching to %s****", phone[:4])
-    await asyncio.sleep(0.1)
-    return {"status": "sent", "phone": phone}
+    from app.services.providers import send_sms
+    result = await send_sms(phone, message)
+    return {"status": "sent" if result.ok else "failed", "phone": phone,
+            "provider_message_id": result.provider_message_id, "error": result.error}
 
 
 async def send_email_task(ctx: Dict[str, Any], email: str, subject: str, message: str) -> Dict[str, Any]:
-    # Mock Email dispatch in sandbox mode — never log recipient address or body
-    logger.info("ARQ Worker - Email: dispatching to <recipient omitted> (%s)", subject[:30])
-    await asyncio.sleep(0.1)
-    return {"status": "sent", "email": email}
+    from app.services.providers import send_email
+    result = await send_email(email, subject, message)
+    return {"status": "sent" if result.ok else "failed", "email": email,
+            "provider_message_id": result.provider_message_id, "error": result.error}
 
 
 async def dispatch_campaign_batch(ctx: Dict[str, Any], campaign_id_str: str) -> Dict[str, Any]:
@@ -42,9 +41,59 @@ async def dispatch_campaign_batch(ctx: Dict[str, Any], campaign_id_str: str) -> 
         await db.commit()
 
         try:
-            # Sandbox delivery simulation (real gateway lands in plans/012)
-            await asyncio.sleep(0.5)
-            campaign.sent_count = campaign.total_recipients
+            # Recipients by target_filter (mirror preview-count logic)
+            from app.models.campaign import CampaignLog, CampaignChannel
+            from app.models.customer import Customer
+            from app.models.lead import Lead
+            from app.services.providers import send_email, send_sms
+
+            # Email campaigns deliver to the email column; phone-only contacts are
+            # logged by phone and counted as failed so counts stay honest.
+            if campaign.channel == CampaignChannel.EMAIL:
+                def _recipient(rec):
+                    return rec.email or rec.phone, not rec.email
+            else:
+                def _recipient(rec):
+                    return rec.phone, False
+
+            if (campaign.target_filter or {}).get("target_type") == "leads":
+                res_r = await db.execute(select(Lead).where(Lead.deleted_at.is_(None)))
+                recipients = [_recipient(r) for r in res_r.scalars().all()]
+            else:
+                res_r = await db.execute(select(Customer).where(Customer.deleted_at.is_(None)))
+                recipients = [_recipient(r) for r in res_r.scalars().all()]
+
+            sent = failed = 0
+            for recipient, skipped in recipients:
+                if not skipped:
+                    # Template personalization ({name} placeholders): NOT here; verbatim (follow-up)
+                    if campaign.channel == CampaignChannel.EMAIL:
+                        outcome = await send_email(recipient, campaign.title, campaign.template_content)
+                    else:
+                        outcome = await send_sms(recipient, campaign.template_content)
+                # CampaignLog row per recipient — the delivery record contract (SC-006)
+                db.add(CampaignLog(
+                    campaign_id=campaign.id,
+                    recipient_phone_or_email=recipient,
+                    status="sent" if (not skipped and outcome.ok) else "failed",
+                    provider_message_id=None if skipped else outcome.provider_message_id,
+                    error_message="no email address on record" if skipped else outcome.error,
+                ))
+                if skipped or not outcome.ok:
+                    failed += 1
+                else:
+                    sent += 1
+                # perf: chunk/bound when provider rate limits bite (sequential awaits for <= a few hundred recipients)
+                # incremental progress commit every 25 recipients (avoids long transactions)
+                if (sent + failed) % 25 == 0:
+                    campaign.sent_count = sent
+                    campaign.failed_count = failed
+                    await db.commit()
+
+            # Partial success is normal for SMS: some failures still COMPLETES;
+            # failed_count carries the truth (FAILED-when->X%-fail is a policy follow-up)
+            campaign.sent_count = sent
+            campaign.failed_count = failed
             campaign.status = CampaignStatus.COMPLETED
             await db.commit()
         except Exception as exc:

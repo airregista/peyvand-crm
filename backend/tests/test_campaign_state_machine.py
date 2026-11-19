@@ -24,9 +24,16 @@ async def test_worker_skips_completed_campaign():
 
     campaign = _mk_campaign(CampaignStatus.COMPLETED)
 
+    # Dual-mode result: scalar_one_or_none -> campaign (fetch), scalars().all() -> [] (recipient query)
     class FakeResult:
         def scalar_one_or_none(self):
             return campaign
+
+        def scalars(self):
+            class _Empty:
+                def all(self):
+                    return []
+            return _Empty()
 
     class FakeDB:
         async def execute(self, q):
@@ -51,9 +58,17 @@ async def test_worker_marks_failed_on_error():
 
     campaign = _mk_campaign(CampaignStatus.SENDING)
 
+    # Dual-mode result: scalar_one_or_none -> campaign (fetch + post-rollback re-read),
+    # scalars().all() -> [] (recipient query — zero recipients, loop no-ops)
     class FakeResult:
         def scalar_one_or_none(self):
             return campaign
+
+        def scalars(self):
+            class _Empty:
+                def all(self):
+                    return []
+            return _Empty()
 
     class FlakyDB:
         commits = 0

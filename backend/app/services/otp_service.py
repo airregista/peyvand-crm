@@ -1,12 +1,9 @@
 import json
-import logging
 import secrets
 from fastapi import HTTPException, status
 from redis.asyncio import Redis
 
 from app.core.config import settings
-
-logger = logging.getLogger(__name__)
 
 
 class OtpService:
@@ -29,8 +26,12 @@ class OtpService:
 
         # 2. Generate 5-digit OTP
         # In dev mode, deterministic code for standard test accounts or random 5-digit
+        # Bypass branch returns before delivery — deterministic code needs no SMS
         if settings.DEV_OTP_BYPASS and phone in ["09121234567", "09129876543", "09121111111"]:
             code = "12345"
+            payload = {"code": code, "attempts": 0}
+            await self.redis.set(otp_key, json.dumps(payload), ex=settings.OTP_TTL_SECONDS)
+            return code
         else:
             code = str(secrets.randbelow(90000) + 10000)  # CSPRNG; 5-digit, same distribution as before
 
@@ -42,10 +43,15 @@ class OtpService:
         # 3. Store in Redis with TTL 120s
         await self.redis.set(otp_key, json.dumps(payload), ex=settings.OTP_TTL_SECONDS)
 
-        # 4. Mock SMS dispatch (sandbox logging)
-        # Never log the code itself: logs are a code-distribution channel (audit SEC-01)
-        masked = phone[:4] + "****" + phone[-2:] if len(phone) >= 6 else "***"
-        logger.info("SMS Gateway Mock: OTP dispatched to %s (TTL: %ss)", masked, settings.OTP_TTL_SECONDS)
+        # 4. Deliver via provider (sandbox falls back to log-only). NEVER log the code.
+        from app.services.providers import send_sms
+        result = await send_sms(phone, f"کد ورود شما به پیوند: {code}")
+        if not result.ok:
+            # delivery failed — the OTP is useless; surface 502 so the user retries
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="ارسال پیامک موفق نبود. لطفاً دوباره تلاش کنید.",
+            )
 
         return code
 

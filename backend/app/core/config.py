@@ -20,10 +20,19 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
 
     # Gateway Keys (empty = mock sandbox)
+    # SMS_PROVIDER: optional explicit provider selection (KAVENEGAR | SMS_IR);
+    # None = first set key wins; no keys at all = sandbox (log-only delivery)
+    SMS_PROVIDER: str | None = None
     KAVENEGAR_API_KEY: str = ""
     SMS_IR_API_KEY: str = ""
     SMS_IR_LINE_NUMBER: str = ""
     PAKAT_API_KEY: str = ""
+
+    # SMTP (email gateway; empty SMTP_HOST = email sandbox)
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASS: str = ""
 
     # AI Keys (empty = mock agent)
     GEMINI_API_KEY: str = ""
