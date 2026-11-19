@@ -12,3 +12,8 @@ pyjwt>=2.8.0
 python-dotenv>=1.0.1
 python-multipart>=0.0.9
 httpx>=0.27.0
+# AI agent stack (plan 020 — constitution Principle V: LangChain + LangGraph)
+langchain-core>=1.8.4
+langgraph>=1.2.23
+langchain-openai>=1.8.4
+langchain-google-genai>=4.5.1

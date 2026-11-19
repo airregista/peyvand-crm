@@ -16,9 +16,14 @@ def test_engine_style_trigger_accepted():
 
 
 def test_all_allowed_events_have_fire_sites():
-    # Each allowed event must actually be fired somewhere in services
+    # Each allowed event must actually be fired somewhere in services/api routers
     src = ""
-    for p in ["app/services/lead_service.py", "app/services/deal_service.py"]:
+    for p in [
+        "app/services/lead_service.py",
+        "app/services/deal_service.py",
+        "app/services/customer_service.py",
+        "app/api/activities.py",
+    ]:
         with open(p, encoding="utf-8") as f:
             src += f.read()
     for ev in ALLOWED_AUTOMATION_EVENTS:

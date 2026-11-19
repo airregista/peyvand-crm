@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 # tests/test_automation_trigger_names.py).
 ALLOWED_AUTOMATION_EVENTS = [
     "on_lead_created", "on_deal_created", "on_deal_stage_changed",
+    "on_customer_created", "on_activity_created", "on_activity_completed",
 ]
 
 

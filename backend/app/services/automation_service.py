@@ -15,6 +15,9 @@ AUTOMATION_EVENTS = [
     "on_lead_created",
     "on_deal_created",
     "on_deal_stage_changed",
+    "on_customer_created",
+    "on_activity_created",
+    "on_activity_completed",
 ]
 
 

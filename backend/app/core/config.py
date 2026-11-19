@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     # AI Keys (empty = mock agent)
     GEMINI_API_KEY: str = ""
     OPENAI_API_KEY: str = ""
+    # Explicit provider selection (gemini | openai); None = first set key wins
+    LLM_PROVIDER: str | None = None
 
     CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
 

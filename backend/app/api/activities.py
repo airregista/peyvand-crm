@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import datetime
 from typing import List, Optional
@@ -101,6 +102,19 @@ async def create_activity(
     await db.commit()
     await db.refresh(activity)
 
+    # Fire automation event (pattern: customer_service.create_customer)
+    # One failed automation dispatch never breaks the triggering request
+    try:
+        from app.services.automation_service import AutomationEngine
+        await AutomationEngine(db).execute_event(
+            "on_activity_created",
+            {"id": str(activity.id), "title": activity.title, "type": activity.type.value
+             if hasattr(activity.type, "value") else str(activity.type),
+             "is_done": activity.is_done, "customer_id": str(activity.customer_id) if activity.customer_id else None},
+        )
+    except Exception:
+        logging.getLogger(__name__).exception("automation event on_activity_created failed")
+
     res = await db.execute(
         select(Activity)
         .where(Activity.id == activity.id)
@@ -132,6 +146,19 @@ async def update_activity(
 
     await db.commit()
     await db.refresh(activity)
+
+    # Fire automation event on done-toggle (pattern: customer_service.create_customer)
+    if update_data.get("is_done") is True:
+        try:
+            from app.services.automation_service import AutomationEngine
+            await AutomationEngine(db).execute_event(
+                "on_activity_completed",
+                {"id": str(activity.id), "title": activity.title, "type": activity.type.value
+                 if hasattr(activity.type, "value") else str(activity.type),
+                 "is_done": activity.is_done, "customer_id": str(activity.customer_id) if activity.customer_id else None},
+            )
+        except Exception:
+            logging.getLogger(__name__).exception("automation event on_activity_completed failed")
 
     loaded_res = await db.execute(
         select(Activity)

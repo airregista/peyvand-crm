@@ -94,6 +94,9 @@ export default function AutomationsPage() {
     "on_lead_created": "ایجاد سرنخ جدید (Lead Created)",
     "on_deal_created": "ایجاد معامله جدید (Deal Created)",
     "on_deal_stage_changed": "تغییر مرحله معامله (Stage Transition)",
+    "on_customer_created": "ثبت مشتری جدید (Customer Created)",
+    "on_activity_created": "ایجاد فعالیت جدید (Activity Created)",
+    "on_activity_completed": "انجام فعالیت (Activity Completed)",
   };
 
   const actionLabelMap: Record<string, string> = {
@@ -258,6 +261,9 @@ export default function AutomationsPage() {
                   <option value="on_lead_created">هنگام ایجاد سرنخ جدید</option>
                   <option value="on_deal_created">هنگام ایجاد معامله جدید</option>
                   <option value="on_deal_stage_changed">هنگام تغییر مرحله معامله</option>
+                  <option value="on_customer_created">هنگام ثبت مشتری جدید</option>
+                  <option value="on_activity_created">هنگام ایجاد فعالیت جدید</option>
+                  <option value="on_activity_completed">هنگام انجام فعالیت</option>
                 </select>
               </div>
 

@@ -1,3 +1,4 @@
+import logging
 import uuid
 from typing import Optional
 from fastapi import HTTPException, status
@@ -124,7 +125,19 @@ class CustomerService:
             ) from exc
         await self.db.refresh(customer)
 
-        # Load relationships
+        # Fire automation event (pattern: lead_service.py / deal_service._fire_deal_event)
+        # One failed automation dispatch never breaks the triggering request
+        try:
+            from app.services.automation_service import AutomationEngine
+            await AutomationEngine(self.db).execute_event(
+                "on_customer_created",
+                {"id": str(customer.id), "name": customer.name, "phone": customer.phone, "email": customer.email or ""},
+            )
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "automation event on_customer_created failed for customer payload keys=%s",
+                ["id", "name", "phone", "email"],
+            )
         res = await self.db.execute(
             select(Customer)
             .where(Customer.id == customer.id)
