@@ -1,4 +1,4 @@
----
+﻿---
 description: "Task list for feature 004: executing the 22 audit improvement plans"
 ---
 
@@ -39,7 +39,7 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 **Independent Test**: A fresh contributor runs the routine and gets one clear pass/fail; DB-backed tests skip cleanly (never fail) when containers are down.
 
 - [ ] T002 [P] [US1] Execute plans/001-verification-baseline.md — one-command verify scripts (`package.json`, `frontend/package.json`), root `README.md` conventions, `AGENTS.md` gates section (depends on: nothing)
-- [ ] T003 [US1] Execute plans/010-test-infrastructure.md — DB fixtures + convert ~14 mirror-suite tests to real endpoint tests (FR-003/FR-004; depends on: T002/plan 001)
+- [ ] T003 [US1] Execute plans/010-real-test-infrastructure.md — DB fixtures + convert ~14 mirror-suite tests to real endpoint tests (FR-003/FR-004; depends on: T002/plan 001)
 
 **Checkpoint**: `npm run verify` works end-to-end; critical paths tested against production code.
 
@@ -51,9 +51,9 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 
 **Independent Test**: Drag a won deal (status unchanged); activate an automation from the builder UI; open calendar/recycle-bin/dashboard-tasks/companies; launch a finished campaign (rejected).
 
-- [ ] T004 [P] [US2] Execute plans/002-deal-stage-status-reset.md — stage change must not reset won/lost status (FR-005)
-- [ ] T005 [P] [US2] Execute plans/003-automation-triggers.md — builder UI offers only engine-fired triggers (FR-006)
-- [ ] T006 [P] [US2] Execute plans/006-pagination-crashes.md — fix 4 paginated-page crashes (FR-007)
+- [ ] T004 [P] [US2] Execute plans/002-fix-deal-stage-status-reset.md — stage change must not reset won/lost status (FR-005)
+- [ ] T005 [P] [US2] Execute plans/003-automation-ui-trigger-alignment.md — builder UI offers only engine-fired triggers (FR-006)
+- [ ] T006 [P] [US2] Execute plans/006-paginated-response-crashes.md — fix 4 paginated-page crashes (FR-007)
 - [ ] T007 [US2] Execute plans/007-campaign-state-machine.md — launch guard, idempotent dispatch, FAILED transitions, audience-true counts (FR-008)
 
 *(All four depend only on plan 001 = T002, done. Different files → parallel.)*
@@ -68,11 +68,11 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 
 **Independent Test**: Logs show no codes/full phones; prod boot with default secret refuses; agent denied company KPIs; formula-named export opens as text; `npm audit` clean of critical/high RCE.
 
-- [ ] T008 [P] [US3] Execute plans/004-otp-security.md — secure randomness, log masking, atomic rate limits, no account enumeration (FR-009)
-- [ ] T009 [P] [US3] Execute plans/005-boot-guards.md — refuse default/short SECRET_KEY and dev OTP bypass in production; no demo seed in prod (FR-010)
+- [ ] T008 [P] [US3] Execute plans/004-otp-security-hardening.md — secure randomness, log masking, atomic rate limits, no account enumeration (FR-009)
+- [ ] T009 [P] [US3] Execute plans/005-production-boot-guards.md — refuse default/short SECRET_KEY and dev OTP bypass in production; no demo seed in prod (FR-010)
 - [ ] T010 [P] [US3] Execute plans/008-rbac-consistency.md — KPI role-consistency, manager-only ownership transfer, activity-link validation (FR-011)
-- [ ] T011 [P] [US3] Execute plans/011-csv-sanitizer.md — formula-injection neutralization + import size cap (FR-012; safety net: plan 010 done)
-- [ ] T012 [P] [US3] Execute plans/013-nextjs-upgrade.md — 14.2.35 → 15.5.x; re-run `npm audit --prefix frontend` first as drift check per research.md R-5 (FR-013)
+- [ ] T011 [P] [US3] Execute plans/011-csv-formula-injection-and-caps.md — formula-injection neutralization + import size cap (FR-012; safety net: plan 010 done)
+- [ ] T012 [P] [US3] Execute plans/013-nextjs-15-upgrade.md — 14.2.35 → 15.5.x; re-run `npm audit --prefix frontend` first as drift check per research.md R-5 (FR-013)
 
 **Checkpoint**: All auth/access critical findings closed (SC-002, SC-005, SC-010).
 
@@ -80,12 +80,12 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 
 ## Phase 6: User Story 4 — Honest Delivery & Real AI (P2)
 
-**Goal**: Real SMS/email gateway with per-recipient delivery records; real LLM behind the same assistant contract; automation events extended.
+**Goal**: Real SMS/email gateway with per-recipient delivery records; real LLM (LangGraph per constitution Principle V) behind the same assistant contract; automation events extended.
 
-**Independent Test**: With keys — code arrives on a real phone, campaign counts equal delivery records; without keys — sandbox mode works. Assistant answers from a real model, label truthful.
+**Independent Test**: With keys — code arrives on a real phone, campaign counts equal delivery records; without keys — sandbox mode works. Assistant answers from the real model via the LangGraph graph, label truthful.
 
-- [ ] T013 [US4] Execute plans/012-delivery-gateway.md — real provider adapters + sandbox mode + per-recipient outcome records (FR-014/FR-015; depends on: plan 007 = T007 done)
-- [ ] T014 [P] [US4] Execute plans/020-ai-provider-events.md — real model behind existing UI contract + customer/activity automation events (FR-016/FR-017; depends on: plan 003 = T005 done)
+- [ ] T013 [US4] Execute plans/012-real-sms-email-gateway.md — real provider adapters + sandbox mode + per-recipient outcome records (FR-014/FR-015; depends on: plan 007 = T007 done)
+- [ ] T014 [P] [US4] Execute plans/020-ai-provider-and-automation-events.md — LangGraph agent behind existing UI contract + customer/activity automation events (FR-016/FR-017; depends on: plan 003 = T005 done)
 
 **Checkpoint**: SC-006 holds (counts = outcome records, no stuck campaigns).
 
@@ -97,8 +97,8 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 
 **Independent Test**: Trigger an error → find trace + correlation ID; purge customer-with-deals → actionable block; oversized upload → clean early rejection; clean machine → logged-in system via README only.
 
-- [ ] T015 [P] [US5] Execute plans/009-exception-logging.md — diagnostic logging + request correlation IDs, no silent swallowing (FR-018)
-- [ ] T016 [P] [US5] Execute plans/016-purge-uploads.md — purge FK guidance + streamed size cap + content sniffing (FR-019; safety net: plan 010 done)
+- [ ] T015 [P] [US5] Execute plans/009-exception-logging-observability.md — diagnostic logging + request correlation IDs, no silent swallowing (FR-018)
+- [ ] T016 [P] [US5] Execute plans/016-purge-and-upload-hardening.md — purge FK guidance + streamed size cap + content sniffing (FR-019; safety net: plan 010 done)
 - [ ] T017 [US5] Execute plans/021-deployment-truth.md — compose entrypoint (migrate+seed), real env keys only (FR-020; recommended after plan 013 = T012 done)
 
 **Checkpoint**: SC-004 path real (under-30-minute clean-machine bring-up).
@@ -111,7 +111,7 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 
 **Independent Test**: 500-deal board fast, no interaction histories in payload; identical CSV headers import identically for customers/leads; trashed phone re-registrable; benchmark <1s/1000.
 
-- [ ] T018 [P] [US6] Execute plans/014-shared-import.md — one shared CSV pipeline for customers+leads (FR-021; depends on: plan 010 = T003 done)
+- [ ] T018 [P] [US6] Execute plans/014-shared-csv-import-pipeline.md — one shared CSV pipeline for customers+leads (FR-021; depends on: plan 010 = T003 done)
 - [ ] T019 [US6] Execute plans/015-phone-partial-unique.md — partial unique index on active rows, 409 with actionable message (FR-022; adds migration 0003)
 - [ ] T020 [US6] Execute plans/018-backend-perf.md — board slim-down, ARQ pool, KPI cache, hot indexes (FR-023; migration 0004 must chain after 015's 0003 — run strictly after T019)
 
@@ -125,9 +125,9 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 
 **Independent Test**: Next-month activity absent from this-month grid; Persian-digit phone matches CSV twin; field rename = compile error; refresh tests pass; docs match reality.
 
-- [ ] T021 [P] [US7] Execute plans/017-frontend-contracts.md — typed contracts, shared list scaffolding, vitest incl. concurrent-refresh (FR-024; depends on: plans 001+006 done; premise corrected per research.md R-6)
+- [ ] T021 [P] [US7] Execute plans/017-frontend-types-and-tests.md — typed contracts, shared list scaffolding, vitest incl. concurrent-refresh (FR-024; depends on: plans 001+006 done; premise corrected per research.md R-6)
 - [ ] T022 [P] [US7] Execute plans/019-normalize-once.md — canonical phone normalizer, shared pagination, real Persian calendar (FR-025; depends on: plan 014 = T018 done)
-- [ ] T023 [P] [US7] Execute plans/022-docs-truth.md — phase trackers current, resolved decisions recorded, no stale "not a git repo" notes (FR-026)
+- [ ] T023 [P] [US7] Execute plans/022-docs-truth-pass.md — phase trackers current, resolved decisions recorded, no stale "not a git repo" notes (FR-026)
 
 **Checkpoint**: All 22 plans terminal.
 
@@ -166,9 +166,9 @@ Each story is independently valuable (spec assumption): US1 alone = working gate
 ### Parallel Example: after US1 completes
 
 ```text
-Task: "Execute plans/002-deal-stage-status-reset.md"   (backend deal service)
-Task: "Execute plans/004-otp-security.md"              (backend auth)
-Task: "Execute plans/006-pagination-crashes.md"        (frontend pages)
+Task: "Execute plans/002-fix-deal-stage-status-reset.md"   (backend deal service)
+Task: "Execute plans/004-otp-security-hardening.md"        (backend auth)
+Task: "Execute plans/006-paginated-response-crashes.md"    (frontend pages)
 — different files, hard deps met (plan 001 done)
 ```
 
@@ -190,5 +190,7 @@ Each subsequent story phase = an independently verifiable increment; commit-per-
 
 - [P] here means "different files AND hard deps met" — check the plan's own "Depends on" before launching
 - Never improvise past a plan's STOP condition: BLOCKED-with-evidence is a valid outcome (spec Edge Cases)
+- Constitution workflow §5: every work session (not every plan) logs progress/handoffs in `docs/04-implementation-log/` — part of the executor protocol, no separate task
 - Re-run `npm audit --prefix frontend` right before T012 (research.md R-5)
+- Plan 020 (T014) ships LangGraph per constitution Principle V (user decision 2026-11-19) — watch its pip-install STOP condition for dependency conflicts
 - Operator decisions pending (NOT tasks): Docker disk move C:→E:, dev-DB reset — they block nothing above
