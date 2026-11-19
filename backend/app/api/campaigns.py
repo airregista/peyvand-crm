@@ -6,7 +6,6 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_role
-from app.core.config import settings
 from app.core.database import get_db
 from app.models.campaign import Campaign, CampaignStatus
 from app.models.customer import Customer
@@ -101,19 +100,15 @@ async def launch_campaign(
         )
 
     # Principle IV / Contracts §6.1: dispatch via ARQ; on queue failure revert to draft + 503
-    from arq import create_pool
-    from arq.connections import RedisSettings
+    from app.core.arq_pool import get_arq_pool
 
     # Commit SENDING before enqueue so the worker's terminal-state guard cannot be raced by a later commit
     campaign.status = CampaignStatus.SENDING
     await db.commit()
 
     try:
-        arq_redis = await create_pool(
-            RedisSettings.from_dsn(settings.REDIS_URL)
-        )
+        arq_redis = await get_arq_pool()
         await arq_redis.enqueue_job("dispatch_campaign_batch", str(campaign.id))
-        await arq_redis.aclose()
     except Exception as exc:
         logger.warning("Campaign %s launch failed (queue unreachable): %s", campaign_id, exc)
         campaign.status = CampaignStatus.DRAFT

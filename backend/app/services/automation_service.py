@@ -49,7 +49,10 @@ class AutomationEngine:
                 rule.execution_count += 1
                 results.append({"rule_id": str(rule.id), "name": rule.name, "actions": action_results})
 
-        await self.db.commit()
+        # No rule matched = nothing dirty (execution_count only bumps per match)
+        # → skip the commit round-trip
+        if results:
+            await self.db.commit()
         return results
 
     def _matches_conditions(self, conditions: Dict[str, Any], entity_data: Dict[str, Any]) -> bool:
@@ -72,17 +75,18 @@ class AutomationEngine:
 
     async def _run_actions(self, actions: List[Dict[str, Any]], entity_data: Dict[str, Any]) -> List[str]:
         executed = []
+        # Shared pool: fetched once, never closed here (close_arq_pool runs on shutdown)
+        try:
+            from app.core.arq_pool import get_arq_pool
+
+            arq_redis = await get_arq_pool()
+        except Exception:
+            # Error boundary: one failed dispatch never breaks the triggering request
+            logger.exception("Automation: ARQ pool unavailable")
+            return executed
         for action in actions:
             action_type = action.get("type", "send_sms")
-            # Principle IV: dispatch through ARQ with error boundaries (no print-simulation)
             try:
-                from arq import create_pool
-                from arq.connections import RedisSettings
-                from app.core.config import settings
-
-                arq_redis = await create_pool(
-                    RedisSettings.from_dsn(settings.REDIS_URL)
-                )
                 if action_type == "send_sms":
                     await arq_redis.enqueue_job(
                         "send_sms_task",
@@ -99,7 +103,6 @@ class AutomationEngine:
                 else:
                     # Action types not implemented yet must not be reported as executed
                     logger.warning("Automation: unsupported action type skipped: %s", action_type)
-                await arq_redis.aclose()
                 if action_type in ("send_sms", "send_email"):
                     executed.append(action_type)
             except Exception:

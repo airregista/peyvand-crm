@@ -29,7 +29,7 @@ the working tree of 2026-11-19, and drift checks compare live files against the
 | 015 | Phone partial-unique alignment (trash-collision 500 → 409) | P2 | M | 010 recommended | DONE |
 | 016 | Purge FK handling + upload streaming/content sniffing | P2 | M | 010 recommended | TODO |
 | 017 | Frontend type contracts + shared scaffolding + vitest | P3 | M | 001, 006 | TODO |
-| 018 | Backend perf (board slim, ARQ pool, KPI cache, indexes) | P2 | M | — | TODO |
+| 018 | Backend perf (board slim, ARQ pool, KPI cache, indexes) | P2 | M | — | DONE |
 | 019 | Normalize-once (phone, pagination, calendar, seed constants) | P3 | M | 014 first | TODO |
 | 020 | AI provider + automation events (D2/D4) | P3 | M | 003 | TODO |
 | 021 | Deployment truth (compose entrypoint/docs/dep hygiene) | P2 | M | 013 recommended | TODO |

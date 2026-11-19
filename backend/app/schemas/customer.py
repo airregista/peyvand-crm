@@ -105,6 +105,14 @@ class CustomerTimelineResponse(BaseModel):
     created_at: datetime
 
 
+class CustomerBriefResponse(BaseModel):
+    # Board payload contract (FR-023): name only — no timeline/company graph
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    name: str
+    company_name: str | None = None
+
+
 class CustomerResponse(CustomerBase):
     model_config = ConfigDict(from_attributes=True)
 

@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from app.core.config import settings
 from app.core.redis import close_redis
+from app.core.arq_pool import close_arq_pool
 from app.api.auth import router as auth_router
 from app.api.customers import router as customers_router
 from app.api.leads import router as leads_router
@@ -43,6 +44,7 @@ async def lifespan(app: FastAPI):
     # Shutdown
     logger.info("CRM Backend shutting down...")
     await close_redis()
+    await close_arq_pool()
 
 
 app = FastAPI(

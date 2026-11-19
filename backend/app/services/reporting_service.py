@@ -1,3 +1,5 @@
+import json
+import logging
 import uuid
 from typing import Any, Dict, List
 from sqlalchemy import func, select
@@ -9,12 +11,61 @@ from app.models.deal import Deal, DealStatus
 from app.models.lead import Lead, LeadStatus
 from app.models.user import User, UserRole
 
+logger = logging.getLogger(__name__)
+
+CACHE_TTL = 60
+
+
+async def _cached_json(key: str) -> Any:
+    try:
+        from app.core.redis import get_redis
+
+        redis = await get_redis()
+        raw = await redis.get(key)
+        return json.loads(raw) if raw else None
+    except Exception:
+        # Cache failure must never break a read (plan 009 conventions: log, degrade)
+        logger.warning("reporting cache read failed for %s", key, exc_info=True)
+        return None
+
+
+async def _store_json(key: str, payload: Any) -> None:
+    try:
+        from app.core.redis import get_redis
+
+        redis = await get_redis()
+        await redis.set(key, json.dumps(payload, default=str), ex=CACHE_TTL)
+    except Exception:
+        logger.warning("reporting cache write failed for %s", key, exc_info=True)
+
+
+async def invalidate_reporting_cache() -> None:
+    """Called after mutations that move KPI numbers (deal transitions, lead conversion)."""
+    try:
+        from app.core.redis import get_redis
+
+        redis = await get_redis()
+        await redis.delete("reporting:kpi:role=manager", "reporting:leaderboard:role=manager")
+    except Exception:
+        logger.warning("reporting cache invalidation failed", exc_info=True)
+
 
 class ReportingService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
     async def get_manager_kpis(self) -> Dict[str, Any]:
+        # Read-through cache. Key is role-scoped: callers are ADMIN/SALES_MANAGER
+        # (require_role) but agent-facing future callers must never hit this key.
+        cache_key = "reporting:kpi:role=manager"
+        cached = await _cached_json(cache_key)
+        if cached is not None:
+            return cached
+        kpis = await self._compute_manager_kpis()
+        await _store_json(cache_key, kpis)
+        return kpis
+
+    async def _compute_manager_kpis(self) -> Dict[str, Any]:
         # 1. Total Won Revenue
         won_rev_res = await self.db.execute(
             select(func.sum(Deal.value)).where(
@@ -74,6 +125,15 @@ class ReportingService:
         }
 
     async def get_agent_leaderboard(self) -> List[Dict[str, Any]]:
+        cache_key = "reporting:leaderboard:role=manager"
+        cached = await _cached_json(cache_key)
+        if cached is not None:
+            return cached
+        leaderboard = await self._compute_agent_leaderboard()
+        await _store_json(cache_key, leaderboard)
+        return leaderboard
+
+    async def _compute_agent_leaderboard(self) -> List[Dict[str, Any]]:
         agents_res = await self.db.execute(
             select(User).where(
                 User.role == UserRole.SALES_AGENT,

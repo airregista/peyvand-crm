@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.deal import CurrencyCode, DealStatus
 from app.schemas.auth import UserResponse
-from app.schemas.customer import CustomerResponse
+from app.schemas.customer import CustomerBriefResponse, CustomerResponse
 
 
 class PipelineStageResponse(BaseModel):
@@ -73,11 +73,28 @@ class DealResponse(DealBase):
     owner: Optional[UserResponse] = None
 
 
+class BoardDealResponse(BaseModel):
+    # Board-only slim deal (FR-023): no interaction timelines, customer reduced to a brief
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    value: float
+    currency: CurrencyCode
+    status: DealStatus
+    stage_id: Optional[uuid.UUID] = None
+    customer_id: uuid.UUID
+    customer: Optional[CustomerBriefResponse] = None
+    owner_id: uuid.UUID
+    last_activity_at: datetime
+    is_rotten: bool = False
+
+
 class PipelineBoardStage(BaseModel):
     stage: PipelineStageResponse
     total_value: float
     deal_count: int
-    deals: List[DealResponse]
+    deals: List[BoardDealResponse]
 
 
 class PipelineBoardResponse(BaseModel):

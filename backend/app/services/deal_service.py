@@ -10,7 +10,9 @@ from sqlalchemy.orm import selectinload
 from app.models.customer import Customer
 from app.models.deal import CurrencyCode, Deal, DealStatus, Pipeline, PipelineStage
 from app.models.user import User, UserRole
+from app.schemas.customer import CustomerBriefResponse
 from app.schemas.deal import (
+    BoardDealResponse,
     DealCreate,
     DealResponse,
     DealStageTransition,
@@ -133,11 +135,10 @@ class DealService:
                     Deal.updated_at >= now - timedelta(days=30),
                 ),
             )
-            # eager-load customer + its nested company/interactions — DealResponse
-            # serializes the full CustomerResponse graph (selectinload avoids N+1)
+            # eager-load customer + company for the brief (FR-023: no interaction
+            # timelines in the board payload) — selectinload avoids N+1
             .options(
                 selectinload(Deal.customer).selectinload(Customer.company),
-                selectinload(Deal.customer).selectinload(Customer.interactions),
                 selectinload(Deal.owner),
             )
             .limit(500)
@@ -161,13 +162,19 @@ class DealService:
             total_board_value += stage_val
             total_board_count += len(stage_deals)
 
-            stage_deal_responses: List[DealResponse] = []
+            stage_deal_responses: List[BoardDealResponse] = []
             for d in stage_deals:
                 days_inactive = (now - ensure_utc(d.last_activity_at)).days
                 is_rotten = days_inactive >= stage.rotten_days and d.status == DealStatus.OPEN
 
-                deal_resp = DealResponse.model_validate(d)
+                deal_resp = BoardDealResponse.model_validate(d)
                 deal_resp.is_rotten = is_rotten
+                if d.customer is not None:
+                    deal_resp.customer = CustomerBriefResponse(
+                        id=d.customer.id,
+                        name=d.customer.name,
+                        company_name=d.customer.company.name if d.customer.company else None,
+                    )
                 stage_deal_responses.append(deal_resp)
 
             board_stages.append(
@@ -259,6 +266,10 @@ class DealService:
 
         deal.last_activity_at = datetime.now(timezone.utc)
         await self.db.commit()
+
+        # KPI cache: this mutation moves won/pipeline counts (guard is inside)
+        from app.services.reporting_service import invalidate_reporting_cache
+        await invalidate_reporting_cache()
 
         await self._fire_deal_event("on_deal_stage_changed", {
             "id": str(deal.id),

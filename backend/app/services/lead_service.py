@@ -336,6 +336,10 @@ class LeadService:
 
         await self.db.commit()
 
+        # KPI cache: conversion changes customer/lead counts (guard is inside)
+        from app.services.reporting_service import invalidate_reporting_cache
+        await invalidate_reporting_cache()
+
         return {
             "status": "success",
             "message": "سرنخ با موفقیت به مشتری تبدیل شد.",
