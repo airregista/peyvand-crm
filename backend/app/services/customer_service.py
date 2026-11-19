@@ -1,0 +1,268 @@
+import math
+import uuid
+from typing import Optional
+from fastapi import HTTPException, status
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.models.customer import Company, Customer, CustomerTimeline
+from app.models.user import User, UserRole
+from app.schemas.common import PaginatedResponse
+from app.schemas.customer import (
+    CompanyCreate,
+    CompanyResponse,
+    CompanyUpdate,
+    CustomerCreate,
+    CustomerResponse,
+    CustomerTimelineCreate,
+    CustomerTimelineResponse,
+    CustomerUpdate,
+)
+
+
+class CustomerService:
+    def __init__(self, db: AsyncSession):
+        self.db = db
+
+    async def list_customers(
+        self,
+        current_user: User,
+        page: int = 1,
+        page_size: int = 20,
+        search: Optional[str] = None,
+        company_id: Optional[uuid.UUID] = None,
+        tag: Optional[str] = None,
+    ) -> PaginatedResponse[CustomerResponse]:
+        query = (
+            select(Customer)
+            .where(Customer.deleted_at.is_(None))
+            .options(
+                selectinload(Customer.company),
+            )
+        )
+
+        # Role scoping
+        if current_user.role == UserRole.SALES_AGENT:
+            query = query.where(Customer.owner_id == current_user.id)
+
+        # Search filter
+        if search:
+            search_clean = f"%{search.strip()}%"
+            query = query.where(
+                or_(
+                    Customer.name.ilike(search_clean),
+                    Customer.phone.ilike(search_clean),
+                    Customer.email.ilike(search_clean),
+                )
+            )
+
+        if company_id:
+            query = query.where(Customer.company_id == company_id)
+
+        # Count total
+        count_query = select(func.count()).select_from(query.subquery())
+        total = (await self.db.execute(count_query)).scalar() or 0
+
+        # Order and paginate
+        query = (
+            query.order_by(Customer.created_at.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+
+        result = await self.db.execute(query)
+        items = result.scalars().all()
+
+        total_pages = math.ceil(total / page_size) if total > 0 else 1
+
+        customer_responses = [CustomerResponse.model_validate(item) for item in items]
+
+        return PaginatedResponse(
+            items=customer_responses,
+            total=total,
+            page=page,
+            page_size=page_size,
+            total_pages=total_pages,
+        )
+
+    async def create_customer(
+        self, payload: CustomerCreate, current_user: User
+    ) -> CustomerResponse:
+        # Check duplicate phone
+        existing_result = await self.db.execute(
+            select(Customer).where(
+                Customer.phone == payload.phone, Customer.deleted_at.is_(None)
+            )
+        )
+        if existing_result.scalar_one_or_none():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"مشتری دیگری با شماره تماس {payload.phone} از قبل در سامانه ثبت شده است.",
+            )
+
+        owner_id = payload.owner_id if (payload.owner_id and current_user.role in [UserRole.ADMIN, UserRole.SALES_MANAGER]) else current_user.id
+
+        customer = Customer(
+            name=payload.name,
+            phone=payload.phone,
+            email=payload.email,
+            role_title=payload.role_title,
+            company_id=payload.company_id,
+            source=payload.source,
+            owner_id=owner_id,
+            tags=payload.tags,
+            custom_fields=payload.custom_fields,
+        )
+        self.db.add(customer)
+        await self.db.flush()
+
+        # Add initial timeline event
+        timeline = CustomerTimeline(
+            customer_id=customer.id,
+            type="note",
+            title="ایجاد پرونده مشتری",
+            detail=f"پرونده مخاطب توسط {current_user.full_name} ایجاد شد.",
+            author_id=current_user.id,
+        )
+        self.db.add(timeline)
+        await self.db.commit()
+        await self.db.refresh(customer)
+
+        # Load relationships
+        res = await self.db.execute(
+            select(Customer)
+            .where(Customer.id == customer.id)
+            .options(
+                selectinload(Customer.company),
+                selectinload(Customer.interactions),
+            )
+        )
+        loaded = res.scalar_one()
+        return CustomerResponse.model_validate(loaded)
+
+    async def get_customer(self, customer_id: uuid.UUID, current_user: User) -> CustomerResponse:
+        res = await self.db.execute(
+            select(Customer)
+            .where(Customer.id == customer_id, Customer.deleted_at.is_(None))
+            .options(
+                selectinload(Customer.company),
+                selectinload(Customer.interactions),
+            )
+        )
+        customer = res.scalar_one_or_none()
+        if not customer:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="مشتری مورد نظر یافت نشد.",
+            )
+
+        if current_user.role == UserRole.SALES_AGENT and customer.owner_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="شما مجوز مشاهده این مشتری را ندارید.",
+            )
+
+        return CustomerResponse.model_validate(customer)
+
+    async def update_customer(
+        self, customer_id: uuid.UUID, payload: CustomerUpdate, current_user: User
+    ) -> CustomerResponse:
+        res = await self.db.execute(
+            select(Customer).where(
+                Customer.id == customer_id, Customer.deleted_at.is_(None)
+            )
+        )
+        customer = res.scalar_one_or_none()
+        if not customer:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="مشتری مورد نظر یافت نشد.",
+            )
+
+        if current_user.role == UserRole.SALES_AGENT and customer.owner_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="شما مجوز ویرایش این مشتری را ندارید.",
+            )
+
+        update_data = payload.model_dump(exclude_unset=True)
+
+        if "phone" in update_data and update_data["phone"] != customer.phone:
+            dup = await self.db.execute(
+                select(Customer).where(
+                    Customer.phone == update_data["phone"],
+                    Customer.id != customer_id,
+                    Customer.deleted_at.is_(None),
+                )
+            )
+            if dup.scalar_one_or_none():
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"شماره تماس {update_data['phone']} متعلق به مشتری دیگری است.",
+                )
+
+        for field, value in update_data.items():
+            setattr(customer, field, value)
+
+        await self.db.commit()
+        await self.db.refresh(customer)
+
+        loaded_res = await self.db.execute(
+            select(Customer)
+            .where(Customer.id == customer.id)
+            .options(
+                selectinload(Customer.company),
+                selectinload(Customer.interactions),
+            )
+        )
+        return CustomerResponse.model_validate(loaded_res.scalar_one())
+
+    async def soft_delete_customer(self, customer_id: uuid.UUID, current_user: User) -> None:
+        res = await self.db.execute(
+            select(Customer).where(
+                Customer.id == customer_id, Customer.deleted_at.is_(None)
+            )
+        )
+        customer = res.scalar_one_or_none()
+        if not customer:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="مشتری مورد نظر یافت نشد.",
+            )
+
+        if current_user.role == UserRole.SALES_AGENT and customer.owner_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="شما مجوز حذف این مشتری را ندارید.",
+            )
+
+        customer.deleted_at = func.now()
+        await self.db.commit()
+
+    async def add_timeline_interaction(
+        self, customer_id: uuid.UUID, payload: CustomerTimelineCreate, current_user: User
+    ) -> CustomerTimelineResponse:
+        res = await self.db.execute(
+            select(Customer).where(
+                Customer.id == customer_id, Customer.deleted_at.is_(None)
+            )
+        )
+        customer = res.scalar_one_or_none()
+        if not customer:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="مشتری مورد نظر یافت نشد.",
+            )
+
+        timeline = CustomerTimeline(
+            customer_id=customer_id,
+            type=payload.type,
+            title=payload.title,
+            detail=payload.detail,
+            author_id=current_user.id,
+        )
+        self.db.add(timeline)
+        await self.db.commit()
+        await self.db.refresh(timeline)
+        return CustomerTimelineResponse.model_validate(timeline)

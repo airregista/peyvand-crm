@@ -1,0 +1,111 @@
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from app.core.config import settings
+from app.core.redis import close_redis
+from app.api.auth import router as auth_router
+from app.api.customers import router as customers_router
+from app.api.leads import router as leads_router
+from app.api.deals import router as deals_router
+from app.api.activities import router as activities_router
+from app.api.notifications import router as notifications_router
+from app.api.reporting import router as reporting_router
+from app.api.campaigns import router as campaigns_router
+from app.api.attachments import router as attachments_router
+from app.api.trash import router as trash_router
+from app.api.automations import router as automations_router
+from app.api.ai_agent import router as ai_router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup
+    print(f"[*] CRM Backend booting up in [{settings.ENVIRONMENT}] mode...")
+    yield
+    # Shutdown
+    print("[*] CRM Backend shutting down...")
+    await close_redis()
+
+
+app = FastAPI(
+    title="سامانه مدیریت ارتباط با مشتریان پیوند | Peyvand CRM API",
+    description="Production-grade Persian CRM with strict 3-tier RBAC, Async Queue, and Generative UI",
+    version="1.0.0",
+    lifespan=lifespan
+)
+
+# CORS Middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# API Routers
+app.include_router(auth_router, prefix="/api/v1")
+app.include_router(customers_router, prefix="/api/v1")
+app.include_router(leads_router, prefix="/api/v1")
+app.include_router(deals_router, prefix="/api/v1")
+app.include_router(activities_router, prefix="/api/v1")
+app.include_router(notifications_router, prefix="/api/v1")
+app.include_router(reporting_router, prefix="/api/v1")
+app.include_router(campaigns_router, prefix="/api/v1")
+app.include_router(attachments_router, prefix="/api/v1")
+app.include_router(trash_router, prefix="/api/v1")
+app.include_router(automations_router, prefix="/api/v1")
+app.include_router(ai_router, prefix="/api/v1")
+
+
+@app.get("/health", tags=["Health"])
+async def health_check():
+    return {
+        "status": "ok",
+        "environment": settings.ENVIRONMENT,
+        "service": "crm-backend",
+        "version": "1.0.0"
+    }
+
+
+@app.get("/", tags=["Root"])
+async def root():
+    return {
+        "message": "خوش آمدید - سامانه جامع CRM پیوند (Peyvand CRM)",
+        "docs": "/docs",
+        "health": "/health"
+    }
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    # FR-009a: Persian validation errors instead of Pydantic's English default.
+    # loc like ('body', 'title') -> 'title'; a bad segment type falls back to 'input'
+    errors = []
+    for e in exc.errors():
+        loc_parts = e.get("loc", ())
+        field = loc_parts[-1] if loc_parts else "input"
+        if not isinstance(field, str):
+            field = "input"
+        msg = {
+            "greater_than": "باید بزرگتر باشد", "less_than": "باید کوچکتر باشد",
+            "string_too_long": "طول بیش از حد مجاز", "string_too_short": "طول کمتر از حد مجاز",
+            "missing": "این فیلد الزامی است", "int_parsing": "عدد صحیح وارد کنید",
+            "not_permitted": "فیلد مجاز نیست", "enum": "مقدار نامعتبر",
+        }.get(e.get("type"), "مقدار نامعتبر")
+        errors.append({"field": field, "message": msg})
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={"detail": errors},
+    )
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    # Log uncaught exception safely
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "خطای داخلی سرور رخ داده است. لطفاً با پشتیبانی تماس بگیرید."}
+    )

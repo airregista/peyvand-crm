@@ -1,0 +1,319 @@
+from datetime import datetime, timedelta, timezone
+import uuid
+from typing import List, Optional
+from fastapi import HTTPException, status
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.models.customer import Customer
+from app.models.deal import CurrencyCode, Deal, DealStatus, Pipeline, PipelineStage
+from app.models.user import User, UserRole
+from app.schemas.deal import (
+    DealCreate,
+    DealResponse,
+    DealStageTransition,
+    DealUpdate,
+    PipelineBoardResponse,
+    PipelineBoardStage,
+    PipelineStageResponse,
+)
+
+
+def ensure_utc(dt: datetime) -> datetime:
+    """Normalize naive/aware timestamps to UTC without .replace() offset corruption."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+class DealService:
+    def __init__(self, db: AsyncSession):
+        self.db = db
+
+    async def get_or_create_default_pipeline(self) -> Pipeline:
+        # FR-006a: prefer explicit default; multiple defaults → deterministic (lowest id)
+        res = await self.db.execute(
+            select(Pipeline)
+            .where(Pipeline.deleted_at.is_(None))
+            .order_by(Pipeline.id.asc())
+            .options(selectinload(Pipeline.stages))
+        )
+        pipelines = res.scalars().all()
+        pipeline = next((p for p in pipelines if p.is_default), None) or (pipelines[0] if pipelines else None)
+        if pipeline:
+            if not pipeline.stages:
+                # Self-heal: pipeline without stages gets an initial stage (FR-006a)
+                stage = PipelineStage(
+                    pipeline_id=pipeline.id,
+                    title="مرحله اولیه",
+                    order_index=0,
+                    win_probability=10,
+                    rotten_days=7,
+                    color_token="blue",
+                )
+                self.db.add(stage)
+                await self.db.commit()
+                await self.db.refresh(pipeline)
+                res2 = await self.db.execute(
+                    select(Pipeline).where(Pipeline.id == pipeline.id).options(selectinload(Pipeline.stages))
+                )
+                return res2.scalar_one()
+            return pipeline
+
+        # Create standard pipeline
+        pipeline = Pipeline(title="پایپ‌لاین اصلی فروش", is_default=True)
+        self.db.add(pipeline)
+        await self.db.flush()
+
+        stages_meta = [
+            {"title": "تماس اولیه", "order_index": 0, "win": 10, "rotten": 7, "color": "blue"},
+            {"title": "ارائه و جلسه", "order_index": 1, "win": 30, "rotten": 5, "color": "purple"},
+            {"title": "صدور پیش‌فاکتور", "order_index": 2, "win": 60, "rotten": 4, "color": "amber"},
+            {"title": "مذاکره نهایی", "order_index": 3, "win": 80, "rotten": 3, "color": "emerald"},
+        ]
+
+        for s in stages_meta:
+            stage = PipelineStage(
+                pipeline_id=pipeline.id,
+                title=s["title"],
+                order_index=s["order_index"],
+                win_probability=s["win"],
+                rotten_days=s["rotten"],
+                color_token=s["color"],
+            )
+            self.db.add(stage)
+
+        await self.db.commit()
+        await self.db.refresh(pipeline)
+
+        res2 = await self.db.execute(
+            select(Pipeline)
+            .where(Pipeline.id == pipeline.id)
+            .options(selectinload(Pipeline.stages))
+        )
+        return res2.scalar_one()
+
+    async def get_pipeline_board(
+        self, pipeline_id: Optional[uuid.UUID], current_user: User
+    ) -> PipelineBoardResponse:
+        if not pipeline_id:
+            pipeline = await self.get_or_create_default_pipeline()
+            pipeline_id = pipeline.id
+        else:
+            res = await self.db.execute(
+                select(Pipeline)
+                .where(Pipeline.id == pipeline_id, Pipeline.deleted_at.is_(None))
+                .options(selectinload(Pipeline.stages))
+            )
+            pipeline = res.scalar_one_or_none()
+            if not pipeline:
+                raise HTTPException(status_code=404, detail="پایپ‌لاین مورد نظر یافت نشد.")
+
+        # Query deals in this pipeline, bounded to open/recent (Research §Topic 7)
+        now = datetime.now(timezone.utc)
+        deals_query = (
+            select(Deal)
+            .where(
+                Deal.pipeline_id == pipeline_id,
+                Deal.deleted_at.is_(None),
+                or_(
+                    Deal.status == DealStatus.OPEN,
+                    Deal.updated_at >= now - timedelta(days=30),
+                ),
+            )
+            # eager-load customer + its nested company/interactions — DealResponse
+            # serializes the full CustomerResponse graph (selectinload avoids N+1)
+            .options(
+                selectinload(Deal.customer).selectinload(Customer.company),
+                selectinload(Deal.customer).selectinload(Customer.interactions),
+                selectinload(Deal.owner),
+            )
+            .limit(500)
+        )
+
+        if current_user.role == UserRole.SALES_AGENT:
+            deals_query = deals_query.where(Deal.owner_id == current_user.id)
+
+        deals_res = await self.db.execute(deals_query)
+        all_deals = deals_res.scalars().all()
+
+        sorted_stages = sorted(pipeline.stages, key=lambda s: s.order_index)
+
+        board_stages: List[PipelineBoardStage] = []
+        total_board_value = 0.0
+        total_board_count = 0
+
+        for stage in sorted_stages:
+            stage_deals = [d for d in all_deals if d.stage_id == stage.id]
+            stage_val = sum(float(d.value) for d in stage_deals)
+            total_board_value += stage_val
+            total_board_count += len(stage_deals)
+
+            stage_deal_responses: List[DealResponse] = []
+            for d in stage_deals:
+                days_inactive = (now - ensure_utc(d.last_activity_at)).days
+                is_rotten = days_inactive >= stage.rotten_days and d.status == DealStatus.OPEN
+
+                deal_resp = DealResponse.model_validate(d)
+                deal_resp.is_rotten = is_rotten
+                stage_deal_responses.append(deal_resp)
+
+            board_stages.append(
+                PipelineBoardStage(
+                    stage=PipelineStageResponse.model_validate(stage),
+                    total_value=stage_val,
+                    deal_count=len(stage_deals),
+                    deals=stage_deal_responses,
+                )
+            )
+
+        return PipelineBoardResponse(
+            pipeline_id=pipeline.id,
+            pipeline_title=pipeline.title,
+            total_pipeline_value=total_board_value,
+            total_deal_count=total_board_count,
+            stages=board_stages,
+        )
+
+    async def create_deal(self, payload: DealCreate, current_user: User) -> DealResponse:
+        pipeline = await self.get_or_create_default_pipeline()
+        pipeline_id = payload.pipeline_id or pipeline.id
+
+        # If no stage, assign first stage
+        stage_id = payload.stage_id
+        if not stage_id:
+            sorted_stages = sorted(pipeline.stages, key=lambda s: s.order_index)
+            stage_id = sorted_stages[0].id if sorted_stages else None
+
+        owner_id = (
+            payload.owner_id
+            if (payload.owner_id and current_user.role in [UserRole.ADMIN, UserRole.SALES_MANAGER])
+            else current_user.id
+        )
+
+        deal = Deal(
+            title=payload.title,
+            pipeline_id=pipeline_id,
+            stage_id=stage_id,
+            customer_id=payload.customer_id,
+            owner_id=owner_id,
+            value=payload.value,
+            currency=payload.currency,
+            expected_close_date=payload.expected_close_date,
+            custom_fields=payload.custom_fields,
+            last_activity_at=datetime.now(timezone.utc),
+        )
+        self.db.add(deal)
+        await self.db.commit()
+        await self.db.refresh(deal)
+
+        try:
+            from app.services.automation_service import AutomationEngine
+            deal_data = {
+                "id": str(deal.id),
+                "title": deal.title,
+                "customer_id": str(deal.customer_id),
+                "stage_id": str(deal.stage_id) if deal.stage_id else None,
+                "value": float(deal.value),
+                "status": deal.status.value if hasattr(deal.status, "value") else str(deal.status),
+                "owner_id": str(deal.owner_id),
+            }
+            await AutomationEngine(self.db).execute_event("on_deal_created", deal_data)
+        except Exception:
+            pass
+
+        res = await self.db.execute(
+            select(Deal)
+            .where(Deal.id == deal.id)
+            .options(selectinload(Deal.customer), selectinload(Deal.owner))
+        )
+        return DealResponse.model_validate(res.scalar_one())
+
+    async def transition_deal_stage(
+        self, deal_id: uuid.UUID, payload: DealStageTransition, current_user: User
+    ) -> DealResponse:
+        res = await self.db.execute(
+            select(Deal).where(Deal.id == deal_id, Deal.deleted_at.is_(None))
+        )
+        deal = res.scalar_one_or_none()
+        if not deal:
+            raise HTTPException(status_code=404, detail="معامله مورد نظر یافت نشد.")
+
+        if current_user.role == UserRole.SALES_AGENT and deal.owner_id != current_user.id:
+            raise HTTPException(status_code=403, detail="شما مجوز تغییر مرحله این معامله را ندارید.")
+
+        deal.stage_id = payload.stage_id
+        if payload.status:
+            deal.status = payload.status
+        if payload.lost_reason_category:
+            deal.lost_reason_category = payload.lost_reason_category
+        if payload.lost_reason_notes:
+            deal.lost_reason_notes = payload.lost_reason_notes
+
+        deal.last_activity_at = datetime.now(timezone.utc)
+        await self.db.commit()
+
+        try:
+            from app.services.automation_service import AutomationEngine
+            deal_data = {
+                "id": str(deal.id),
+                "title": deal.title,
+                "customer_id": str(deal.customer_id),
+                "stage_id": str(deal.stage_id) if deal.stage_id else None,
+                "value": float(deal.value),
+                "status": deal.status.value if hasattr(deal.status, "value") else str(deal.status),
+                "owner_id": str(deal.owner_id),
+            }
+            await AutomationEngine(self.db).execute_event("on_deal_stage_changed", deal_data)
+        except Exception:
+            pass
+
+        loaded_res = await self.db.execute(
+            select(Deal)
+            .where(Deal.id == deal.id)
+            .options(selectinload(Deal.customer), selectinload(Deal.owner))
+        )
+        return DealResponse.model_validate(loaded_res.scalar_one())
+
+    async def update_deal(
+        self, deal_id: uuid.UUID, payload: DealUpdate, current_user: User
+    ) -> DealResponse:
+        res = await self.db.execute(
+            select(Deal).where(Deal.id == deal_id, Deal.deleted_at.is_(None))
+        )
+        deal = res.scalar_one_or_none()
+        if not deal:
+            raise HTTPException(status_code=404, detail="معامله مورد نظر یافت نشد.")
+
+        if current_user.role == UserRole.SALES_AGENT and deal.owner_id != current_user.id:
+            raise HTTPException(status_code=403, detail="شما مجوز ویرایش این معامله را ندارید.")
+
+        update_data = payload.model_dump(exclude_unset=True)
+        for field, value in update_data.items():
+            setattr(deal, field, value)
+
+        deal.last_activity_at = datetime.now(timezone.utc)
+        await self.db.commit()
+
+        try:
+            from app.services.automation_service import AutomationEngine
+            deal_data = {
+                "id": str(deal.id),
+                "title": deal.title,
+                "customer_id": str(deal.customer_id),
+                "stage_id": str(deal.stage_id) if deal.stage_id else None,
+                "value": float(deal.value),
+                "status": deal.status.value if hasattr(deal.status, "value") else str(deal.status),
+                "owner_id": str(deal.owner_id),
+            }
+            await AutomationEngine(self.db).execute_event("on_deal_stage_changed", deal_data)
+        except Exception:
+            pass
+
+        loaded_res = await self.db.execute(
+            select(Deal)
+            .where(Deal.id == deal.id)
+            .options(selectinload(Deal.customer), selectinload(Deal.owner))
+        )
+        return DealResponse.model_validate(loaded_res.scalar_one())

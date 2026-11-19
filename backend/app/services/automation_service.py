@@ -1,0 +1,93 @@
+import uuid
+from typing import Any, Dict, List
+from fastapi import HTTPException
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.automation import AutomationRule
+
+
+class AutomationEngine:
+    MAX_DEPTH = 3
+
+    def __init__(self, db: AsyncSession):
+        self.db = db
+
+    async def execute_event(
+        self, event_trigger: str, entity_data: Dict[str, Any], depth: int = 1
+    ) -> List[Dict[str, Any]]:
+        if depth > self.MAX_DEPTH:
+            print(f"[Automation Safeguard] Recursion depth {depth} exceeded max {self.MAX_DEPTH}. Aborting.")
+            return []
+
+        # Find active rules matching this trigger
+        res = await self.db.execute(
+            select(AutomationRule).where(
+                AutomationRule.event_trigger == event_trigger,
+                AutomationRule.is_active == True,
+                AutomationRule.deleted_at.is_(None),
+            )
+        )
+        rules = res.scalars().all()
+        results = []
+
+        for rule in rules:
+            # Check conditions
+            if self._matches_conditions(rule.conditions, entity_data):
+                action_results = await self._run_actions(rule.actions, entity_data)
+                rule.execution_count += 1
+                results.append({"rule_id": str(rule.id), "name": rule.name, "actions": action_results})
+
+        await self.db.commit()
+        return results
+
+    def _matches_conditions(self, conditions: Dict[str, Any], entity_data: Dict[str, Any]) -> bool:
+        if not conditions:
+            return True
+
+        field = conditions.get("field")
+        expected_val = conditions.get("value")
+        op = conditions.get("op", "==")
+
+        if not field:
+            return True
+
+        actual_val = entity_data.get(field)
+        if op == "==":
+            return str(actual_val) == str(expected_val)
+        elif op == "!=":
+            return str(actual_val) != str(expected_val)
+        return True
+
+    async def _run_actions(self, actions: List[Dict[str, Any]], entity_data: Dict[str, Any]) -> List[str]:
+        executed = []
+        for action in actions:
+            action_type = action.get("type", "send_sms")
+            # Principle IV: dispatch through ARQ with error boundaries (no print-simulation)
+            try:
+                from arq import create_pool
+                from arq.connections import RedisSettings
+                from app.core.config import settings
+
+                arq_redis = await create_pool(
+                    RedisSettings.from_dsn(settings.REDIS_URL)
+                )
+                if action_type == "send_sms":
+                    await arq_redis.enqueue_job(
+                        "send_sms_task",
+                        str(entity_data.get("phone", "")),
+                        str(action.get("message", "")),
+                    )
+                elif action_type == "send_email":
+                    await arq_redis.enqueue_job(
+                        "send_email_task",
+                        str(entity_data.get("email", "")),
+                        str(action.get("subject", "")),
+                        str(action.get("message", "")),
+                    )
+                await arq_redis.aclose()
+                executed.append(action_type)
+            except Exception as exc:
+                # Error boundary: one failed dispatch never breaks the triggering request
+                print(f"[Automation] ARQ dispatch failed for {action_type}: {exc}")
+        return executed

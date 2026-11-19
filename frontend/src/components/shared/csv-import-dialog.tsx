@@ -1,0 +1,180 @@
+"use client";
+
+import React, { useState } from "react";
+import { Download, Upload, FileSpreadsheet, CheckCircle2, AlertCircle, FileDown } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { toPersianDigits } from "@/lib/formatters";
+import { apiFetch, downloadBlob } from "@/lib/api";
+
+interface CsvImportDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  importEndpoint: string;
+  templateEndpoint: string;
+  templateFilename: string;
+  onSuccess: () => void;
+}
+
+export function CsvImportDialog({
+  open,
+  onOpenChange,
+  title,
+  importEndpoint,
+  templateEndpoint,
+  templateFilename,
+  onSuccess,
+}: CsvImportDialogProps) {
+  const [file, setFile] = useState<File | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleDownloadTemplate = async () => {
+    try {
+      await downloadBlob(templateEndpoint, templateFilename);
+    } catch (err: any) {
+      alert(err.message || "خطا در دانلود الگو");
+    }
+  };
+
+  const handleUpload = async () => {
+    if (!file) return;
+    setLoading(true);
+    setError(null);
+    setResult(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const data = await apiFetch<any>(importEndpoint, {
+        method: "POST",
+        body: formData,
+      });
+
+      setResult(data);
+      onSuccess();
+    } catch (err: any) {
+      setError(err.detail || err.message || "خطا در بارگذاری و پردازش فایل.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleClose = () => {
+    setFile(null);
+    setResult(null);
+    setError(null);
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="max-w-md font-vazirmatn text-right" dir="rtl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base font-black text-foreground">
+            <FileSpreadsheet className="h-5 w-5 text-accent-foreground" />
+            <span>{title}</span>
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 pt-2">
+          {/* Step 1: Download Template */}
+          <div className="p-3.5 rounded-2xl bg-muted/30 border border-border space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-foreground">
+                ۱. دریافت فایل الگوی استاندارد:
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleDownloadTemplate}
+                className="h-8 gap-1.5 text-xs rounded-xl"
+              >
+                <FileDown className="h-4 w-4" />
+                <span>دانلود نمونه CSV</span>
+              </Button>
+            </div>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              اطلاعات را مطابق با ستون‌های این الگو ذخیره نموده و با فرمت CSV ذخیره نمایید.
+            </p>
+          </div>
+
+          {/* Step 2: Upload File */}
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-foreground block">
+              ۲. انتخاب فایل CSV برای بارگذاری:
+            </label>
+            <input
+              type="file"
+              accept=".csv"
+              onChange={(e) => setFile(e.target.files?.[0] || null)}
+              className="w-full text-xs text-muted-foreground file:ms-0 file:me-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-primary file:text-primary-foreground hover:file:opacity-90 cursor-pointer"
+            />
+          </div>
+
+          {error && (
+            <div className="p-3 rounded-2xl bg-destructive/10 border border-destructive/20 flex items-center gap-2 text-xs font-bold text-destructive">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {result && (
+            <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-emerald-600">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>ورود اطلاعات با موفقیت انجام شد:</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs text-foreground pt-1">
+                <div className="p-2 rounded-xl bg-card border border-border">
+                  <span className="text-[10px] text-muted-foreground block">تعداد رکوردهای ثبت شده</span>
+                  <span className="font-extrabold text-sm text-emerald-600">
+                    {toPersianDigits(result.imported_count)}
+                  </span>
+                </div>
+                <div className="p-2 rounded-xl bg-card border border-border">
+                  <span className="text-[10px] text-muted-foreground block">رد شده یا تکراری</span>
+                  <span className="font-extrabold text-sm text-amber-600">
+                    {toPersianDigits(result.skipped_count)}
+                  </span>
+                </div>
+              </div>
+
+              {result.errors && result.errors.length > 0 && (
+                <div className="mt-2 text-[11px] text-muted-foreground max-h-24 overflow-y-auto space-y-1 pe-1">
+                  {result.errors.map((e: any, idx: number) => (
+                    <div key={idx} className="text-amber-700 dark:text-amber-400">
+                      ردیف {toPersianDigits(e.row)} ({toPersianDigits(e.phone)}): {e.reason}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Action Buttons */}
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+            <Button type="button" variant="outline" onClick={handleClose} className="rounded-xl text-xs">
+              {result ? "بستن" : "انصراف"}
+            </Button>
+            {!result && (
+              <Button
+                type="button"
+                onClick={handleUpload}
+                disabled={!file || loading}
+                className="gap-2 rounded-xl text-xs"
+              >
+                <Upload className="h-4 w-4" />
+                <span>{loading ? "در حال پردازش..." : "ورود اطلاعات"}</span>
+              </Button>
+            )}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

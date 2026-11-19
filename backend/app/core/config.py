@@ -1,0 +1,38 @@
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import List
+
+
+class Settings(BaseSettings):
+    ENVIRONMENT: str = "development"
+    SECRET_KEY: str = "crm-super-secret-dev-key-change-in-production-min-32-chars"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    OTP_TTL_SECONDS: int = 120
+
+    UPLOAD_DIR: Path = Path(__file__).resolve().parent.parent.parent / "uploads"
+
+    DATABASE_URL: str = "postgresql+asyncpg://crm_user:crm_pass@localhost:5432/crm_db"
+    REDIS_URL: str = "redis://localhost:6379/0"
+
+    # Gateway Keys (empty = mock sandbox)
+    KAVENEGAR_API_KEY: str = ""
+    SMS_IR_API_KEY: str = ""
+    SMS_IR_LINE_NUMBER: str = ""
+    PAKAT_API_KEY: str = ""
+
+    # AI Keys (empty = mock agent)
+    GEMINI_API_KEY: str = ""
+    OPENAI_API_KEY: str = ""
+
+    CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore"
+    )
+
+
+settings = Settings()
