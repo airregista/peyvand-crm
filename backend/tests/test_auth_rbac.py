@@ -7,34 +7,8 @@ from app.models.user import User, UserRole
 from app.api.deps import check_record_access, require_role
 from app.services.otp_service import OtpService
 
-
-class MockRedis:
-    def __init__(self):
-        self.store = {}
-        self.ttls = {}
-
-    async def get(self, key: str):
-        return self.store.get(key)
-
-    async def set(self, key: str, value, ex: int | None = None):
-        self.store[key] = str(value)
-        if ex is not None:
-            self.ttls[key] = ex
-
-    async def incr(self, key: str):
-        val = int(self.store.get(key, 0)) + 1
-        self.store[key] = str(val)
-        return val
-
-    async def expire(self, key: str, seconds: int):
-        self.ttls[key] = seconds
-
-    async def ttl(self, key: str):
-        return self.ttls.get(key, 120)
-
-    async def delete(self, key: str):
-        self.store.pop(key, None)
-        self.ttls.pop(key, None)
+# conftest's MockRedis — one shared in-memory fake for OTP tests
+from tests.conftest import MockRedis
 
 
 @pytest.mark.asyncio

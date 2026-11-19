@@ -15,6 +15,30 @@ from app.models.user import User, UserRole
 router = APIRouter(prefix="/trash", tags=["Trash Bin"])
 
 
+def _slice_windows(
+    total_customers: int, total_leads: int, total_deals: int, page: int, page_size: int
+) -> list[tuple[int, int]]:
+    """(offset, limit) per entity set (customers, leads, deals) for one windowed
+    trash page — pure math extracted from list_trash_items for unit testing."""
+    window_start = (page - 1) * page_size
+
+    # customers slice
+    c_offset = window_start
+    c_count = min(total_customers - c_offset, page_size) if total_customers > c_offset else 0
+
+    # leads slice: offset within leads = window minus customers already listed
+    l_window = page_size - c_count
+    l_offset = max(0, window_start - total_customers) if l_window > 0 else 0
+    l_count = min(total_leads - l_offset, l_window) if total_leads > l_offset and l_window > 0 else 0
+
+    # deals slice
+    d_window = page_size - c_count - l_count
+    d_offset = max(0, window_start - total_customers - total_leads) if d_window > 0 else 0
+    d_count = min(total_deals - d_offset, d_window) if total_deals > d_offset and d_window > 0 else 0
+
+    return [(c_offset, c_count), (l_offset, l_count), (d_offset, d_count)]
+
+
 @router.get("")
 async def list_trash_items(
     page: int = Query(1, ge=1, description="شماره صفحه"),
@@ -56,23 +80,12 @@ async def list_trash_items(
                 }
             )
 
-    window_start = (page - 1) * page_size
-
-    # customers slice
-    c_offset = window_start
-    c_count = min(total_customers - c_offset, page_size) if total_customers > c_offset else 0
+    # (offset, limit) per entity set, computed by the unit-tested pure function
+    (c_offset, c_count), (l_offset, l_count), (d_offset, d_count) = _slice_windows(
+        total_customers, total_leads, total_deals, page, page_size
+    )
     await fetch_slice(Customer, "customer", lambda c: c.name, lambda c: f"شماره تماس: {c.phone}", c_offset, c_count)
-
-    # leads slice: offset within leads = window minus customers already listed
-    l_window = page_size - len(items)
-    l_offset = max(0, window_start - total_customers) if l_window > 0 else 0
-    l_count = min(total_leads - l_offset, l_window) if total_leads > l_offset and l_window > 0 else 0
     await fetch_slice(Lead, "lead", lambda l: l.full_name, lambda l: f"سرنخ: {l.phone}", l_offset, l_count)
-
-    # deals slice
-    d_window = page_size - len(items)
-    d_offset = max(0, window_start - total_customers - total_leads) if d_window > 0 else 0
-    d_count = min(total_deals - d_offset, d_window) if total_deals > d_offset and d_window > 0 else 0
     await fetch_slice(Deal, "deal", lambda d: d.title, lambda d: f"ارزش: {d.value}", d_offset, d_count)
 
     return {

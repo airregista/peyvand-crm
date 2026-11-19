@@ -21,7 +21,7 @@ the working tree of 2026-11-19, and drift checks compare live files against the
 | 007 | Campaign state machine | P1 | M | 001 | DONE |
 | 008 | RBAC consistency (AI KPI/owner transfer/activity links/preview-count) | P1 | S | 001 | DONE |
 | 009 | Exception logging + observability | P2 | M | — | DONE |
-| 010 | Real test infrastructure (DB fixtures + mirror-suite conversion) | P1 | L | 001 | TODO |
+| 010 | Real test infrastructure (DB fixtures + mirror-suite conversion) | P1 | L | 001 | DONE |
 | 011 | CSV sanitizer + import size cap | P2 | S | 010 recommended | TODO |
 | 012 | Real SMS/email gateway + honest campaign delivery | P2 | M | 007 | TODO |
 | 013 | Next.js 14.2.35 → 15.5.x upgrade | P2 | M | 001 | TODO |

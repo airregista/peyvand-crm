@@ -14,14 +14,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-# silence SQL echo BEFORE importing app modules — engine echo is decided at import time
-from app.core import config as _cfg
-
-_cfg.settings.ENVIRONMENT = "benchmark"
-
-from app.core.config import settings
-from app.core.security import create_access_token
-
 
 def _make_csv(n: int, phone_prefix: str) -> bytes:
     buf = io.StringIO()
@@ -33,6 +25,14 @@ def _make_csv(n: int, phone_prefix: str) -> bytes:
 
 
 async def main() -> None:
+    # silence SQL echo BEFORE importing app modules — engine echo is decided at import time
+    from app.core import config as _cfg
+
+    _cfg.settings.ENVIRONMENT = "benchmark"
+
+    from app.core.config import settings
+    from app.core.security import create_access_token
+
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 
