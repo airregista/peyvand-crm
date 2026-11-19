@@ -1,7 +1,7 @@
 import uuid
 from typing import List, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -22,6 +22,7 @@ from app.schemas.customer import (
 )
 from app.services.csv_import import run_csv_import, write_export_csv, ImportSpec
 from app.services.customer_service import CustomerService
+from app.services.pagination import paginate
 
 router = APIRouter(prefix="/customers", tags=["Customers & Companies"])
 
@@ -263,21 +264,13 @@ async def list_companies(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    import math
-
-    base = select(Company).where(Company.deleted_at.is_(None))
-    total = (await db.execute(select(func.count()).select_from(base.subquery()))).scalar() or 0
-    result = await db.execute(
-        base.order_by(Company.name.asc()).offset((page - 1) * page_size).limit(page_size)
+    return await paginate(
+        db,
+        select(Company).where(Company.deleted_at.is_(None)).order_by(Company.name.asc()),
+        page,
+        page_size,
+        mapper=CompanyResponse.model_validate,
     )
-    companies = result.scalars().all()
-    return {
-        "items": [CompanyResponse.model_validate(c) for c in companies],
-        "total": total,
-        "page": page,
-        "page_size": page_size,
-        "total_pages": math.ceil(total / page_size) if total > 0 else 1,
-    }
 
 
 @router.post("/companies", response_model=CompanyResponse, status_code=status.HTTP_201_CREATED)

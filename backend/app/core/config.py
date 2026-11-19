@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     # Explicit opt-in for the fixed dev OTP code (12345) on seeded phones.
     # Never enable in production; guarded at boot (main.py).
     DEV_OTP_BYPASS: bool = False
+    # Phones seeded by app.initial_data; also used by the dev OTP bypass (plan 005 flag).
+    DEV_BYPASS_PHONES: list[str] = ["09121234567", "09129876543", "09121111111"]
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7

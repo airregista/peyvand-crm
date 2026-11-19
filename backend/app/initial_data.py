@@ -18,29 +18,32 @@ async def seed_data():
         raise SystemExit("Refusing to seed demo users into a production database")
     logger.info("Seed: starting Peyvand CRM database seeding...")
     async with AsyncSessionLocal() as db:
-        # 1. Seed Users
-        users_seed = [
-            {
-                "phone": "09121234567",
+        # 1. Seed Users — phones come from DEV_BYPASS_PHONES (same trio the dev
+        # OTP bypass accepts); names/emails/roles stay keyed by phone.
+        users_meta = {
+            "09121234567": {
                 "full_name": "مدیر ارشد پیوند",
                 "email": "admin@peyvand-crm.ir",
                 "role": UserRole.ADMIN,
-                "is_active": True,
             },
-            {
-                "phone": "09129876543",
+            "09129876543": {
                 "full_name": "سارا احمدی (مدیر فروش)",
                 "email": "s.ahmadi@peyvand-crm.ir",
                 "role": UserRole.SALES_MANAGER,
-                "is_active": True,
             },
-            {
-                "phone": "09121111111",
+            "09121111111": {
                 "full_name": "امیرحسین رضایی (کارشناس فروش)",
                 "email": "a.rezaei@peyvand-crm.ir",
                 "role": UserRole.SALES_AGENT,
-                "is_active": True,
             },
+        }
+        users_seed = [
+            {
+                "phone": phone,
+                **users_meta[phone],
+                "is_active": True,
+            }
+            for phone in settings.DEV_BYPASS_PHONES
         ]
 
         created_users = {}

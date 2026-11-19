@@ -2,16 +2,8 @@ import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-import re
 
-
-def clean_phone_number(v: str) -> str:
-    cleaned = re.sub(r"\s+", "", v)
-    if cleaned.startswith("+98"):
-        cleaned = "0" + cleaned[3:]
-    elif cleaned.startswith("0098"):
-        cleaned = "0" + cleaned[4:]
-    return cleaned
+from app.schemas.common import normalize_phone_validator
 
 
 # --- Company Schemas ---
@@ -58,10 +50,7 @@ class CustomerBase(BaseModel):
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, v: str) -> str:
-        cleaned = clean_phone_number(v)
-        if len(cleaned) < 8:
-            raise ValueError("شماره تلفن نامعتبر است.")
-        return cleaned
+        return normalize_phone_validator(v)
 
 
 class CustomerCreate(CustomerBase):
@@ -82,9 +71,7 @@ class CustomerUpdate(BaseModel):
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, v: Optional[str]) -> Optional[str]:
-        if v is None:
-            return v
-        return clean_phone_number(v)
+        return normalize_phone_validator(v)
 
 
 class CustomerTimelineCreate(BaseModel):

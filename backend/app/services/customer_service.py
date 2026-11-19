@@ -1,4 +1,3 @@
-import math
 import uuid
 from typing import Optional
 from fastapi import HTTPException, status
@@ -20,6 +19,7 @@ from app.schemas.customer import (
     CustomerTimelineResponse,
     CustomerUpdate,
 )
+from app.services.pagination import paginate
 
 
 class CustomerService:
@@ -40,6 +40,10 @@ class CustomerService:
             .where(Customer.deleted_at.is_(None))
             .options(
                 selectinload(Customer.company),
+                # CustomerResponse includes interactions — without this load the
+                # response validation lazy-loads in async context and 500s
+                # (pre-existing on master; surfaced by plan 019's test).
+                selectinload(Customer.interactions),
             )
         )
 
@@ -61,30 +65,13 @@ class CustomerService:
         if company_id:
             query = query.where(Customer.company_id == company_id)
 
-        # Count total
-        count_query = select(func.count()).select_from(query.subquery())
-        total = (await self.db.execute(count_query)).scalar() or 0
-
-        # Order and paginate
-        query = (
-            query.order_by(Customer.created_at.desc())
-            .offset((page - 1) * page_size)
-            .limit(page_size)
-        )
-
-        result = await self.db.execute(query)
-        items = result.scalars().all()
-
-        total_pages = math.ceil(total / page_size) if total > 0 else 1
-
-        customer_responses = [CustomerResponse.model_validate(item) for item in items]
-
-        return PaginatedResponse(
-            items=customer_responses,
-            total=total,
-            page=page,
-            page_size=page_size,
-            total_pages=total_pages,
+        query = query.order_by(Customer.created_at.desc())
+        return await paginate(
+            self.db,
+            query,
+            page,
+            page_size,
+            mapper=lambda item: CustomerResponse.model_validate(item),
         )
 
     async def create_customer(

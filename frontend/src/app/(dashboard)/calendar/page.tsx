@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Calendar as CalendarIcon,
@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api";
-import { toPersianDigits } from "@/lib/formatters";
+import { dateKey, jalaliDayInfo, jalaliDayLabel, toPersianDigits } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -52,7 +52,39 @@ export default function CalendarPage() {
   }).format(new Date());
 
   const weekDays = ["شنبه", "۱شنبه", "۲شنبه", "۳شنبه", "۴شنبه", "۵شنبه", "جمعه"];
-  const currentMonthDays = Array.from({ length: 30 }, (_, i) => i + 1);
+
+  // Real Jalali month grid: walk back to the 1st of the current Persian month,
+  // forward to the month end, pad to the Saturday-aligned weekday grid.
+  // JS getDay(): Sun=0..Sat=6 → Saturday-first column index = (getDay() + 1) % 7.
+  const grid = useMemo(() => {
+    const today = new Date();
+    const info = jalaliDayInfo(today);
+    const isSameJalaliMonth = (d: Date) => {
+      const i = jalaliDayInfo(d);
+      return i.year === info.year && i.month === info.month;
+    };
+
+    const first = new Date(today);
+    first.setHours(12, 0, 0, 0);
+    while (!isSameJalaliMonth(first) || jalaliDayInfo(first).day !== 1) {
+      first.setDate(first.getDate() - 1);
+    }
+    const last = new Date(first);
+    last.setDate(last.getDate() + 62); // safely beyond any Jalali month (≤31 days)
+    while (!isSameJalaliMonth(last)) {
+      last.setDate(last.getDate() - 1);
+    }
+
+    const leadPad = (first.getDay() + 1) % 7; // Saturday-first offset
+    const cells: (Date | null)[] = Array.from({ length: leadPad }, () => null);
+    for (let d = new Date(first); d <= last; d.setDate(d.getDate() + 1)) {
+      cells.push(new Date(d));
+    }
+    while (cells.length % 7 !== 0) {
+      cells.push(null);
+    }
+    return { cells, today };
+  }, []);
 
   const { data: activitiesData, isLoading, refetch } = useQuery({
     queryKey: ["activities", filterType, filterDone],
@@ -64,7 +96,20 @@ export default function CalendarPage() {
     },
   });
 
-  const activities = activitiesData?.items ?? [];
+  const activities = useMemo(() => activitiesData?.items ?? [], [activitiesData]);
+
+  // Group activities by absolute date key (YYYY-MM-DD) once — cells look up by
+  // their own key, so no cross-month leakage by day-number alone.
+  const activitiesByDay = useMemo(() => {
+    const map = new Map<string, any[]>();
+    for (const act of activities) {
+      const k = dateKey(new Date(act.due_date));
+      const list = map.get(k) ?? [];
+      list.push(act);
+      map.set(k, list);
+    }
+    return map;
+  }, [activities]);
 
   const handleToggleDone = async (activity: any) => {
     try {
@@ -220,34 +265,30 @@ export default function CalendarPage() {
 
             {/* Jalali Days Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
-              {currentMonthDays.map((dayNum) => {
-                const dayActivities =
-                  activities?.filter((act: any) => {
-                    try {
-                      const d = new Date(act.due_date);
-                      const faDay = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-                        day: "numeric",
-                      }).format(d);
-                      return (
-                        faDay === toPersianDigits(dayNum) ||
-                        d.getDate() === dayNum
-                      );
-                    } catch {
-                      return false;
-                    }
-                  }) || [];
+              {grid.cells.map((cell, idx) => {
+                if (!cell) {
+                  return <div key={`pad-${idx}`} className="min-h-[120px] rounded-2xl bg-muted/10 border border-transparent" />;
+                }
+                const key = dateKey(cell);
+                const dayActivities = activitiesByDay.get(key) ?? [];
+                const isToday = dateKey(grid.today) === key;
+                const dayNum = jalaliDayInfo(cell).day;
 
                 return (
                   <div
-                    key={dayNum}
+                    key={key}
                     className={`min-h-[120px] p-3 rounded-2xl border flex flex-col justify-between transition-all ${
-                      dayActivities.length > 0
+                      isToday
+                        ? "bg-card border-primary/60 shadow-sm"
+                        : dayActivities.length > 0
                         ? "bg-card border-border/80 shadow-xs hover:border-primary/50"
                         : "bg-muted/20 border-border/40"
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-black text-foreground bg-muted/50 px-2 py-0.5 rounded-lg">
+                      <span className={`text-xs font-black px-2 py-0.5 rounded-lg ${
+                        isToday ? "text-primary-foreground bg-primary" : "text-foreground bg-muted/50"
+                      }`}>
                         {toPersianDigits(dayNum)}
                       </span>
                       {dayActivities.length > 0 && (

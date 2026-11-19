@@ -27,7 +27,7 @@ class OtpService:
         # 2. Generate 5-digit OTP
         # In dev mode, deterministic code for standard test accounts or random 5-digit
         # Bypass branch returns before delivery — deterministic code needs no SMS
-        if settings.DEV_OTP_BYPASS and phone in ["09121234567", "09129876543", "09121111111"]:
+        if settings.DEV_OTP_BYPASS and phone in settings.DEV_BYPASS_PHONES:
             code = "12345"
             payload = {"code": code, "attempts": 0}
             await self.redis.set(otp_key, json.dumps(payload), ex=settings.OTP_TTL_SECONDS)

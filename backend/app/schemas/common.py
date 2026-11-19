@@ -1,7 +1,25 @@
 from typing import Generic, List, TypeVar
+
 from pydantic import BaseModel, Field
 
+from app.utils.normalize import normalize_phone
+
 T = TypeVar("T")
+
+
+def normalize_phone_validator(v: str | None) -> str | None:
+    """One canonicalizer for every phone entry path (audit TECH-03).
+
+    Mobile-only canonical form ("09XXXXXXXXX"); rejects landlines/garbage.
+    CSV import already canonicalizes via utils/normalize — API paths now agree.
+    None passes through so Optional update schemas can skip the field.
+    """
+    if v is None:
+        return v
+    canonical = normalize_phone(v)
+    if not canonical:
+        raise ValueError("شماره موبایل معتبر نیست. نمونه درست: ۰۹۱۲۳۴۵۶۷۸۹ یا 09123456789")
+    return canonical
 
 
 class PaginatedResponse(BaseModel, Generic[T]):

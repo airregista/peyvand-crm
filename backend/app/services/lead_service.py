@@ -1,4 +1,3 @@
-import math
 import uuid
 from typing import Optional
 from fastapi import HTTPException, status
@@ -17,6 +16,7 @@ from app.schemas.lead import (
     LeadResponse,
     LeadUpdate,
 )
+from app.services.pagination import paginate
 
 
 class LeadService:
@@ -118,29 +118,13 @@ class LeadService:
         if source_filter:
             query = query.where(Lead.source == source_filter)
 
-        # Count total
-        count_query = select(func.count()).select_from(query.subquery())
-        total = (await self.db.execute(count_query)).scalar() or 0
-
-        # Order and paginate
-        query = (
-            query.order_by(Lead.created_at.desc())
-            .offset((page - 1) * page_size)
-            .limit(page_size)
-        )
-
-        result = await self.db.execute(query)
-        items = result.scalars().all()
-
-        total_pages = math.ceil(total / page_size) if total > 0 else 1
-        lead_responses = [LeadResponse.model_validate(item) for item in items]
-
-        return PaginatedResponse(
-            items=lead_responses,
-            total=total,
-            page=page,
-            page_size=page_size,
-            total_pages=total_pages,
+        query = query.order_by(Lead.created_at.desc())
+        return await paginate(
+            self.db,
+            query,
+            page,
+            page_size,
+            mapper=lambda item: LeadResponse.model_validate(item),
         )
 
     async def create_lead(self, payload: LeadCreate, current_user: User) -> LeadResponse:

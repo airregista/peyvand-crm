@@ -19,6 +19,7 @@ from app.schemas.activity import (
     ActivityUpdate,
 )
 from app.schemas.common import PaginatedResponse
+from app.services.pagination import paginate
 
 router = APIRouter(prefix="/activities", tags=["Activities & Tasks"])
 
@@ -52,21 +53,8 @@ async def list_activities(
     if activity_type:
         query = query.where(Activity.type == activity_type)
 
-    total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar() or 0
-
-    query = query.order_by(Activity.due_date.asc()).offset((page - 1) * page_size).limit(page_size)
-    result = await db.execute(query)
-    activities = result.scalars().all()
-
-    import math
-
-    return PaginatedResponse(
-        items=[ActivityResponse.model_validate(a) for a in activities],
-        total=total,
-        page=page,
-        page_size=page_size,
-        total_pages=math.ceil(total / page_size) if total > 0 else 1,
-    )
+    query = query.order_by(Activity.due_date.asc())
+    return await paginate(db, query, page, page_size, mapper=ActivityResponse.model_validate)
 
 
 @router.post("", response_model=ActivityResponse, status_code=status.HTTP_201_CREATED)

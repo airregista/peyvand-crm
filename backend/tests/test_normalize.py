@@ -37,3 +37,21 @@ def test_landline_rejected():
 def test_empty_rejected():
     assert normalize_phone("") is None
     assert normalize_phone(None) is None
+
+
+# --- plan 019: schema entry paths adopt the canonical normalizer (TECH-03) ---
+
+def test_customer_create_accepts_persian_digits_and_canonicalizes():
+    from app.schemas.customer import CustomerCreate
+
+    c = CustomerCreate(name="x", phone="۰۹۱۲۳۴۵۶۷۸۹")
+    assert c.phone == "09123456789"
+
+
+def test_customer_create_rejects_landline():
+    from pydantic import ValidationError
+
+    from app.schemas.customer import CustomerCreate
+
+    with pytest.raises(ValidationError):
+        CustomerCreate(name="x", phone="02112345678")
