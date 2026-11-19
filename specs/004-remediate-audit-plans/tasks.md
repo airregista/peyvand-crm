@@ -71,7 +71,7 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 - [x] T008 [P] [US3] Execute plans/004-otp-security-hardening.md — secure randomness, log masking, atomic rate limits, no account enumeration (FR-009)
 - [x] T009 [P] [US3] Execute plans/005-production-boot-guards.md — refuse default/short SECRET_KEY and dev OTP bypass in production; no demo seed in prod (FR-010)
 - [x] T010 [P] [US3] Execute plans/008-rbac-consistency.md — KPI role-consistency, manager-only ownership transfer, activity-link validation (FR-011)
-- [ ] T011 [P] [US3] Execute plans/011-csv-formula-injection-and-caps.md — formula-injection neutralization + import size cap (FR-012; safety net: plan 010 done)
+- [x] T011 [P] [US3] Execute plans/011-csv-formula-injection-and-caps.md — formula-injection neutralization + import size cap (FR-012; safety net: plan 010 done)
 - [ ] T012 [P] [US3] Execute plans/013-nextjs-15-upgrade.md — 14.2.35 → 15.5.x; re-run `npm audit --prefix frontend` first as drift check per research.md R-5 (FR-013)
 
 **Checkpoint**: All auth/access critical findings closed (SC-002, SC-005, SC-010).
@@ -84,7 +84,7 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 
 **Independent Test**: With keys — code arrives on a real phone, campaign counts equal delivery records; without keys — sandbox mode works. Assistant answers from the real model via the LangGraph graph, label truthful.
 
-- [ ] T013 [US4] Execute plans/012-real-sms-email-gateway.md — real provider adapters + sandbox mode + per-recipient outcome records (FR-014/FR-015; depends on: plan 007 = T007 done)
+- [x] T013 [US4] Execute plans/012-real-sms-email-gateway.md — real provider adapters + sandbox mode + per-recipient outcome records (FR-014/FR-015; depends on: plan 007 = T007 done)
 - [ ] T014 [P] [US4] Execute plans/020-ai-provider-and-automation-events.md — LangGraph agent behind existing UI contract + customer/activity automation events (FR-016/FR-017; depends on: plan 003 = T005 done)
 
 **Checkpoint**: SC-006 holds (counts = outcome records, no stuck campaigns).
