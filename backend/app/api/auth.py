@@ -31,15 +31,10 @@ async def request_otp(
 ):
     code = await otp_service.request_otp(payload.phone)
 
-    # Check if user already exists
-    result = await db.execute(select(User).where(User.phone == payload.phone))
-    user = result.scalar_one_or_none()
-
     return {
         "status": "success",
         "message": f"کد تایید یکبار مصرف به شماره {payload.phone} ارسال شد.",
         "expires_in_seconds": 120,
-        "is_registered": user is not None,
     }
 
 

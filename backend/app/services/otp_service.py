@@ -1,5 +1,5 @@
 import json
-import random
+import secrets
 from fastapi import HTTPException, status
 from redis.asyncio import Redis
 
@@ -14,25 +14,22 @@ class OtpService:
         rate_key = f"otp_rate:{phone}"
         otp_key = f"otp:{phone}"
 
-        # 1. Rate limiting: max 5 requests per 10 minutes (600 seconds)
-        current_requests = await self.redis.get(rate_key)
-        if current_requests and int(current_requests) >= 5:
+        # 1. Rate limiting: max 5 requests per 10 minutes — atomic INCR; expire only on first hit
+        current_requests = await self.redis.incr(rate_key)
+        if current_requests == 1:
+            await self.redis.expire(rate_key, 600)
+        if current_requests > 5:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="سقف مجاز درخواست کد پیامکی ۵ بار در ۱۰ دقیقه است. لطفاً بعداً تلاش فرمایید.",
             )
-
-        if current_requests is None:
-            await self.redis.set(rate_key, 1, ex=600)
-        else:
-            await self.redis.incr(rate_key)
 
         # 2. Generate 5-digit OTP
         # In dev mode, deterministic code for standard test accounts or random 5-digit
         if settings.ENVIRONMENT == "development" and phone in ["09121234567", "09129876543", "09121111111"]:
             code = "12345"
         else:
-            code = str(random.randint(10000, 99999))
+            code = str(secrets.randbelow(90000) + 10000)  # CSPRNG; 5-digit, same distribution as before
 
         payload = {
             "code": code,
@@ -43,7 +40,9 @@ class OtpService:
         await self.redis.set(otp_key, json.dumps(payload), ex=settings.OTP_TTL_SECONDS)
 
         # 4. Mock SMS dispatch (sandbox logging)
-        print(f"[SMS Gateway Mock] Sent OTP [{code}] to [{phone}] (TTL: {settings.OTP_TTL_SECONDS}s)")
+        # Never log the code itself: logs are a code-distribution channel (audit SEC-01)
+        masked = phone[:4] + "****" + phone[-2:] if len(phone) >= 6 else "***"
+        print(f"[SMS Gateway Mock] OTP dispatched to {masked} (TTL: {settings.OTP_TTL_SECONDS}s)")
 
         return code
 

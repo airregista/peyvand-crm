@@ -36,6 +36,9 @@ class MockRedis:
         self.store[key] = str(val)
         return val
 
+    async def expire(self, key: str, seconds: int):
+        self.ttls[key] = seconds
+
     async def ttl(self, key: str):
         return self.ttls.get(key, 120)
 

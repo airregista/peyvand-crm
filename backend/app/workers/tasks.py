@@ -4,15 +4,15 @@ from typing import Any, Dict
 
 
 async def send_sms_task(ctx: Dict[str, Any], phone: str, message: str) -> Dict[str, Any]:
-    # Mock SMS dispatch in sandbox mode
-    print(f"[ARQ Worker - SMS] Dispatching to {phone}: {message[:40]}...")
+    # Mock SMS dispatch in sandbox mode — never log full recipient or message body
+    print(f"[ARQ Worker - SMS] Dispatching to {phone[:4]}****")
     await asyncio.sleep(0.1)
     return {"status": "sent", "phone": phone}
 
 
 async def send_email_task(ctx: Dict[str, Any], email: str, subject: str, message: str) -> Dict[str, Any]:
-    # Mock Email dispatch in sandbox mode
-    print(f"[ARQ Worker - Email] Dispatching to {email} ({subject}): {message[:40]}...")
+    # Mock Email dispatch in sandbox mode — never log recipient address or body
+    print(f"[ARQ Worker - Email] Dispatching to <recipient omitted> ({subject[:30]})")
     await asyncio.sleep(0.1)
     return {"status": "sent", "email": email}
 
