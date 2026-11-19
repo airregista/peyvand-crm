@@ -32,7 +32,7 @@ the working tree of 2026-11-19, and drift checks compare live files against the
 | 018 | Backend perf (board slim, ARQ pool, KPI cache, indexes) | P2 | M | — | DONE |
 | 019 | Normalize-once (phone, pagination, calendar, seed constants) | P3 | M | 014 first | TODO |
 | 020 | AI provider + automation events (D2/D4) | P3 | M | 003 | TODO |
-| 021 | Deployment truth (compose entrypoint/docs/dep hygiene) | P2 | M | 013 recommended | TODO |
+| 021 | Deployment truth (compose entrypoint/docs/dep hygiene) | P2 | M | 013 recommended | DONE |
 | 022 | Documentation truth pass | P3 | S | — | TODO |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)

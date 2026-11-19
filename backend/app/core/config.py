@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     OTP_TTL_SECONDS: int = 120
 
     UPLOAD_DIR: Path = Path(__file__).resolve().parent.parent.parent / "uploads"
+    # Single source of truth for the attachment upload cap (attachments.py reads this).
+    MAX_UPLOAD_SIZE_BYTES: int = 10 * 1024 * 1024
 
     DATABASE_URL: str = "postgresql+asyncpg://crm_user:crm_pass@localhost:5432/crm_db"
     REDIS_URL: str = "redis://localhost:6379/0"

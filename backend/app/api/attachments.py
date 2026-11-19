@@ -20,7 +20,7 @@ import asyncio
 router = APIRouter(prefix="/attachments", tags=["File Attachments"])
 
 settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+MAX_FILE_SIZE = settings.MAX_UPLOAD_SIZE_BYTES  # 10 MB default, configurable via env
 
 ALLOWED_MIME_PREFIXES = (
     "image/",

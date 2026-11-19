@@ -194,7 +194,10 @@ async def seed_data():
                 logger.info("Seed: created Lead: %s", lead.full_name)
 
         # 7. Seed Activities
-        if customer1:
+        res_act = await db.execute(
+            select(Activity).where(Activity.title == "جلسه ارائه پروپوزال فنی به هیئت مدیره")
+        )
+        if customer1 and not res_act.scalars().first():
             act = Activity(
                 title="جلسه ارائه پروپوزال فنی به هیئت مدیره",
                 type=ActivityType.MEETING,
