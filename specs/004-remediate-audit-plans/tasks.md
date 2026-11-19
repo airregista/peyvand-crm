@@ -38,8 +38,8 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 
 **Independent Test**: A fresh contributor runs the routine and gets one clear pass/fail; DB-backed tests skip cleanly (never fail) when containers are down.
 
-- [ ] T002 [P] [US1] Execute plans/001-verification-baseline.md — one-command verify scripts (`package.json`, `frontend/package.json`), root `README.md` conventions, `AGENTS.md` gates section (depends on: nothing)
-- [ ] T003 [US1] Execute plans/010-real-test-infrastructure.md — DB fixtures + convert ~14 mirror-suite tests to real endpoint tests (FR-003/FR-004; depends on: T002/plan 001)
+- [x] T002 [P] [US1] Execute plans/001-verification-baseline.md — one-command verify scripts (`package.json`, `frontend/package.json`), root `README.md` conventions, `AGENTS.md` gates section (depends on: nothing)
+- [x] T003 [US1] Execute plans/010-real-test-infrastructure.md — DB fixtures + convert ~14 mirror-suite tests to real endpoint tests (FR-003/FR-004; depends on: T002/plan 001)
 
 **Checkpoint**: `npm run verify` works end-to-end; critical paths tested against production code.
 
@@ -51,10 +51,10 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 
 **Independent Test**: Drag a won deal (status unchanged); activate an automation from the builder UI; open calendar/recycle-bin/dashboard-tasks/companies; launch a finished campaign (rejected).
 
-- [ ] T004 [P] [US2] Execute plans/002-fix-deal-stage-status-reset.md — stage change must not reset won/lost status (FR-005)
-- [ ] T005 [P] [US2] Execute plans/003-automation-ui-trigger-alignment.md — builder UI offers only engine-fired triggers (FR-006)
-- [ ] T006 [P] [US2] Execute plans/006-paginated-response-crashes.md — fix 4 paginated-page crashes (FR-007)
-- [ ] T007 [US2] Execute plans/007-campaign-state-machine.md — launch guard, idempotent dispatch, FAILED transitions, audience-true counts (FR-008)
+- [x] T004 [P] [US2] Execute plans/002-fix-deal-stage-status-reset.md — stage change must not reset won/lost status (FR-005)
+- [x] T005 [P] [US2] Execute plans/003-automation-ui-trigger-alignment.md — builder UI offers only engine-fired triggers (FR-006)
+- [x] T006 [P] [US2] Execute plans/006-paginated-response-crashes.md — fix 4 paginated-page crashes (FR-007)
+- [x] T007 [US2] Execute plans/007-campaign-state-machine.md — launch guard, idempotent dispatch, FAILED transitions, audience-true counts (FR-008)
 
 *(All four depend only on plan 001 = T002, done. Different files → parallel.)*
 
@@ -68,9 +68,9 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 
 **Independent Test**: Logs show no codes/full phones; prod boot with default secret refuses; agent denied company KPIs; formula-named export opens as text; `npm audit` clean of critical/high RCE.
 
-- [ ] T008 [P] [US3] Execute plans/004-otp-security-hardening.md — secure randomness, log masking, atomic rate limits, no account enumeration (FR-009)
-- [ ] T009 [P] [US3] Execute plans/005-production-boot-guards.md — refuse default/short SECRET_KEY and dev OTP bypass in production; no demo seed in prod (FR-010)
-- [ ] T010 [P] [US3] Execute plans/008-rbac-consistency.md — KPI role-consistency, manager-only ownership transfer, activity-link validation (FR-011)
+- [x] T008 [P] [US3] Execute plans/004-otp-security-hardening.md — secure randomness, log masking, atomic rate limits, no account enumeration (FR-009)
+- [x] T009 [P] [US3] Execute plans/005-production-boot-guards.md — refuse default/short SECRET_KEY and dev OTP bypass in production; no demo seed in prod (FR-010)
+- [x] T010 [P] [US3] Execute plans/008-rbac-consistency.md — KPI role-consistency, manager-only ownership transfer, activity-link validation (FR-011)
 - [ ] T011 [P] [US3] Execute plans/011-csv-formula-injection-and-caps.md — formula-injection neutralization + import size cap (FR-012; safety net: plan 010 done)
 - [ ] T012 [P] [US3] Execute plans/013-nextjs-15-upgrade.md — 14.2.35 → 15.5.x; re-run `npm audit --prefix frontend` first as drift check per research.md R-5 (FR-013)
 
@@ -97,7 +97,7 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 
 **Independent Test**: Trigger an error → find trace + correlation ID; purge customer-with-deals → actionable block; oversized upload → clean early rejection; clean machine → logged-in system via README only.
 
-- [ ] T015 [P] [US5] Execute plans/009-exception-logging-observability.md — diagnostic logging + request correlation IDs, no silent swallowing (FR-018)
+- [x] T015 [P] [US5] Execute plans/009-exception-logging-observability.md — diagnostic logging + request correlation IDs, no silent swallowing (FR-018)
 - [ ] T016 [P] [US5] Execute plans/016-purge-and-upload-hardening.md — purge FK guidance + streamed size cap + content sniffing (FR-019; safety net: plan 010 done)
 - [ ] T017 [US5] Execute plans/021-deployment-truth.md — compose entrypoint (migrate+seed), real env keys only (FR-020; recommended after plan 013 = T012 done)
 
