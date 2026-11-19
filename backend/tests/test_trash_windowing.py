@@ -2,13 +2,12 @@
 
 Two layers:
 - pure window math (_slice_windows in trash.py — extracted for testability)
-- real DB behavior: restore path + purge FK failure (CORRECTNESS-06, fixes planned in plans/016)
+- real DB behavior: restore path + purge FK guard (CORRECTNESS-06, fixed in plans/016)
 """
 import uuid as uuid_mod
 from datetime import datetime, timezone
 
 import pytest
-from sqlalchemy.exc import IntegrityError
 
 from app.api.trash import _slice_windows
 
@@ -85,12 +84,12 @@ async def test_restore_soft_deleted_customer(
 
 
 @pytest.mark.asyncio
-async def test_purge_customer_with_deal_returns_500_pinned(
+async def test_purge_customer_with_deal_returns_409(
     client, db_session_commit, seeded_users, manager_headers, cleanup
 ):
-    """Pinning CURRENT behavior: purging a customer that owns a deal hits the
-    RESTRICT FK → unhandled IntegrityError → global 500 handler (audit
-    CORRECTNESS-06). plans/016 fixes this to a 4xx — flip this test then."""
+    """Purging a customer that owns an active deal is blocked with an actionable
+    Persian 409 (FR-019) and the record stays in trash (audit CORRECTNESS-06,
+    fixed by plans/016)."""
     from app.core.security import create_access_token
     from app.models.customer import Customer
     from app.models.deal import Deal
@@ -138,11 +137,13 @@ async def test_purge_customer_with_deal_returns_500_pinned(
     )
     assert del_res.status_code == 204
 
-    # pinned: the FK violation escapes the endpoint — the global handler logs it
-    # (main.py:133) but Starlette's ServerErrorMiddleware re-raises under ASGITransport,
-    # so the client sees the raw IntegrityError. plans/016 fixes this to a 4xx — flip then.
-    with pytest.raises(IntegrityError):
-        await client.delete(
-            f"/api/v1/trash/customer/{cust_admin.id}/purge",
-            headers={"Authorization": f"Bearer {create_access_token(data={'sub': str(admin.id), 'role': admin.role.value})}"},
-        )
+    # 409 with the actionable Persian message; customer remains soft-deleted in trash
+    purge = await client.delete(
+        f"/api/v1/trash/customer/{cust_admin.id}/purge",
+        headers={"Authorization": f"Bearer {create_access_token(data={'sub': str(admin.id), 'role': admin.role.value})}"},
+    )
+    assert purge.status_code == 409
+    assert "معامله فعال" in purge.json()["detail"]
+
+    await db_session_commit.refresh(cust_admin)
+    assert cust_admin.deleted_at is not None

@@ -3,6 +3,7 @@ import uuid
 from typing import Any, Dict, List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_role
@@ -146,6 +147,28 @@ async def purge_trash_item(
     if not record:
         raise HTTPException(status_code=404, detail="رکورد مورد نظر یافت نشد.")
 
-    await db.delete(record)
-    await db.commit()
+    # FR-019: permanent deletion must be blocked with actionable guidance when
+    # dependents exist — pre-check the common case, wrap for the general case.
+    if entity_type == "customer":
+        deals_res = await db.execute(
+            select(func.count(Deal.id)).where(
+                Deal.customer_id == item_id, Deal.deleted_at.is_(None)
+            )
+        )
+        active_deals = deals_res.scalar() or 0
+        if active_deals:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"حذف دائمی ممکن نیست: این مشتری {active_deals} معامله فعال دارد. ابتدا معاملات را حذف یا انتقال دهید.",
+            )
+
+    try:
+        await db.delete(record)
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="حذف دائمی ممکن است: رکوردهای وابسته‌ای وجود دارند که ابتدا باید مدیریت شوند.",
+        )
     return None

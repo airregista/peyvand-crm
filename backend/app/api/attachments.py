@@ -2,7 +2,7 @@ import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,6 +29,38 @@ ALLOWED_MIME_PREFIXES = (
     "application/vnd.openxmlformats-officedocument.",
     "text/plain",
 )
+
+# Magic-byte signatures for the sniffable families (audit SEC-08).
+# canonical None = zip container (docx/xlsx/pptx) — declared type must be office OOXML.
+MAGIC_CHECKS = [
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"GIF8", "image/gif"),
+    (b"%PDF-", "application/pdf"),
+    (b"PK\x03\x04", None),
+]
+
+OFFICE_OOXML_TYPES = (
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+)
+
+
+def _sniff_content_type(data: bytes, declared: str) -> bool:
+    """Content must match its declared family (audit SEC-08)."""
+    for magic, canonical in MAGIC_CHECKS:
+        if data.startswith(magic):
+            if canonical:
+                return declared == canonical
+            # zip container: accept declared office OOXML types only
+            return declared in OFFICE_OOXML_TYPES
+    # Plain text has no magic bytes — declared text/plain passes the family check
+    # (text/plain is allowed by ALLOWED_MIME_PREFIXES by design).
+    if declared == "text/plain":
+        return True
+    # Unknown binary without a known signature: reject for safety.
+    return False
 
 
 async def verify_attachment_access(
@@ -103,38 +135,48 @@ async def verify_parent_entity(
 
 @router.post("/upload")
 async def upload_attachment(
-    request: Request,
     entity_type: AttachmentEntityType = Form(...),
     entity_id: uuid.UUID = Form(...),
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    # Early size guard before reading the payload (Spec §Edge Cases)
-    content_length = request.headers.get("content-length")
-    if content_length and int(content_length) > MAX_FILE_SIZE + 1024:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="حجم فایل بارگذاری شده نمی‌تواند بیشتر از ۱۰ مگابایت باشد.",
-        )
-
     # Parent entity existence + ownership (Data-Model §1.3)
     await verify_parent_entity(entity_type, entity_id, current_user, db)
 
-    content = await file.read()
-    if len(content) > MAX_FILE_SIZE:
+    # Reject absent content-type explicitly (audit SEC-08 part 1)
+    if not file.content_type:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="حجم فایل بارگذاری شده نمی‌تواند بیشتر از ۱۰ مگابایت باشد.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="نوع فایل ارسال نشده است.",
         )
 
+    # Streamed cap: never buffer an unbounded body in RAM (audit SEC-07);
+    # the streamed read is authoritative — Content-Length header is not trusted.
+    chunks = []
+    received = 0
+    while chunk := await file.read(1024 * 1024):  # 1MB chunks
+        received += len(chunk)
+        if received > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail="حجم فایل بارگذاری شده نمی‌تواند بیشتر از ۱۰ مگابایت باشد.",
+            )
+        chunks.append(chunk)
+    content = b"".join(chunks)
+
     # Validate MIME type prefix
-    if file.content_type and not any(
-        file.content_type.startswith(prefix) for prefix in ALLOWED_MIME_PREFIXES
-    ):
+    if not any(file.content_type.startswith(prefix) for prefix in ALLOWED_MIME_PREFIXES):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="نوع فایل مجاز نیست. فقط تصاویر، اسناد PDF، فایل‌های اکسل و متنی پشتیبانی می‌شوند.",
+        )
+
+    # Content must match its declared family (audit SEC-08 part 2)
+    if not _sniff_content_type(content, file.content_type):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="محتوای فایل با نوع اعلام‌شده مطابقت ندارد.",
         )
 
     file_uuid = uuid.uuid4()
@@ -165,7 +207,7 @@ async def upload_attachment(
         file_name=safe_name,
         file_path=str(disk_path),
         file_size=len(content),
-        mime_type=file.content_type or "application/octet-stream",
+        mime_type=file.content_type or "application/octet-stream",  # sniff-verified above
         entity_type=entity_type,
         entity_id=entity_id,
         uploaded_by_id=current_user.id,
