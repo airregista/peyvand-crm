@@ -111,9 +111,9 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 
 **Independent Test**: 500-deal board fast, no interaction histories in payload; identical CSV headers import identically for customers/leads; trashed phone re-registrable; benchmark <1s/1000.
 
-- [ ] T018 [P] [US6] Execute plans/014-shared-csv-import-pipeline.md — one shared CSV pipeline for customers+leads (FR-021; depends on: plan 010 = T003 done)
-- [ ] T019 [US6] Execute plans/015-phone-partial-unique.md — partial unique index on active rows, 409 with actionable message (FR-022; adds migration 0003)
-- [ ] T020 [US6] Execute plans/018-backend-perf.md — board slim-down, ARQ pool, KPI cache, hot indexes (FR-023; migration 0004 must chain after 015's 0003 — run strictly after T019)
+- [x] T018 [P] [US6] Execute plans/014-shared-csv-import-pipeline.md — one shared CSV pipeline for customers+leads (FR-021; depends on: plan 010 = T003 done)
+- [x] T019 [US6] Execute plans/015-phone-partial-unique.md — partial unique index on active rows, 409 with actionable message (FR-022; adds migration 0003)
+- [x] T020 [US6] Execute plans/018-backend-perf.md — board slim-down, ARQ pool, KPI cache, hot indexes (FR-023; migration 0004 must chain after 015's 0003 — run strictly after T019)
 
 **Checkpoint**: SC-008/SC-009 hold (no board payload bloat, benchmark not regressed).
 
