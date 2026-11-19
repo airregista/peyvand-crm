@@ -6,6 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.automation import AutomationRule
 
+# Exact strings fired by services (lead_service.py:188, deal_service.py:222/268/310).
+# Frontend automation builder must use these values; schema validates against them.
+AUTOMATION_EVENTS = [
+    "on_lead_created",
+    "on_deal_created",
+    "on_deal_stage_changed",
+]
+
 
 class AutomationEngine:
     MAX_DEPTH = 3
@@ -85,8 +93,12 @@ class AutomationEngine:
                         str(action.get("subject", "")),
                         str(action.get("message", "")),
                     )
+                else:
+                    # Action types not implemented yet must not be reported as executed
+                    print(f"[Automation] Unsupported action type skipped: {action_type}")
                 await arq_redis.aclose()
-                executed.append(action_type)
+                if action_type in ("send_sms", "send_email"):
+                    executed.append(action_type)
             except Exception as exc:
                 # Error boundary: one failed dispatch never breaks the triggering request
                 print(f"[Automation] ARQ dispatch failed for {action_type}: {exc}")

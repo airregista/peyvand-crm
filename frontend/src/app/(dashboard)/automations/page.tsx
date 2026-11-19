@@ -36,7 +36,7 @@ export default function AutomationsPage() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [ruleName, setRuleName] = useState("");
-  const [trigger, setTrigger] = useState("lead.created");
+  const [trigger, setTrigger] = useState("on_lead_created");
   const [condField, setCondField] = useState("source");
   const [condValue, setCondValue] = useState("وب‌سایت");
   const [actionType, setActionType] = useState("send_sms");
@@ -91,15 +91,13 @@ export default function AutomationsPage() {
   };
 
   const triggerLabelMap: Record<string, string> = {
-    "lead.created": "ایجاد سرنخ جدید (Lead Created)",
-    "deal.stage_changed": "تغییر مرحله معامله (Stage Transition)",
-    "customer.created": "ثبت مخاطب یا مشتری جدید",
+    "on_lead_created": "ایجاد سرنخ جدید (Lead Created)",
+    "on_deal_created": "ایجاد معامله جدید (Deal Created)",
+    "on_deal_stage_changed": "تغییر مرحله معامله (Stage Transition)",
   };
 
   const actionLabelMap: Record<string, string> = {
     send_sms: "ارسال خودکار پیامک خوش‌آمدگویی",
-    create_task: "ایجاد تسک پیگیری خودکار برای کارشناس",
-    notify_manager: "ارسال هشدار به مدیر فروش",
   };
 
   return (
@@ -257,9 +255,9 @@ export default function AutomationsPage() {
                   onChange={(e) => setTrigger(e.target.value)}
                   className="w-full h-11 rounded-2xl border border-input bg-card px-3 text-xs font-bold text-foreground focus:outline-none"
                 >
-                  <option value="lead.created">هنگام ایجاد سرنخ جدید</option>
-                  <option value="deal.stage_changed">هنگام تغییر مرحله معامله</option>
-                  <option value="customer.created">هنگام ثبت مشتری جدید</option>
+                  <option value="on_lead_created">هنگام ایجاد سرنخ جدید</option>
+                  <option value="on_deal_created">هنگام ایجاد معامله جدید</option>
+                  <option value="on_deal_stage_changed">هنگام تغییر مرحله معامله</option>
                 </select>
               </div>
 
@@ -295,8 +293,7 @@ export default function AutomationsPage() {
                   className="w-full h-11 rounded-2xl border border-input bg-card px-3 text-xs font-bold text-foreground focus:outline-none"
                 >
                   <option value="send_sms">ارسال خودکار پیامک خوش‌آمدگویی</option>
-                  <option value="create_task">ایجاد تسک پیگیری خودکار</option>
-                  <option value="notify_manager">ارسال هشدار به مدیر فروش</option>
+                  <option value="send_email">ارسال خودکار ایمیل</option>
                 </select>
               </div>
 
