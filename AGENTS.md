@@ -116,6 +116,18 @@ const r = (await tools.rea.binary_session({}))?.result ?? {};
 | lookup حل‌نشده / صفحه تمام‌شده | «نبودن» نتیجه‌ی قطعی نیست؛ منابع دیگر را هم بررسی کن |
 | شکست اتصال/استارتاپ | فقط یک‌بار retry امن؛ تکرار شد → کاربر MCP client را restart کند؛ اگر REA بالا نیامد `npx rea doctor` |
 
+---
+
+## کدبیس و گیتها (Codebase gates)
+
+- تستها در `backend/tests/` هستند؛ از داخل `backend/` با pytest اجرا می‌شوند و سوییت باید همیشه green بماند.
+- گیتهای فرانتاند: `npm run typecheck` و `npm run lint` از داخل `frontend/`.
+- مایگریشنها با Alembic در `backend/alembic/versions/`؛ مایگریشن جدید پیشوند ترتیبی `00NN_` می‌گیرد و همیشه `downgrade()` کارا دارد.
+- پیامهای خطای کاربر-محور فارسی هستند (`detail="..."`)؛ کامنتها فارسی یا انگلیسی.
+- قرارداد datetime: ذخیرهی UTC-aware با `datetime.now(timezone.utc)`؛ مراجعه به `ensure_utc` در `backend/app/services/deal_service.py`.
+- کارهای بهبود در انتظار: `plans/README.md`.
+
+
 
 ---
 

@@ -12,7 +12,7 @@ the working tree of 2026-11-19, and drift checks compare live files against the
 
 | Plan | Title | Priority | Effort | Depends on | Status |
 |------|-------|----------|--------|------------|--------|
-| 001 | Verification baseline + README/gates | P1 | S | — | TODO |
+| 001 | Verification baseline + README/gates | P1 | S | — | DONE |
 | 002 | Deal stage status reset fix | P1 | S | 001 | TODO |
 | 003 | Automation UI trigger alignment | P1 | S | 001 | TODO |
 | 004 | OTP security (logs/randomness/atomicity/enumeration) | P1 | S | 001 | TODO |
