@@ -135,7 +135,7 @@ Users need the calendar to reflect real Persian calendar dates and phone numbers
 
 ### Edge Cases
 
-- What happens when live code no longer matches a plan's recorded "current state" excerpts? → The plan's drift check halts execution and the discrepancy is reported before any change (repo has no commit history to diff against).
+- What happens when live code no longer matches a plan's recorded "current state" excerpts? → The plan's drift check halts execution and the discrepancy is reported before any change (git history now assists diffing; the excerpts remain the authoritative pre-flight check).
 - What happens when executing a plan reveals a deeper production bug? → The executor stops at the plan's STOP condition; the bug is recorded as blocked-with-evidence rather than improvised mid-plan.
 - What happens when two plans touch the same files? → The documented wave/dependency ordering (e.g. crash fixes before typing; state machine before gateway) serializes them.
 - What happens when database/container infrastructure is unavailable during testing? → Database-backed tests skip with a reason; the default suite still runs.
@@ -156,7 +156,7 @@ Users need the calendar to reflect real Persian calendar dates and phone numbers
 **Core correctness**
 
 - **FR-005**: Changing a deal's stage MUST NOT alter its won/lost status unless a status is explicitly supplied (Plan 002).
-- **FR-006**: Automation rules MUST only acceptable trigger names that the engine actually fires; unimplemented action types MUST NOT be offered in the builder UI nor reported as executed (Plan 003).
+- **FR-006**: Automation rules MUST only accept trigger names that the engine actually fires; unimplemented action types MUST NOT be offered in the builder UI nor reported as executed (Plan 003).
 - **FR-007**: All list pages consuming paginated responses MUST render their data without runtime errors, on every affected surface (calendar, recycle bin, dashboard tasks, companies) (Plan 006).
 - **FR-008**: Campaign launch MUST be guarded (only draft campaigns launchable), dispatch MUST be idempotent across retries, failures MUST transition the campaign to a failed state, and recipient counts MUST honor the campaign's audience filter (Plan 007).
 
@@ -219,7 +219,7 @@ Users need the calendar to reflect real Persian calendar dates and phone numbers
 
 - The 22 documents under `plans/` (reviewed 2026-11-19: 22/22 present, status blocks consistent with the tracker, sampled evidence still matches live code) are the authoritative scope of this feature; no additional findings enter scope without a tracker update.
 - Execution follows the tracker's wave/dependency ordering; plans may be executed partially over time — each user story above is independently valuable if only its plans run.
-- The repository remains outside version control for now; plans carry their own drift checks in place of commit SHAs, and enabling version control is a separate operator decision that does not block execution.
+- The repository is git-initialized (since 2026-11-19, commit-per-plan convention on `master`); plans' drift checks remain the pre-flight guard, and git now provides rollback safety that the plans' no-git era lacked.
 - Local containerized database/queue services are available for database-backed tests during development; the suite degrades to skip-mode without them.
 - SMS/email provider keys and model keys are optional: sandbox/fallback modes are the default behavior and are legitimate release states, not failures.
 - Behavior contracts settled in the previous remediation feature (003) — skip-and-report import semantics, sub-second import benchmark, one-command revert on queue failure — remain binding; plans must not regress them.
