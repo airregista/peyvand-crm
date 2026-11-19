@@ -47,7 +47,21 @@ async def search_leads_tool(
     ]
 
 
-async def get_kpi_tool(db: AsyncSession) -> Dict[str, Any]:
+async def get_kpi_tool(db: AsyncSession, current_user: User) -> Dict[str, Any]:
+    user_role_str = (
+        current_user.role.value
+        if isinstance(current_user.role, UserRole)
+        else str(current_user.role)
+    )
+    # گزارش مالی شرکت‌محور فقط برای مدیران است (audit SEC-05)
+    if user_role_str == "sales_agent":
+        return {
+            "won_revenue": None,
+            "pipeline_value": None,
+            "currency": "تومان",
+            "note": "گزارش مالی فقط برای مدیران قابل نمایش است.",
+        }
+
     won_res = await db.execute(
         select(func.sum(Deal.value)).where(
             Deal.status == DealStatus.WON, Deal.deleted_at.is_(None)

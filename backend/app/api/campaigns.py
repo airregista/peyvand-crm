@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, require_role
+from app.api.deps import require_role
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.campaign import Campaign, CampaignStatus
@@ -35,7 +35,7 @@ async def list_campaigns(
 async def preview_audience_count(
     target_type: str = Query("customers", description="customers or leads"),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.SALES_MANAGER])),
 ):
     if target_type == "leads":
         res = await db.execute(select(func.count(Lead.id)).where(Lead.deleted_at.is_(None)))

@@ -25,7 +25,7 @@ class CrmAiAgent:
 
         # Intent 2: Sales Metrics / KPI
         if any(w in msg_lower for w in ["آمار", "گزارش", "فروش", "عملکرد", "درآمد", "kpi"]):
-            kpis = await get_kpi_tool(self.db)
+            kpis = await get_kpi_tool(self.db, self.user)
             return {
                 "text": "خلاصه شاخص‌های مالی و وضعیت پایپ‌لاین فروش شما آماده است:",
                 "widget": "PIPELINE_METRIC",

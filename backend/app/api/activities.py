@@ -9,6 +9,9 @@ from sqlalchemy.orm import selectinload
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.activity import Activity, ActivityType
+from app.models.customer import Customer
+from app.models.deal import Deal
+from app.models.lead import Lead
 from app.models.user import User, UserRole
 from app.schemas.activity import (
     ActivityCreate,
@@ -78,15 +81,32 @@ async def create_activity(
         else current_user.id
     )
 
+    async def _validate_link(model, id_val, owner_attr: str):
+        if id_val is None:
+            return None
+        res = await db.execute(select(model).where(model.id == id_val, model.deleted_at.is_(None)))
+        rec = res.scalar_one_or_none()
+        if not rec:
+            raise HTTPException(status_code=404, detail="مورد پیوند شده یافت نشد.")
+        if current_user.role == UserRole.SALES_AGENT:
+            owner = getattr(rec, owner_attr)
+            if owner != current_user.id:
+                raise HTTPException(status_code=403, detail="دسترسی به این رکورد مجاز نیست.")
+        return id_val
+
+    customer_id = await _validate_link(Customer, payload.customer_id, "owner_id")
+    deal_id = await _validate_link(Deal, payload.deal_id, "owner_id")
+    lead_id = await _validate_link(Lead, payload.lead_id, "assigned_to_id")
+
     activity = Activity(
         title=payload.title,
         type=payload.type,
         due_date=payload.due_date,
         is_done=payload.is_done,
         assigned_to_id=assigned_to_id,
-        customer_id=payload.customer_id,
-        deal_id=payload.deal_id,
-        lead_id=payload.lead_id,
+        customer_id=customer_id,
+        deal_id=deal_id,
+        lead_id=lead_id,
         note=payload.note,
     )
     db.add(activity)

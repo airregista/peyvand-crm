@@ -214,6 +214,9 @@ class LeadService:
             )
 
         update_data = payload.model_dump(exclude_unset=True)
+        # Managers/admins may reassign ownership; agents may not transfer their own records (audit SEC-10)
+        if "assigned_to_id" in update_data and current_user.role not in (UserRole.ADMIN, UserRole.SALES_MANAGER):
+            update_data.pop("assigned_to_id")
         for field, value in update_data.items():
             setattr(lead, field, value)
 

@@ -187,6 +187,9 @@ class CustomerService:
             )
 
         update_data = payload.model_dump(exclude_unset=True)
+        # Managers/admins may reassign ownership; agents may not transfer their own records (audit SEC-10)
+        if "owner_id" in update_data and current_user.role not in (UserRole.ADMIN, UserRole.SALES_MANAGER):
+            update_data.pop("owner_id")
 
         if "phone" in update_data and update_data["phone"] != customer.phone:
             dup = await self.db.execute(
