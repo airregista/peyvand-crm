@@ -38,7 +38,7 @@ against the "Current state" excerpts instead of a commit SHA.
 | 024 | HttpOnly cookie tokens (closes SEC-12) | P2 | M | 017, 012 | DONE |
 | 025 | Upload sniffing hardening (text/plain gap) | P3 | S | 016 | DONE |
 | 026 | Token revocation on logout (Redis jti denylist) | P2 | S | 024 | DONE |
-| 027 | Browser-level auth smoke (real OTP login) | P3 | S | 024, 021 | TODO |
+| 027 | Browser-level auth smoke (real OTP login) | P3 | S | 024, 021 | DONE |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
 
