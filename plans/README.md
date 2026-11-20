@@ -34,6 +34,9 @@ against the "Current state" excerpts instead of a commit SHA.
 | 020 | AI provider + automation events (D2/D4) | P3 | M | 003 | DONE |
 | 021 | Deployment truth (compose entrypoint/docs/dep hygiene) | P2 | M | 013 recommended | DONE |
 | 022 | Documentation truth pass | P3 | S | — | DONE |
+| 023 | Next.js 15 → 16 migration (residual postcss advisories) | P2 | M | 013 | TODO |
+| 024 | HttpOnly cookie tokens (closes SEC-12) | P2 | M | 017, 012 | TODO |
+| 025 | Upload sniffing hardening (text/plain gap) | P3 | S | 016 | TODO |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
 
@@ -43,6 +46,7 @@ Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJE
 - **Wave 2 (P1 core):** 005, 006, 007, then 010 (test infrastructure unlocks the P2 refactors).
 - **Wave 3 (P2):** 011, 012, 013, 014, 015, 016, 018, 021.
 - **Wave 4 (P3):** 017, 019, 020, 022.
+- **Wave 5 (known-gap closure):** 023, 024, 025 (023 ∥ 024 disjoint: frontend deps vs auth plumbing; 025 anytime — smallest).
 
 ## Dependency notes
 
