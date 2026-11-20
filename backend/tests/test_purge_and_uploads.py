@@ -233,3 +233,111 @@ async def test_upload_absent_content_type_400(
     )
     assert res.status_code == 400
     assert "نوع فایل ارسال نشده" in res.json()["detail"]
+
+
+def _raw_text_upload_body(boundary: str, cust_id, payload: bytes) -> bytes:
+    """Plan 025: hand-built multipart forcing Content-Type: text/plain on the part."""
+    return (
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="entity_type"\r\n\r\n'
+        "customer\r\n"
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="entity_id"\r\n\r\n'
+        f"{cust_id}\r\n"
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="file"; filename="t.txt"\r\n'
+        "Content-Type: text/plain\r\n"
+        "\r\n"
+    ).encode() + payload + f"\r\n--{boundary}--\r\n".encode()
+
+
+async def _post_raw_text(client, headers, cust, payload):
+    boundary = "testbound025"
+    return await client.post(
+        "/api/v1/attachments/upload",
+        headers={**headers, "Content-Type": f"multipart/form-data; boundary={boundary}"},
+        content=_raw_text_upload_body(boundary, cust.id, payload),
+    )
+
+
+@pytest.mark.asyncio
+async def test_text_plain_with_png_signature_rejected(
+    client, db_session_commit, seeded_users, manager_headers, cleanup
+):
+    """Plan 025 case 1: PNG bytes declared text/plain → 415 signature message."""
+    cust = await _seed_customer(
+        db_session_commit, cleanup, seeded_users, "مشتری متن-جعل تصویر ", uuid_mod.uuid4().hex[:8]
+    )
+    res = await _post_raw_text(client, manager_headers, cust, PNG_MAGIC + b"0" * 100)
+    assert res.status_code == 415
+    assert "باینری" in res.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_text_plain_with_shebang_rejected(
+    client, db_session_commit, seeded_users, manager_headers, cleanup
+):
+    """Plan 025 case 2: shebang script declared text/plain → 415."""
+    cust = await _seed_customer(
+        db_session_commit, cleanup, seeded_users, "مشتری متن-اسکریپت ", uuid_mod.uuid4().hex[:8]
+    )
+    res = await _post_raw_text(client, manager_headers, cust, b"#!/bin/sh\nrm -rf /\n")
+    assert res.status_code == 415
+    assert "باینری" in res.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_legit_text_with_bom_accepted(
+    client, db_session_commit, seeded_users, manager_headers, cleanup
+):
+    """Plan 025 case 3: UTF-8 BOM + Persian text declared text/plain → accepted."""
+    cust = await _seed_customer(
+        db_session_commit, cleanup, seeded_users, "مشتری متن bom ", uuid_mod.uuid4().hex[:8]
+    )
+    payload = b"\xef\xbb\xbf" + "این یک متن فارسی سالم است.\n".encode("utf-8")
+    res = await _post_raw_text(client, manager_headers, cust, payload)
+    assert res.status_code == 200, res.text
+    # cleanup row + file (case-5 convention — accepted uploads create real rows)
+    att_id = uuid_mod.UUID(res.json()["attachment_id"])
+    from sqlalchemy import select
+
+    from app.models.attachment import Attachment
+
+    row = (
+        await db_session_commit.execute(select(Attachment).where(Attachment.id == att_id))
+    ).scalar_one()
+    disk_path = row.file_path
+    await db_session_commit.delete(row)
+    await db_session_commit.commit()
+    import os
+
+    if os.path.exists(disk_path):
+        os.remove(disk_path)
+
+
+@pytest.mark.asyncio
+async def test_legit_text_accepted(
+    client, db_session_commit, seeded_users, manager_headers, cleanup
+):
+    """Plan 025 case 4: ordinary text declared text/plain → accepted (over-blocking guard)."""
+    cust = await _seed_customer(
+        db_session_commit, cleanup, seeded_users, "مشتری متن سالم ", uuid_mod.uuid4().hex[:8]
+    )
+    res = await _post_raw_text(client, manager_headers, cust, "یادداشت ساده مشتری.\n".encode("utf-8"))
+    assert res.status_code == 200, res.text
+    # cleanup row + file (case-5 convention — accepted uploads create real rows)
+    att_id = uuid_mod.UUID(res.json()["attachment_id"])
+    from sqlalchemy import select
+
+    from app.models.attachment import Attachment
+
+    row = (
+        await db_session_commit.execute(select(Attachment).where(Attachment.id == att_id))
+    ).scalar_one()
+    disk_path = row.file_path
+    await db_session_commit.delete(row)
+    await db_session_commit.commit()
+    import os
+
+    if os.path.exists(disk_path):
+        os.remove(disk_path)

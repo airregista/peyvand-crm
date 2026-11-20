@@ -49,18 +49,46 @@ OFFICE_OOXML_TYPES = (
 
 def _sniff_content_type(data: bytes, declared: str) -> bool:
     """Content must match its declared family (audit SEC-08)."""
+    # Plan 025: text/plain no longer passes on the honor system — a "text" body
+    # carrying a binary/executable signature is a mislabeled binary.
+    if declared == "text/plain":
+        if _text_carries_binary(data):
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail="محتوای فایل باینری یا اجرایی است و به‌عنوان متن ساده پذیرفته نمی‌شود.",
+            )
+        return True
     for magic, canonical in MAGIC_CHECKS:
         if data.startswith(magic):
             if canonical:
                 return declared == canonical
             # zip container: accept declared office OOXML types only
             return declared in OFFICE_OOXML_TYPES
-    # Plain text has no magic bytes — declared text/plain passes the family check
-    # (text/plain is allowed by ALLOWED_MIME_PREFIXES by design).
-    if declared == "text/plain":
-        return True
     # Unknown binary without a known signature: reject for safety.
     return False
+
+
+# Plan 025: executable/binary signatures that must never pass as text/plain —
+# MAGIC_CHECKS prefixes plus common executable/script markers.
+TEXT_BINARY_SIGNATURES = tuple(magic for magic, _ in MAGIC_CHECKS) + (
+    b"MZ",
+    b"\x7fELF",
+    b"#!/bin/",
+    b"#!/usr/bin/",
+    b"<?php",
+    b"<script",
+)
+
+
+def _text_carries_binary(data: bytes) -> bool:
+    """Plan 025: scan the head 4KB of a declared-text body for binary signatures."""
+    head = data[:4096]
+    # BOMs are encoding markers, not content — strip so legit BOM'd text isn't rejected
+    for bom in (b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff"):
+        if head.startswith(bom):
+            head = head[len(bom):]
+            break
+    return any(head.startswith(sig) for sig in TEXT_BINARY_SIGNATURES)
 
 
 async def verify_attachment_access(
