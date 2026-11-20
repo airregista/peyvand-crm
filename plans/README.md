@@ -37,6 +37,8 @@ against the "Current state" excerpts instead of a commit SHA.
 | 023 | Next.js 15 → 16 migration (residual postcss advisories) | P2 | M | 013 | DONE |
 | 024 | HttpOnly cookie tokens (closes SEC-12) | P2 | M | 017, 012 | DONE |
 | 025 | Upload sniffing hardening (text/plain gap) | P3 | S | 016 | DONE |
+| 026 | Token revocation on logout (Redis jti denylist) | P2 | S | 024 | TODO |
+| 027 | Browser-level auth smoke (real OTP login) | P3 | S | 024, 021 | TODO |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
 
@@ -47,6 +49,7 @@ Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJE
 - **Wave 3 (P2):** 011, 012, 013, 014, 015, 016, 018, 021.
 - **Wave 4 (P3):** 017, 019, 020, 022.
 - **Wave 5 (known-gap closure):** 023, 024, 025 (023 ∥ 024 disjoint: frontend deps vs auth plumbing; 025 anytime — smallest).
+- **Wave 6 (session-log follow-ups):** 026 (token revocation), 027 (browser auth smoke — can run in parallel with 026: verification-only vs backend code).
 
 ## Dependency notes
 
