@@ -72,7 +72,7 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 - [x] T009 [P] [US3] Execute plans/005-production-boot-guards.md — refuse default/short SECRET_KEY and dev OTP bypass in production; no demo seed in prod (FR-010)
 - [x] T010 [P] [US3] Execute plans/008-rbac-consistency.md — KPI role-consistency, manager-only ownership transfer, activity-link validation (FR-011)
 - [x] T011 [P] [US3] Execute plans/011-csv-formula-injection-and-caps.md — formula-injection neutralization + import size cap (FR-012; safety net: plan 010 done)
-- [ ] T012 [P] [US3] Execute plans/013-nextjs-15-upgrade.md — 14.2.35 → 15.5.x; re-run `npm audit --prefix frontend` first as drift check per research.md R-5 (FR-013)
+- [x] T012 [P] [US3] Execute plans/013-nextjs-15-upgrade.md — 14.2.35 → 15.5.x; re-run `npm audit --prefix frontend` first as drift check per research.md R-5 (FR-013)
 
 **Checkpoint**: All auth/access critical findings closed (SC-002, SC-005, SC-010).
 
@@ -85,7 +85,7 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 **Independent Test**: With keys — code arrives on a real phone, campaign counts equal delivery records; without keys — sandbox mode works. Assistant answers from the real model via the LangGraph graph, label truthful.
 
 - [x] T013 [US4] Execute plans/012-real-sms-email-gateway.md — real provider adapters + sandbox mode + per-recipient outcome records (FR-014/FR-015; depends on: plan 007 = T007 done)
-- [ ] T014 [P] [US4] Execute plans/020-ai-provider-and-automation-events.md — LangGraph agent behind existing UI contract + customer/activity automation events (FR-016/FR-017; depends on: plan 003 = T005 done)
+- [x] T014 [P] [US4] Execute plans/020-ai-provider-and-automation-events.md — LangGraph agent behind existing UI contract + customer/activity automation events (FR-016/FR-017; depends on: plan 003 = T005 done)
 
 **Checkpoint**: SC-006 holds (counts = outcome records, no stuck campaigns).
 
@@ -98,8 +98,8 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 **Independent Test**: Trigger an error → find trace + correlation ID; purge customer-with-deals → actionable block; oversized upload → clean early rejection; clean machine → logged-in system via README only.
 
 - [x] T015 [P] [US5] Execute plans/009-exception-logging-observability.md — diagnostic logging + request correlation IDs, no silent swallowing (FR-018)
-- [ ] T016 [P] [US5] Execute plans/016-purge-and-upload-hardening.md — purge FK guidance + streamed size cap + content sniffing (FR-019; safety net: plan 010 done)
-- [ ] T017 [US5] Execute plans/021-deployment-truth.md — compose entrypoint (migrate+seed), real env keys only (FR-020; recommended after plan 013 = T012 done)
+- [x] T016 [P] [US5] Execute plans/016-purge-and-upload-hardening.md — purge FK guidance + streamed size cap + content sniffing (FR-019; safety net: plan 010 done)
+- [x] T017 [US5] Execute plans/021-deployment-truth.md — compose entrypoint (migrate+seed), real env keys only (FR-020; recommended after plan 013 = T012 done)
 
 **Checkpoint**: SC-004 path real (under-30-minute clean-machine bring-up).
 
@@ -125,9 +125,9 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 
 **Independent Test**: Next-month activity absent from this-month grid; Persian-digit phone matches CSV twin; field rename = compile error; refresh tests pass; docs match reality.
 
-- [ ] T021 [P] [US7] Execute plans/017-frontend-types-and-tests.md — typed contracts, shared list scaffolding, vitest incl. concurrent-refresh (FR-024; depends on: plans 001+006 done; premise corrected per research.md R-6)
-- [ ] T022 [P] [US7] Execute plans/019-normalize-once.md — canonical phone normalizer, shared pagination, real Persian calendar (FR-025; depends on: plan 014 = T018 done)
-- [ ] T023 [P] [US7] Execute plans/022-docs-truth-pass.md — phase trackers current, resolved decisions recorded, no stale "not a git repo" notes (FR-026)
+- [x] T021 [P] [US7] Execute plans/017-frontend-types-and-tests.md — typed contracts, shared list scaffolding, vitest incl. concurrent-refresh (FR-024; depends on: plans 001+006 done; premise corrected per research.md R-6)
+- [x] T022 [P] [US7] Execute plans/019-normalize-once.md — canonical phone normalizer, shared pagination, real Persian calendar (FR-025; depends on: plan 014 = T018 done)
+- [x] T023 [P] [US7] Execute plans/022-docs-truth-pass.md — phase trackers current, resolved decisions recorded, no stale "not a git repo" notes (FR-026)
 
 **Checkpoint**: All 22 plans terminal.
 
@@ -135,8 +135,8 @@ description: "Task list for feature 004: executing the 22 audit improvement plan
 
 ## Phase 10: Polish & Cross-Cutting Concerns
 
-- [ ] T024 Audit `plans/README.md`: all 22 rows at a terminal disposition (DONE / BLOCKED / REJECTED with reason) — SC-001; any non-terminal row → execute or disposition it
-- [ ] T025 Run full validation per quickstart.md: `npm run verify` green; spot-check SC-002 critical findings; confirm `git log` shows one commit per plan by `air.regista`
+- [x] T024 Audit `plans/README.md`: all 22 rows at a terminal disposition (DONE / BLOCKED / REJECTED with reason) — SC-001; any non-terminal row → execute or disposition it
+- [x] T025 Run full validation per quickstart.md: `npm run verify` green; spot-check SC-002 critical findings; confirm `git log` shows one commit per plan by `air.regista`
 
 ---
 

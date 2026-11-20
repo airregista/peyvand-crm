@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-19
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "با اسکیل improve یکسری مشکل استخراج کردم که در فولدر plans در 22 پلن قرار گرفته بررسی کن" (Review the 22 improvement plans extracted by the improve skill under `plans/`, and track their execution as one remediation feature)
 
