@@ -1,9 +1,11 @@
 # 00-STATE — وضعیت جاری پروژه (هر ایجنتی اول این فایل را بخواند!)
 
-> آخرین به‌روزرسانی: 2026-11-19 | توسط: session-02 (ارتقا و تثبیت جامع سامانه CRM پیوند)
+> آخرین به‌روزرسانی: 2026-11-20 | توسط: plan 022 (docs truth pass)
+>
+> **قاعده:** این فایل اولین سندی است که با هر تغییر وضعیت باید به‌روز شود (قبل از هر فایل دیگر).
 
 ## وضعیت کلی
-- **فاز فعال:** C — پیاده‌سازی و ارتقای جامع سامانه CRM پیوند (`002-system-hardening-and-completion`) ✅ کامل شد (۳۶ وظیفه اتمیک)
+- **فاز فعال:** C کامل شده (specs 001/002/003 تحویل شده‌اند؛ ۶۴/۶۴ + ۳۶/۳۶ + ۴۳/۴۳ وظیفه). کار جاری: رفع یافته‌های ارزیابی از طریق پلن‌های `plans/README.md` — ۲۱ از ۲۲ فرود آمده (022 در حال اجراست).
 
 ## پیشرفت فازها
 | فاز | وضعیت | توضیح |
@@ -58,16 +60,21 @@
 
 ## تصمیمات باز (نیاز به کاربر)
 1. ~~اسم/برند CRM خودمان؟~~ → **پیوند (Peyvand CRM)** ✅
-2. صف: RQ / Celery / arq؟ (پیشنهاد: ساده)
-3. ORM: SQLAlchemy 2 + Alembic (پیشنهاد) یا SQLModel؟
-4. پیامک: کاوه‌نگار یا SMS.ir؟ (در فاز C به API key نیاز است)
-5. LLM کدام؟ (برای فیچرهای AI)
-6. RTL کامل؟ (فرض: بله)
+2. ~~صف: RQ / Celery / arq؟~~ → **arq** ✅
+3. ~~ORM: SQLAlchemy 2 + Alembic یا SQLModel؟~~ → **SQLAlchemy 2 async + Alembic** ✅
+4. ~~پیامک: کاوه‌نگار یا SMS.ir؟~~ → **هر دو پیاده شده** (providers.py؛ sandbox با کلید) ✅
+5. ~~LLM کدام؟~~ → **LangGraph + LangChain با Gemini/OpenAI adapter** (بدون کلید → fallback keyword-matcher آفلاین) ✅
+6. ~~RTL کامل؟~~ → **بله** (layout.tsx: `dir="rtl"`) ✅
+
+### تصمیم‌های نهایی‌شده با شواهد (سابق: open questions)
+- صف: **arq** — async-native روی همان Redis موجود (OTP)؛ بدون بروکر اضافی. شواهد: `docker-compose.yml` (worker: `python -m arq app.workers.worker.WorkerSettings`)، `backend/requirements.txt:10`.
+- ORM: **SQLAlchemy 2 async + Alembic**. شواهد: `backend/requirements.txt:4-6`، `backend/alembic/versions/` (0001→0004).
+- پیامک/ایمیل: **gateway واقعی با حالت sandbox** — کاوه‌نگار/SMS.ir SMTP در `backend/app/services/providers.py`؛ بدون کلید → log-only sandbox (fake provider id). ارسال کمپین per-recipient در `CampaignLog` (plan 012).
+- LLM: **LangGraph + LangChain** (`backend/app/ai/graph.py` — plan 020) با adapterهای Gemini/OpenAI؛ بدون API key → fallback keyword-matcher آفلاین (کلیدها در config تعریف شده‌اند، اختیاری).
 
 ## قدم بعدی
-1. **A.5 — تکمیل `didar-data-model.md`**: موجودیت‌ها + فیلدها + enumها + روابط از `didar-features.md` §۱–§۱۵ (منبع کامل + ۲۰۴ مقاله رسمی — فاز A **۱۰۰٪**). به‌خصوص §۱۵.۹ (RBAC)، §۱۵.۱۰ (فیلدها)، §۱۵.۱۳ (کاریز)، §۱۵.۲۲ (چک‌لیست طراحی)
-2. سپس **فاز B**: طراحی `database-schema.md` (DDL) → `api-design.md` → `auth-rbac.md` → `queue-jobs.md` → `frontend-architecture.md` → `ai-features.md` + پرسیدن ۶ سوال باز
-3. سپس **فاز C**: پیاده‌سازی طبق ترتیب PLAN.md §۳
+1. **پلن 022 (docs truth pass)** — آخرین پلن از `plans/README.md`؛ پس از فرودش، فیچر 004 (رفع یافته‌های ارزیابی) کامل است.
+2. گپ‌های شناخته‌شده باقی‌مانده: ۲ advisory باقی‌مانده‌ی postcss (رفع = مایگریشن Next 16 که breaking است و تعمداً deferred شده)، ذخیره‌ی توکن در localStorage (تعمداً deferred تا endpoint کوکی HttpOnly اضافه شود). هیچ کار باز دیگری در backlog نیست — کارهای بهبود آینده به `plans/README.md` (بخش rejected-findings هم جلوی بازممیزی دوباره را می‌گیرد) اضافه می‌شوند.
 
 ## قواعد یادآوری (جزئیات در PLAN.md §۰)
 - گزارش هر سشن کاری → `04-implementation-log/YYYY-MM-DD-session-NN.md`
