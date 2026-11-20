@@ -9,6 +9,7 @@ from redis.asyncio import Redis
 from app.core.database import get_db
 from app.core.redis import get_redis
 from app.core.security import decode_token
+from app.core.token_denylist import is_revoked
 from app.models.user import User, UserRole
 from app.services.otp_service import OtpService
 
@@ -33,6 +34,7 @@ async def get_otp_service(redis: Redis = Depends(get_redis)) -> OtpService:
 async def get_current_user(
     token: str | None = Depends(get_auth_token),
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ) -> User:
     if not token:
         raise HTTPException(
@@ -44,6 +46,13 @@ async def get_current_user(
     payload = decode_token(token)
     if payload.get("type") != "access":
         # Data-Model §1.1 invariant: refresh (or wrong-type) tokens must never authenticate resource requests
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="توکن نامعتبر یا منقضی است.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if await is_revoked(redis, payload):
+        # plan 026: logout revokes the jti — a stolen token dies here
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="توکن نامعتبر یا منقضی است.",

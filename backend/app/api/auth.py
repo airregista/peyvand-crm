@@ -1,13 +1,16 @@
 import uuid
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_otp_service, require_role
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.redis import get_redis
 from app.core.security import create_access_token, create_refresh_token, decode_token
+from app.core.token_denylist import is_revoked, revoke_token
 from app.models.user import User, UserRole
 from app.schemas.auth import (
     OtpRequest,
@@ -126,6 +129,7 @@ async def refresh_access_token(
     request: Request,
     response: Response,
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ):
     """Renew the access token from the peyvand_refresh cookie (plan 024).
     Clean cut: the body refresh_token channel is gone."""
@@ -142,6 +146,11 @@ async def refresh_access_token(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="توکن دسترسی در این اندپوینت پذیرفته نمی‌شود.",
+        )
+    if await is_revoked(redis, token_payload):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="توکن تجدید باطل شده است. لطفاً مجدداً وارد شوید.",
         )
     user_id_str: str | None = token_payload.get("sub")
     if not user_id_str:
@@ -179,7 +188,9 @@ async def refresh_access_token(
         {"sub": str(user.id), "role": user.role.value if isinstance(user.role, UserRole) else str(user.role)}
     )
 
-    # Refresh-token rotation: a fresh refresh cookie rides along (plan 024)
+    # Refresh-token rotation: revoke the old jti BEFORE issuing new tokens,
+    # so a replayed old refresh cookie is denied (plan 026)
+    await revoke_token(redis, token_payload)
     new_refresh_token = create_refresh_token({"sub": str(user.id)})
     _set_auth_cookies(response, new_access_token, new_refresh_token)
 
@@ -190,15 +201,29 @@ async def refresh_access_token(
 
 
 @router.post("/logout")
-async def logout(response: Response):
-    """plan 024: clear both auth cookies. No server-side blocklist exists;
-    cookie expiry is the session-termination mechanism (plan note)."""
+async def logout(
+    request: Request,
+    response: Response,
+    redis: Redis = Depends(get_redis),
+):
+    """plan 026: clear both auth cookies AND revoke both tokens' jti into the
+    Redis denylist (per-token TTL = remaining life). Malformed/expired cookies
+    are silently ignored — logout never fails on a bad cookie."""
     common = {
         "httponly": True,
         "secure": settings.COOKIE_SECURE,
         "samesite": settings.COOKIE_SAMESITE,
         "domain": settings.COOKIE_DOMAIN,
     }
+    for name in (ACCESS_COOKIE, REFRESH_COOKIE):
+        cookie = request.cookies.get(name)
+        if not cookie:
+            continue
+        try:
+            payload = decode_token(cookie)
+        except HTTPException:
+            continue  # expired or garbage cookie: already unusable, nothing to revoke
+        await revoke_token(redis, payload)
     response.delete_cookie(ACCESS_COOKIE, path="/", **common)
     response.delete_cookie(REFRESH_COOKIE, path="/api/v1/auth", **common)
     return {"ok": True}

@@ -1,6 +1,7 @@
 """Cookie-token contract (plan 024, closes SEC-12): HttpOnly cookies at
 otp/verify + refresh, logout clears, Bearer fallback keeps API clients alive,
-CSRF guard blocks forged simple content-types on cookie sessions."""
+CSRF guard blocks forged simple content-types on cookie sessions.
+plan 026: logout also revokes token jti into the Redis denylist."""
 import json
 import uuid
 
@@ -40,6 +41,9 @@ def otp_env(monkeypatch):
 
         async def delete(self, key):
             store.pop(key, None)
+
+        async def exists(self, key):
+            return 1 if key in store else 0
 
     async def fake_get_redis():
         return FakeRedis()
@@ -121,6 +125,74 @@ async def test_logout_clears_cookies(client, otp_env):
     assert 'peyvand_refresh=""' in cleared.replace(" ", "")
     # expiry mechanism: max-age=0 on both cookies
     assert cleared.count("max-age=0") == 2
+
+
+async def test_logout_revokes_access_token(client, otp_env):
+    """plan 026: after logout the same access cookie hits the denylist → 401."""
+    await _login(client, otp_env)
+    res = await client.get("/api/v1/auth/me")
+    assert res.status_code == 200
+
+    access_cookie = client.cookies.get("peyvand_access")
+    res = await client.post("/api/v1/auth/logout")
+    assert res.status_code == 200
+
+    client.cookies.set("peyvand_access", access_cookie)
+    res = await client.get("/api/v1/auth/me")
+    assert res.status_code == 401
+    assert res.json()["detail"] == "توکن نامعتبر یا منقضی است."
+
+
+async def test_logout_revokes_refresh_token(client, otp_env):
+    """plan 026: the refresh jti is revoked too — replaying it at /auth/refresh → 401."""
+    await _login(client, otp_env)
+    refresh_cookie = client.cookies.get("peyvand_refresh")
+
+    res = await client.post("/api/v1/auth/logout")
+    assert res.status_code == 200
+
+    client.cookies.set("peyvand_refresh", refresh_cookie)
+    res = await client.post("/api/v1/auth/refresh")
+    assert res.status_code == 401
+
+
+async def test_refresh_rotates_jti(client, otp_env):
+    """plan 026: refresh revokes the old refresh jti before issuing new tokens —
+    replaying the old cookie → 401, the new cookie → 200."""
+    await _login(client, otp_env)
+    old_refresh = client.cookies.get("peyvand_refresh")
+
+    res = await client.post("/api/v1/auth/refresh")
+    assert res.status_code == 200
+    new_refresh = client.cookies.get("peyvand_refresh")
+
+    # replay the old refresh cookie: its jti is now on the denylist
+    client.cookies.set("peyvand_refresh", old_refresh)
+    res = await client.post("/api/v1/auth/refresh")
+    assert res.status_code == 401
+
+    # the rotated cookie from the 200 response still works
+    client.cookies.set("peyvand_refresh", new_refresh)
+    res = await client.post("/api/v1/auth/refresh")
+    assert res.status_code == 200
+
+
+async def test_bearer_client_unaffected_when_not_logged_out(client, seeded_users):
+    """plan 026 guard: a never-revoked Bearer token still authenticates
+    (denylist must not over-block)."""
+    token = create_access_token(data={"sub": str(seeded_users["manager"].id), "role": "sales_manager"})
+    res = await client.get(
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert res.status_code == 200
+    assert res.json()["phone"] == seeded_users["manager"].phone
+
+
+async def test_logout_without_cookies_succeeds(client):
+    """plan 026: logout with no cookies is idempotent — 200 ok, nothing revoked."""
+    res = await client.post("/api/v1/auth/logout")
+    assert res.status_code == 200
+    assert res.json() == {"ok": True}
 
 
 async def test_bearer_path_still_authenticates(client, seeded_users):
