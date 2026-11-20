@@ -1,0 +1,1661 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>پکیج جامع لوگوهای برداری | پیوند CRM (PEYVAND Cloud CRM)</title>
+
+  <!-- فونت فارسی Vazirmatn و فونت کدنویسی JetBrains Mono از گوگل فونتس -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- بارگذاری Tailwind CSS و پیکربندی تم دارک/لایت و رنگ‌های برند -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Vazirmatn', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            obsidian: '#090D12',
+            midnight: '#0F172A',
+            brandSlate: '#68727D',
+            coolSlate: '#94A3B8',
+            neonLime: '#C4F91A',
+            iceWhite: '#F8FAFC',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- استایل‌های مکمل برای الگوی شطرنجی شفاف، انیمیشن‌ها و اسکرول‌بار -->
+  <style>
+    html {
+      scroll-behavior: smooth;
+      font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+    }
+
+    /* الگوی شطرنجی برای نمایش شفافیت (Transparency) فایل‌های SVG */
+    .bg-checker-light {
+      background-color: #f1f5f9;
+      background-image:
+        linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
+        linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
+        linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    .bg-checker-dark {
+      background-color: #111827;
+      background-image:
+        linear-gradient(45deg, #1e293b 25%, transparent 25%),
+        linear-gradient(-45deg, #1e293b 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1e293b 75%),
+        linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    /* افکت شیشه‌ای ظریف برای کارت‌ها */
+    .glass-card {
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    /* اسکرول‌بار سفارشی برای بلوک‌های کد */
+    .code-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .code-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+      border-radius: 999px;
+    }
+    .code-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+    }
+    .code-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(196, 249, 26, 0.65);
+    }
+
+    /* نمایش نرم Toast */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(16px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter {
+      animation: toastIn 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-obsidian dark:bg-obsidian dark:text-iceWhite antialiased transition-colors duration-300 overflow-x-hidden selection:bg-neonLime selection:text-obsidian">
+
+  <!-- پس‌زمینه تزئینی ظریف در حالت دارک و لایت -->
+  <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+    <div class="absolute -top-40 right-1/4 h-96 w-96 rounded-full bg-neonLime/10 blur-3xl dark:bg-neonLime/10"></div>
+    <div class="absolute top-1/3 -left-32 h-80 w-80 rounded-full bg-slate-400/15 blur-3xl dark:bg-slate-600/15"></div>
+  </div>
+
+  <!-- نوار ناوبری بالای صفحه (Sticky Navbar) -->
+  <header class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/80 dark:border-slate-800/80 dark:bg-obsidian/80 backdrop-blur-xl transition-colors duration-300">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+      <!-- لوگوی کوچک و عنوان برند -->
+      <a href="#top" class="flex items-center gap-3 group">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-obsidian dark:bg-midnight border border-slate-200 dark:border-slate-700/80 shadow-sm group-hover:border-neonLime transition-colors">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="h-7 w-7" fill="none" aria-hidden="true">
+            <rect width="64" height="64" rx="14" fill="#090D12" />
+            <g stroke-width="4.5" stroke-linecap="round">
+              <line x1="32" y1="11" x2="32" y2="21" stroke="#94A3B8" />
+              <line x1="53" y1="32" x2="43" y2="32" stroke="#94A3B8" />
+              <line x1="32" y1="53" x2="32" y2="43" stroke="#F8FAFC" />
+              <line x1="11" y1="32" x2="21" y2="32" stroke="#F8FAFC" />
+              <line x1="16" y1="16" x2="26" y2="26" stroke="#C4F91A" />
+              <line x1="48" y1="16" x2="38" y2="26" stroke="#F8FAFC" />
+              <line x1="48" y1="48" x2="38" y2="38" stroke="#94A3B8" />
+              <line x1="16" y1="48" x2="26" y2="38" stroke="#C4F91A" />
+            </g>
+            <circle cx="15" cy="15" r="5" fill="#C4F91A" />
+            <circle cx="49" cy="15" r="4.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="2.5" />
+            <circle cx="49" cy="49" r="5" fill="#94A3B8" />
+            <circle cx="15" cy="49" r="4.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="2.5" />
+            <circle cx="32" cy="32" r="6" fill="#090D12" stroke="#F8FAFC" stroke-width="4.5" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-base font-extrabold tracking-tight">پیوند CRM</span>
+            <span class="hidden sm:inline-block rounded-md bg-neonLime/15 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-neonLime border border-neonLime/30 font-mono">v1.0 SVG</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-coolSlate">PEYVAND Cloud CRM Brand Kit</p>
+        </div>
+      </a>
+
+      <!-- لینک‌های دسترسی سریع (دسکتاپ) -->
+      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
+        <a href="#variants" class="hover:text-obsidian dark:hover:text-neonLime transition-colors">نسخه‌های لوگو (۸)</a>
+        <a href="#tokens" class="hover:text-obsidian dark:hover:text-neonLime transition-colors">پالت رنگی و توکن‌ها</a>
+        <a href="#guide" class="hover:text-obsidian dark:hover:text-neonLime transition-colors">راهنمای فنی و استفاده</a>
+      </nav>
+
+      <!-- دکمه‌های ابزار: دانلود همگانی + تغییر تم -->
+      <div class="flex items-center gap-2.5">
+        <button
+          id="bulk-download-nav"
+          type="button"
+          class="hidden sm:inline-flex items-center gap-2 rounded-xl bg-neonLime px-3.5 py-2 text-xs font-bold text-obsidian shadow-sm hover:brightness-95 active:scale-95 transition-all cursor-pointer"
+          title="دانلود تمام ۸ فایل SVG"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>دانلود کل پکیج</span>
+        </button>
+
+        <button
+          id="theme-toggle"
+          type="button"
+          class="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/90 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-neonLime/60 transition-all cursor-pointer"
+          aria-label="تغییر حالت روشن و تیره"
+        >
+          <span id="theme-icon" class="text-base leading-none">☀️</span>
+          <span id="theme-label">حالت روشن</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- بدنه اصلی صفحه -->
+  <main id="top" class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-16">
+
+    <!-- بخش ۱: هدر / هیرو (Hero Section) -->
+    <section class="relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800/90 bg-white/85 dark:bg-slate-900/60 glass-card p-6 sm:p-10 lg:p-12 shadow-xl shadow-slate-200/40 dark:shadow-black/40">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div class="lg:col-span-8 space-y-5">
+          <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 dark:border-neonLime/30 bg-emerald-500/10 dark:bg-neonLime/10 px-3.5 py-1.5 text-xs font-bold text-emerald-700 dark:text-neonLime">
+            <span class="inline-block h-2 w-2 rounded-full bg-emerald-500 dark:bg-neonLime animate-pulse"></span>
+            <span>سیستم هویت بصری برداری — پیوند CRM (PEYVAND Cloud CRM)</span>
+          </div>
+
+          <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-obsidian dark:text-white leading-tight">
+            پکیج جامع لوگوهای برداری
+            <span class="inline-block text-emerald-600 dark:text-neonLime font-mono text-2xl sm:text-3xl lg:text-4xl mt-1">(SVG Brand Kit)</span>
+          </h1>
+
+          <p class="text-sm sm:text-base leading-8 text-slate-600 dark:text-slate-300 max-w-3xl">
+            مجموعه کامل و استاندارد شامل <strong>۸ نسخه تخصصی SVG</strong> از لوگوی پیوند CRM، مهندسی‌شده با دقت ریاضی، خطوط مونولاین تمیز، نقاط اتصال دقیق روی لبه حلقه‌ها و پس‌زمینه کاملاً شفاف. تمامی فایل‌ها آماده استفاده مستقیم در وب‌سایت، اپلیکیشن موبایل و PWA، فاوآیکون مرورگر، داشبوردهای دارک‌مود و چاپ حرفه‌ای هستند.
+          </p>
+
+          <!-- آمارهای کلیدی خلاصه -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2">
+            <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-obsidian/70 p-4">
+              <div class="text-2xl font-black text-obsidian dark:text-neonLime">۸ نسخه استاندارد</div>
+              <div class="text-xs text-slate-500 dark:text-coolSlate mt-1">رنگی، دارک‌مود، تک‌رنگ، پویا، آیکون و افقی</div>
+            </div>
+            <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-obsidian/70 p-4">
+              <div class="text-2xl font-black text-obsidian dark:text-white">۱۰۰٪ برداری (Vector)</div>
+              <div class="text-xs text-slate-500 dark:text-coolSlate mt-1">مقیاس‌پذیر بی‌نهایت بدون کوچک‌ترین افت کیفیت</div>
+            </div>
+            <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-obsidian/70 p-4">
+              <div class="text-2xl font-black text-obsidian dark:text-white">وب، اپ و چاپ</div>
+              <div class="text-xs text-slate-500 dark:text-coolSlate mt-1">بهینه‌شده برای Light/Dark و کنتراست بالا</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- پیش‌نمایش نمایشی هسته برند در سمت چپ هیرو -->
+        <div class="lg:col-span-4 flex flex-col items-center justify-center">
+          <div class="relative flex h-56 w-56 sm:h-64 sm:w-64 items-center justify-center rounded-3xl border border-slate-200 dark:border-slate-700/80 bg-gradient-to-br from-slate-900 via-obsidian to-slate-950 p-6 shadow-2xl">
+            <div class="absolute inset-0 rounded-3xl ring-1 ring-inset ring-neonLime/20"></div>
+            <div id="hero-logo-mount" class="w-44 h-44 sm:w-48 sm:h-48 transition-transform duration-500 hover:scale-105"></div>
+            <span class="absolute -bottom-3 rounded-full border border-slate-700 bg-obsidian px-3 py-1 text-[11px] font-mono text-neonLime shadow-lg">
+              viewBox="0 0 256 256"
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- نوار فیلتر دسته‌بندی نسخه‌ها -->
+      <div class="mt-8 pt-6 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="فیلتر نسخه‌های لوگو">
+          <button type="button" data-filter="all" class="filter-btn active rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition-all cursor-pointer bg-obsidian text-white dark:bg-neonLime dark:text-obsidian shadow-sm">
+            همه نسخه‌ها (۸)
+          </button>
+          <button type="button" data-filter="primary" class="filter-btn rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700">
+            نسخه‌های اصلی (۳)
+          </button>
+          <button type="button" data-filter="mono" class="filter-btn rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700">
+            تک‌رنگ و پویا (۳)
+          </button>
+          <button type="button" data-filter="webapp" class="filter-btn rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700">
+            وب، فاوآیکون و اپ (۲)
+          </button>
+        </div>
+
+        <div class="text-xs text-slate-500 dark:text-coolSlate flex items-center gap-2">
+          <span class="inline-block h-2 w-2 rounded-full bg-neonLime"></span>
+          <span>برای تست شفافیت و کنتراست هر نسخه، از دکمه‌های پس‌زمینه بالای پیش‌نمایش استفاده کنید.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- بخش ۲: نمایش تعاملی هر ۸ نسخه SVG -->
+    <section id="variants" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">نسخه‌های استاندارد لوگو (SVG)</h2>
+          <p class="text-sm text-slate-600 dark:text-coolSlate mt-1.5">
+            تمامی فایل‌ها به صورت دقیق و بدون وابستگی خارجی رندر شده‌اند؛ می‌توانید کد هر نسخه را کپی یا فایل <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">.svg</code> آن را مستقیماً دانلود کنید.
+          </p>
+        </div>
+      </div>
+
+      <!-- گرید کارت‌های ۸ نسخه لوگو (توسط جاوااسکریپت به صورت همگام با کدهای SVG تولید می‌شود) -->
+      <div id="variants-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8"></div>
+    </section>
+
+    <!-- بخش ۳: پالت رنگی و توکن‌های طراحی (Design Tokens) -->
+    <section id="tokens" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">پالت رنگی و توکن‌های طراحی</h2>
+          <p class="text-sm text-slate-600 dark:text-coolSlate mt-1.5">
+            برای کپی سریع کد رنگ (HEX) روی هر کارت کلیک کنید. این پالت برای حداکثر خوانایی در هر دو محیط روشن و تیره مهندسی شده است.
+          </p>
+        </div>
+      </div>
+
+      <!-- کارت‌های رنگی تعاملی -->
+      <div id="color-tokens-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+      <!-- بلوک کد CSS Custom Properties آماده کپی -->
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 overflow-hidden shadow-sm">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-obsidian/80">
+          <div class="flex items-center gap-2">
+            <span class="h-2.5 w-2.5 rounded-full bg-neonLime"></span>
+            <span class="text-xs font-bold text-slate-700 dark:text-slate-200">متغیرهای CSS (Design Tokens)</span>
+            <span class="font-mono text-[11px] text-slate-500">tokens.css</span>
+          </div>
+          <button
+            type="button"
+            id="copy-css-tokens-btn"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold hover:border-neonLime transition-colors cursor-pointer"
+          >
+            <span>کپی کد CSS</span>
+          </button>
+        </div>
+        <pre dir="ltr" class="code-scroll overflow-x-auto p-4 sm:p-5 text-xs sm:text-sm font-mono leading-relaxed text-slate-800 dark:text-slate-200 bg-slate-50/50 dark:bg-[#06090D]"><code id="css-tokens-code">:root {
+  /* Light Theme Brand Tokens */
+  --brand-primary-light: #090D12;    /* Obsidian Black - Primary Stroke */
+  --brand-secondary-light: #68727D;  /* Slate Gray - Secondary Circuit */
+  --brand-accent: #C4F91A;           /* Neon Lime - Accent & Key Nodes */
+  --brand-center-light: #FFFFFF;     /* Pure White - Focal Center Fill */
+
+  /* Dark Theme Brand Tokens */
+  --brand-primary-dark: #F8FAFC;     /* Ice White - Primary Stroke */
+  --brand-secondary-dark: #94A3B8;   /* Cool Slate - Secondary Circuit */
+  --brand-center-dark: #0F172A;      /* Midnight Slate - Focal Center Fill */
+}</code></pre>
+      </div>
+    </section>
+
+    <!-- بخش ۴: راهنمای فنی و استانداردهای استفاده (Developer & Brand Usage Guide) -->
+    <section id="guide" class="space-y-6">
+      <div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">راهنمای فنی و استانداردهای استفاده</h2>
+        <p class="text-sm text-slate-600 dark:text-coolSlate mt-1.5">
+          اصول حفظ یکپارچگی بصری برند و نمونه کدهای آماده برای پیاده‌سازی سریع در پروژه‌های HTML، React و Tailwind CSS.
+        </p>
+      </div>
+
+      <!-- حریم امن و حداقل ابعاد -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 flex flex-col justify-between gap-6">
+          <div class="space-y-3">
+            <div class="inline-flex items-center gap-2 rounded-lg bg-neonLime/15 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:text-neonLime">
+              استاندارد هندسی
+            </div>
+            <h3 class="text-lg font-extrabold">حریم امن (Clear Space) و حداقل ابعاد</h3>
+            <ul class="space-y-2.5 text-sm text-slate-600 dark:text-slate-300 leading-7 list-disc pr-5">
+              <li><strong>حریم امن اطراف لوگو:</strong> حداقل معادل <strong>۲۰٪ عرض کل لوگو</strong> در هر چهار جهت باید خالی بماند و هیچ متن یا المان گرافیکی وارد آن نشود.</li>
+              <li><strong>حداقل سایز نسخه کامل:</strong> در محیط دیجیتال حداقل <span class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">32px × 32px</span> و در چاپ حداقل <span class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">12mm</span>.</li>
+              <li><strong>ابعاد زیر ۳۲ پیکسل:</strong> برای تب مرورگر (<span class="font-mono text-xs">16px</span>) یا آیکون‌های خیلی کوچک حتماً از نسخه ساده‌شده <code class="font-mono text-xs text-emerald-700 dark:text-neonLime">favicon.svg</code> استفاده کنید.</li>
+              <li><strong>ممنوعیت‌ها:</strong> از کشیدن غیرمتناسب (Stretch)، افزودن سایه‌های سنگین، تغییر نسبت ضخامت خطوط و چرخش نامتعارف خودداری شود.</li>
+            </ul>
+          </div>
+
+          <!-- دیاگرام بصری حریم امن -->
+          <div class="rounded-2xl border border-dashed border-emerald-500/50 dark:border-neonLime/40 bg-slate-50 dark:bg-obsidian p-6 flex flex-col items-center justify-center relative">
+            <span class="absolute top-2 left-3 font-mono text-[10px] text-emerald-700 dark:text-neonLime">Clear Space ≥ 20%</span>
+            <div class="relative border border-dashed border-slate-400/70 dark:border-slate-600 p-5 rounded-xl">
+              <span class="absolute -top-2.5 right-1/2 translate-x-1/2 bg-slate-50 dark:bg-obsidian px-1.5 font-mono text-[10px] text-slate-500">0.2W</span>
+              <span class="absolute -bottom-2.5 right-1/2 translate-x-1/2 bg-slate-50 dark:bg-obsidian px-1.5 font-mono text-[10px] text-slate-500">0.2W</span>
+              <div id="clearspace-logo-mount" class="w-20 h-20"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- نمونه کدهای توسعه‌دهندگان -->
+        <div class="lg:col-span-7 space-y-6">
+          <!-- کد اتصال در HTML Head -->
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-obsidian/80">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold">اتصال Favicon و PWA در <code class="font-mono">&lt;head&gt;</code></span>
+              </div>
+              <button
+                type="button"
+                data-copy-target="html-head-snippet"
+                class="snippet-copy-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold hover:border-neonLime transition-colors cursor-pointer"
+              >
+                کپی کد HTML
+              </button>
+            </div>
+            <pre dir="ltr" class="code-scroll overflow-x-auto p-4 text-xs font-mono leading-relaxed text-slate-800 dark:text-slate-200 bg-slate-50/50 dark:bg-[#06090D]"><code id="html-head-snippet">&lt;!-- Primary SVG Favicon --&gt;
+&lt;link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" /&gt;
+&lt;!-- Apple Touch &amp; PWA App Icon --&gt;
+&lt;link rel="apple-touch-icon" href="/assets/app-icon.svg" /&gt;
+&lt;meta name="theme-color" content="#090D12" /&gt;</code></pre>
+          </div>
+
+          <!-- کد استفاده در React و Tailwind CSS -->
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-obsidian/80">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold">استفاده از نسخه پویا (<code class="font-mono">logo-adaptive.svg</code>) در React + Tailwind</span>
+              </div>
+              <button
+                type="button"
+                data-copy-target="react-tailwind-snippet"
+                class="snippet-copy-btn inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold hover:border-neonLime transition-colors cursor-pointer"
+              >
+                کپی کد React
+              </button>
+            </div>
+            <pre dir="ltr" class="code-scroll overflow-x-auto p-4 text-xs font-mono leading-relaxed text-slate-800 dark:text-slate-200 bg-slate-50/50 dark:bg-[#06090D]"><code id="react-tailwind-snippet">import AdaptiveLogo from './assets/logo-adaptive.svg?react';
+
+export function NavbarBrand() {
+  return (
+    &lt;a href="/" className="inline-flex items-center gap-3 text-slate-900 dark:text-white hover:text-lime-500 transition-colors"&gt;
+      {/* رنگ لوگو به صورت خودکار از کلاس text-* والد ارث‌بری می‌کند */}
+      &lt;AdaptiveLogo className="w-9 h-9" /&gt;
+      &lt;span className="font-extrabold tracking-tight"&gt;PEYVAND CRM&lt;/span&gt;
+    &lt;/a&gt;
+  );
+}</code></pre>
+          </div>
+
+          <!-- جعبه دانلود گروهی -->
+          <div class="rounded-2xl border border-emerald-500/30 dark:border-neonLime/30 bg-emerald-50/60 dark:bg-neonLime/5 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <h4 class="text-sm font-extrabold text-obsidian dark:text-white">دانلود آماده تمام ۸ فایل SVG</h4>
+              <p class="text-xs text-slate-600 dark:text-slate-300 leading-6">
+                با یک کلیک تمام فایل‌های برداری (با احتساب ویرایش‌های زنده روی نسخه افقی) به صورت متوالی در سیستم شما ذخیره می‌شوند.
+              </p>
+            </div>
+            <button
+              id="bulk-download-footer"
+              type="button"
+              class="shrink-0 inline-flex items-center gap-2 rounded-xl bg-obsidian text-white dark:bg-neonLime dark:text-obsidian px-5 py-2.5 text-xs font-extrabold shadow-md hover:opacity-90 active:scale-95 transition-all cursor-pointer"
+            >
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>دانلود همه (۸ فایل .svg)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- فوتر صفحه -->
+  <footer class="mt-16 border-t border-slate-200 dark:border-slate-800/80 bg-white/60 dark:bg-obsidian/80 py-8">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-coolSlate">
+      <div class="flex items-center gap-2">
+        <span class="inline-block h-2 w-2 rounded-full bg-neonLime"></span>
+        <span>پکیج هویت بصری برداری <strong>پیوند CRM (PEYVAND Cloud CRM)</strong> — تمامی فایل‌ها ۱۰۰٪ Vector SVG</span>
+      </div>
+      <div class="font-mono text-[11px]">Obsidian #090D12 • Slate #68727D • Neon Lime #C4F91A</div>
+    </div>
+  </footer>
+
+  <!-- کانتینر اعلان‌های Toast (بدون استفاده از alert) -->
+  <div id="toast-container" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- اسکریپت اصلی صفحه (خالص و بدون کتابخانه خارجی) -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================================
+         ۱. تابع کمکی ایمن‌سازی متن برای تزریق داخل XML/SVG و HTML
+         ========================================================================= */
+      function escapeXml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&apos;');
+      }
+
+      /* =========================================================================
+         ۲. تعریف دقیق هر ۸ نسخه SVG همراه با مشخصات کامل فارسی
+         ========================================================================= */
+      function buildHorizontalSvg(brandTitle, brandSubtitle) {
+        const safeTitle = escapeXml(brandTitle || 'PEYVAND');
+        const safeSubtitle = escapeXml(brandSubtitle || 'CLOUD CRM');
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 160" width="540" height="160" fill="none">
+  <title>CRM Horizontal Lockup</title>
+
+  <!-- Emblem Mark -->
+  <g transform="translate(8 8) scale(0.5625)">
+    <g stroke="#68727D" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 52 92 C 66 96 76 96 90 110 M 204 164 C 190 160 180 160 166 146" />
+      <path d="M 197 48 H 178 C 162 48 158 58 158 72 C 158 82 152 86 147 92 C 141 99 143 108 149 111" />
+      <path d="M 191 96 H 182 C 172 96 168 112 156 112 C 151 112 147 110 145 107" />
+      <path d="M 128 57 V 102 M 128 86 Q 124 73 112 72 V 91" />
+      <path d="M 197 128 H 154 M 168 128 Q 186 128 188 108" />
+      <path d="M 128 199 V 156 M 128 170 Q 132 183 144 184 V 165" />
+      <line x1="173" y1="173" x2="139" y2="139" />
+    </g>
+    <g stroke="#090D12" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 59 48 H 78 C 94 48 98 58 98 72 C 98 82 104 86 109 92 C 116 100 112 112 98 112 H 80 C 62 112 48 96 48 78 V 59" />
+      <path d="M 197 208 H 178 C 162 208 158 198 158 184 C 158 174 152 170 147 164 C 140 156 144 144 158 144 H 176 C 194 144 208 160 208 178 V 197" />
+      <path d="M 59 208 H 78 C 94 208 98 198 98 184 C 98 174 104 170 109 164 C 115 157 113 148 107 145" />
+      <path d="M 65 160 H 74 C 84 160 88 144 100 144 C 105 144 109 146 111 149" />
+      <path d="M 110 184 Q 128 182 128 156 M 59 128 H 102 M 88 128 Q 70 128 68 148" />
+      <line x1="172" y1="84" x2="139" y2="117" />
+    </g>
+    <g stroke="#C4F91A" stroke-width="8" stroke-linecap="round">
+      <line x1="83" y1="83" x2="117" y2="117" />
+      <line x1="84" y1="172" x2="117" y2="139" />
+    </g>
+    <path fill="#68727D" d="M 118 97 L 128 111 L 138 97 Z M 159 118 L 145 128 L 159 138 Z" />
+    <path fill="#090D12" d="M 118 159 L 128 145 L 138 159 Z M 97 118 L 111 128 L 97 138 Z" />
+    <circle cx="48" cy="48" r="8.5" fill="#68727D" stroke="#090D12" stroke-width="6.5" />
+    <circle cx="208" cy="48" r="8.5" fill="#C4F91A" stroke="#68727D" stroke-width="6.5" />
+    <circle cx="208" cy="208" r="8.5" fill="#C4F91A" stroke="#090D12" stroke-width="6.5" />
+    <circle cx="48" cy="208" r="8.5" fill="#C4F91A" stroke="#090D12" stroke-width="6.5" />
+    <circle cx="128" cy="48" r="10.5" fill="#68727D" />
+    <circle cx="208" cy="128" r="8.5" fill="#090D12" stroke="#68727D" stroke-width="6.5" />
+    <circle cx="128" cy="208" r="10.5" fill="#68727D" />
+    <circle cx="48" cy="128" r="8.5" fill="#C4F91A" stroke="#090D12" stroke-width="6.5" />
+    <circle cx="200" cy="96" r="9.5" fill="#68727D" />
+    <circle cx="56" cy="160" r="9.5" fill="#090D12" />
+    <circle cx="76" cy="76" r="10" fill="#C4F91A" />
+    <circle cx="180" cy="76" r="8.5" fill="#C4F91A" stroke="#090D12" stroke-width="6.5" />
+    <circle cx="180" cy="180" r="10" fill="#68727D" />
+    <circle cx="76" cy="180" r="8.5" fill="#C4F91A" stroke="#090D12" stroke-width="6.5" />
+    <circle cx="128" cy="128" r="11" fill="#FFFFFF" stroke="#090D12" stroke-width="8" />
+  </g>
+
+  <!-- Brand Wordmark -->
+  <text x="172" y="88" font-family="Vazirmatn, Inter, system-ui, sans-serif" font-size="46" font-weight="800" letter-spacing="-1" fill="#090D12">
+    ${safeTitle}
+  </text>
+  <rect x="174" y="104" width="38" height="4" rx="2" fill="#C4F91A" />
+  <text x="222" y="111" font-family="Vazirmatn, Inter, system-ui, sans-serif" font-size="16" font-weight="600" letter-spacing="3" fill="#68727D">
+    ${safeSubtitle}
+  </text>
+</svg>`;
+      }
+
+      const VARIANTS = [
+        {
+          id: 'logo-light',
+          index: '۰۱',
+          category: 'primary',
+          badge: 'نسخه اصلی',
+          title: 'نسخه اصلی رنگی (حالت روشن)',
+          filename: 'logo-light.svg',
+          defaultBg: 'white',
+          viewBox: '0 0 256 256',
+          bgType: 'شفاف (Transparent)',
+          colorSpec: 'مشکی ابسیدین، اسلیت، نئون لایم',
+          description:
+            'نسخه استاندارد و اصلی لوگو برای پس‌زمینه‌های سفید و روشن (هدر وب‌سایت، لندینگ‌پیج، اسلایدها و اسناد دیجیتال). از پالت اصلی مشکی ابسیدین (#090D12)، خاکستری اسلیت (#68727D) و سبز نئون لایم (#C4F91A) استفاده می‌کند.',
+          useCases: [
+            'هدر اصلی وب‌سایت و صفحات فرود (Landing Pages) با تم روشن',
+            'اسناد دیجیتال، ارائه‌های رسمی (Pitch Deck) و بروشورهای رنگی',
+            'صفحات ورود، داشبوردهای Light Mode و امضای ایمیل سازمانی'
+          ],
+          svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <title>CRM Logo - Full Color Light</title>
+  <g stroke="#68727D" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 52 92 C 66 96 76 96 90 110" />
+    <path d="M 204 164 C 190 160 180 160 166 146" />
+  </g>
+  <g stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#090D12" d="M 59 48 H 78 C 94 48 98 58 98 72 C 98 82 104 86 109 92 C 116 100 112 112 98 112 H 80 C 62 112 48 96 48 78 V 59" />
+    <path stroke="#090D12" d="M 197 208 H 178 C 162 208 158 198 158 184 C 158 174 152 170 147 164 C 140 156 144 144 158 144 H 176 C 194 144 208 160 208 178 V 197" />
+    <path stroke="#68727D" d="M 197 48 H 178 C 162 48 158 58 158 72 C 158 82 152 86 147 92 C 141 99 143 108 149 111" />
+    <path stroke="#68727D" d="M 191 96 H 182 C 172 96 168 112 156 112 C 151 112 147 110 145 107" />
+    <path stroke="#090D12" d="M 59 208 H 78 C 94 208 98 198 98 184 C 98 174 104 170 109 164 C 115 157 113 148 107 145" />
+    <path stroke="#090D12" d="M 65 160 H 74 C 84 160 88 144 100 144 C 105 144 109 146 111 149" />
+  </g>
+  <g stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#68727D" d="M 128 57 V 102" />
+    <path stroke="#68727D" d="M 128 86 Q 124 73 112 72 V 91" />
+    <path fill="#68727D" d="M 118 97 L 128 111 L 138 97 Z" />
+    <path stroke="#68727D" d="M 197 128 H 154" />
+    <path stroke="#68727D" d="M 168 128 Q 186 128 188 108" />
+    <path fill="#68727D" d="M 159 118 L 145 128 L 159 138 Z" />
+    <path stroke="#68727D" d="M 128 199 V 156" />
+    <path stroke="#68727D" d="M 128 170 Q 132 183 144 184 V 165" />
+    <path stroke="#090D12" d="M 110 184 Q 128 182 128 156" />
+    <path fill="#090D12" d="M 118 159 L 128 145 L 138 159 Z" />
+    <path stroke="#090D12" d="M 59 128 H 102" />
+    <path stroke="#090D12" d="M 88 128 Q 70 128 68 148" />
+    <path fill="#090D12" d="M 97 118 L 111 128 L 97 138 Z" />
+  </g>
+  <g stroke-width="8" stroke-linecap="round">
+    <line x1="83" y1="83" x2="117" y2="117" stroke="#C4F91A" />
+    <line x1="172" y1="84" x2="139" y2="117" stroke="#090D12" />
+    <line x1="173" y1="173" x2="139" y2="139" stroke="#68727D" />
+    <line x1="84" y1="172" x2="117" y2="139" stroke="#C4F91A" />
+  </g>
+  <g>
+    <circle cx="48" cy="48" r="8.5" fill="#68727D" stroke="#090D12" stroke-width="6.5" />
+    <circle cx="208" cy="48" r="8.5" fill="#C4F91A" stroke="#68727D" stroke-width="6.5" />
+    <circle cx="208" cy="208" r="8.5" fill="#C4F91A" stroke="#090D12" stroke-width="6.5" />
+    <circle cx="48" cy="208" r="8.5" fill="#C4F91A" stroke="#090D12" stroke-width="6.5" />
+    <circle cx="128" cy="48" r="10.5" fill="#68727D" />
+    <circle cx="208" cy="128" r="8.5" fill="#090D12" stroke="#68727D" stroke-width="6.5" />
+    <circle cx="128" cy="208" r="10.5" fill="#68727D" />
+    <circle cx="48" cy="128" r="8.5" fill="#C4F91A" stroke="#090D12" stroke-width="6.5" />
+    <circle cx="200" cy="96" r="9.5" fill="#68727D" />
+    <circle cx="56" cy="160" r="9.5" fill="#090D12" />
+    <circle cx="76" cy="76" r="10" fill="#C4F91A" />
+    <circle cx="180" cy="76" r="8.5" fill="#C4F91A" stroke="#090D12" stroke-width="6.5" />
+    <circle cx="180" cy="180" r="10" fill="#68727D" />
+    <circle cx="76" cy="180" r="8.5" fill="#C4F91A" stroke="#090D12" stroke-width="6.5" />
+  </g>
+  <circle cx="128" cy="128" r="11" fill="#FFFFFF" stroke="#090D12" stroke-width="8" />
+</svg>`
+        },
+        {
+          id: 'logo-dark',
+          index: '۰۲',
+          category: 'primary',
+          badge: 'نسخه اصلی',
+          title: 'نسخه دارک‌مود (حالت تیره)',
+          filename: 'logo-dark.svg',
+          defaultBg: 'dark',
+          viewBox: '0 0 256 256',
+          bgType: 'شفاف (Transparent)',
+          colorSpec: 'سفید یخی، اسلیت سرد، نئون لایم',
+          description:
+            'بهینه‌سازی‌شده برای داشبوردهای دارک‌مود و پس‌زمینه‌های سرمه‌ای/مشکی (#090D12 و #0F172A). خطوط اصلی به سفید یخی (#F8FAFC) و خطوط ثانویه به خاکستری سرد (#94A3B8) تبدیل شده‌اند تا در کنار سبز نئون لایم بیشترین کنتراست را ایجاد کنند.',
+          useCases: [
+            'داشبوردهای SaaS، پنل مدیریت و اپلیکیشن‌های دارای Dark Mode',
+            'فوترهای تیره وب‌سایت و بنرهای معرفی محصول در شبکه‌های اجتماعی',
+            'صفحات Splash Screen و محیط‌های کاربری توسعه‌دهندگان'
+          ],
+          svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <title>CRM Logo - Full Color Dark Mode</title>
+  <g stroke="#94A3B8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 52 92 C 66 96 76 96 90 110" />
+    <path d="M 204 164 C 190 160 180 160 166 146" />
+  </g>
+  <g stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#F8FAFC" d="M 59 48 H 78 C 94 48 98 58 98 72 C 98 82 104 86 109 92 C 116 100 112 112 98 112 H 80 C 62 112 48 96 48 78 V 59" />
+    <path stroke="#F8FAFC" d="M 197 208 H 178 C 162 208 158 198 158 184 C 158 174 152 170 147 164 C 140 156 144 144 158 144 H 176 C 194 144 208 160 208 178 V 197" />
+    <path stroke="#94A3B8" d="M 197 48 H 178 C 162 48 158 58 158 72 C 158 82 152 86 147 92 C 141 99 143 108 149 111" />
+    <path stroke="#94A3B8" d="M 191 96 H 182 C 172 96 168 112 156 112 C 151 112 147 110 145 107" />
+    <path stroke="#F8FAFC" d="M 59 208 H 78 C 94 208 98 198 98 184 C 98 174 104 170 109 164 C 115 157 113 148 107 145" />
+    <path stroke="#F8FAFC" d="M 65 160 H 74 C 84 160 88 144 100 144 C 105 144 109 146 111 149" />
+  </g>
+  <g stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#94A3B8" d="M 128 57 V 102" />
+    <path stroke="#94A3B8" d="M 128 86 Q 124 73 112 72 V 91" />
+    <path fill="#94A3B8" d="M 118 97 L 128 111 L 138 97 Z" />
+    <path stroke="#94A3B8" d="M 197 128 H 154" />
+    <path stroke="#94A3B8" d="M 168 128 Q 186 128 188 108" />
+    <path fill="#94A3B8" d="M 159 118 L 145 128 L 159 138 Z" />
+    <path stroke="#94A3B8" d="M 128 199 V 156" />
+    <path stroke="#94A3B8" d="M 128 170 Q 132 183 144 184 V 165" />
+    <path stroke="#F8FAFC" d="M 110 184 Q 128 182 128 156" />
+    <path fill="#F8FAFC" d="M 118 159 L 128 145 L 138 159 Z" />
+    <path stroke="#F8FAFC" d="M 59 128 H 102" />
+    <path stroke="#F8FAFC" d="M 88 128 Q 70 128 68 148" />
+    <path fill="#F8FAFC" d="M 97 118 L 111 128 L 97 138 Z" />
+  </g>
+  <g stroke-width="8" stroke-linecap="round">
+    <line x1="83" y1="83" x2="117" y2="117" stroke="#C4F91A" />
+    <line x1="172" y1="84" x2="139" y2="117" stroke="#F8FAFC" />
+    <line x1="173" y1="173" x2="139" y2="139" stroke="#94A3B8" />
+    <line x1="84" y1="172" x2="117" y2="139" stroke="#C4F91A" />
+  </g>
+  <g>
+    <circle cx="48" cy="48" r="8.5" fill="#94A3B8" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="208" cy="48" r="8.5" fill="#C4F91A" stroke="#94A3B8" stroke-width="6.5" />
+    <circle cx="208" cy="208" r="8.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="48" cy="208" r="8.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="128" cy="48" r="10.5" fill="#94A3B8" />
+    <circle cx="208" cy="128" r="8.5" fill="#F8FAFC" stroke="#94A3B8" stroke-width="6.5" />
+    <circle cx="128" cy="208" r="10.5" fill="#94A3B8" />
+    <circle cx="48" cy="128" r="8.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="200" cy="96" r="9.5" fill="#94A3B8" />
+    <circle cx="56" cy="160" r="9.5" fill="#F8FAFC" />
+    <circle cx="76" cy="76" r="10" fill="#C4F91A" />
+    <circle cx="180" cy="76" r="8.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="180" cy="180" r="10" fill="#94A3B8" />
+    <circle cx="76" cy="180" r="8.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="6.5" />
+  </g>
+  <circle cx="128" cy="128" r="11" fill="#0F172A" stroke="#F8FAFC" stroke-width="8" />
+</svg>`
+        },
+        {
+          id: 'logo-mono-black',
+          index: '۰۳',
+          category: 'mono',
+          badge: 'تک‌رنگ',
+          title: 'نسخه تک‌رنگ مشکی',
+          filename: 'logo-mono-black.svg',
+          defaultBg: 'white',
+          viewBox: '0 0 256 256',
+          bgType: 'شفاف و حلقه‌های توخالی',
+          colorSpec: 'تک‌رنگ مشکی (#090D12)',
+          description:
+            'ایده‌آل برای چاپ سیاه‌وسفید، فاکتورهای رسمی، سربرگ اداری، فکس، لیزر و مهر شرکتی. تمام حلقه‌ها کاملاً توخالی هستند تا روی هر رنگ کاغذی شفاف و خوانا چاپ شوند.',
+          useCases: [
+            'فاکتورهای چاپی، قراردادها، سربرگ اداری و رسیدهای حرارتی',
+            'مهرهای ژلاتینی/لیزری، حکاکی روی هدایای تبلیغاتی و چاپ سیلک',
+            'اسناد PDF سیاه‌وسفید و نمایش در لیست لوگوهای همکاران'
+          ],
+          svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <title>CRM Logo - Monochrome Black</title>
+  <g stroke="#090D12" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 52 92 C 66 96 76 96 90 110" />
+    <path d="M 204 164 C 190 160 180 160 166 146" />
+    <path d="M 59 48 H 78 C 94 48 98 58 98 72 C 98 82 104 86 109 92 C 116 100 112 112 98 112 H 80 C 62 112 48 96 48 78 V 59" />
+    <path d="M 197 208 H 178 C 162 208 158 198 158 184 C 158 174 152 170 147 164 C 140 156 144 144 158 144 H 176 C 194 144 208 160 208 178 V 197" />
+    <path d="M 197 48 H 178 C 162 48 158 58 158 72 C 158 82 152 86 147 92 C 141 99 143 108 149 111" />
+    <path d="M 191 96 H 182 C 172 96 168 112 156 112 C 151 112 147 110 145 107" />
+    <path d="M 59 208 H 78 C 94 208 98 198 98 184 C 98 174 104 170 109 164 C 115 157 113 148 107 145" />
+    <path d="M 65 160 H 74 C 84 160 88 144 100 144 C 105 144 109 146 111 149" />
+    <path d="M 128 57 V 102" />
+    <path d="M 128 86 Q 124 73 112 72 V 91" />
+    <path d="M 197 128 H 154" />
+    <path d="M 168 128 Q 186 128 188 108" />
+    <path d="M 128 199 V 156" />
+    <path d="M 128 170 Q 132 183 144 184 V 165" />
+    <path d="M 110 184 Q 128 182 128 156" />
+    <path d="M 59 128 H 102" />
+    <path d="M 88 128 Q 70 128 68 148" />
+    <line x1="83" y1="83" x2="117" y2="117" />
+    <line x1="172" y1="84" x2="139" y2="117" />
+    <line x1="173" y1="173" x2="139" y2="139" />
+    <line x1="84" y1="172" x2="117" y2="139" />
+  </g>
+  <g fill="#090D12">
+    <path d="M 118 97 L 128 111 L 138 97 Z" />
+    <path d="M 159 118 L 145 128 L 159 138 Z" />
+    <path d="M 118 159 L 128 145 L 138 159 Z" />
+    <path d="M 97 118 L 111 128 L 97 138 Z" />
+    <circle cx="128" cy="48" r="10.5" />
+    <circle cx="128" cy="208" r="10.5" />
+    <circle cx="200" cy="96" r="9.5" />
+    <circle cx="56" cy="160" r="9.5" />
+    <circle cx="76" cy="76" r="10" />
+    <circle cx="180" cy="180" r="10" />
+  </g>
+  <g stroke="#090D12" stroke-width="6.5">
+    <circle cx="48" cy="48" r="8.5" />
+    <circle cx="208" cy="48" r="8.5" />
+    <circle cx="208" cy="208" r="8.5" />
+    <circle cx="48" cy="208" r="8.5" />
+    <circle cx="208" cy="128" r="8.5" />
+    <circle cx="48" cy="128" r="8.5" />
+    <circle cx="180" cy="76" r="8.5" />
+    <circle cx="76" cy="180" r="8.5" />
+  </g>
+  <circle cx="128" cy="128" r="11" stroke="#090D12" stroke-width="8" />
+</svg>`
+        },
+        {
+          id: 'logo-mono-white',
+          index: '۰۴',
+          category: 'mono',
+          badge: 'تک‌رنگ',
+          title: 'نسخه تک‌رنگ سفید',
+          filename: 'logo-mono-white.svg',
+          defaultBg: 'dark',
+          viewBox: '0 0 256 256',
+          bgType: 'شفاف و حلقه‌های توخالی',
+          colorSpec: 'تک‌رنگ سفید (#FFFFFF)',
+          description:
+            'طراحی‌شده برای واترمارک ویدیوها، اسلایدهای تاریک، بنرهای تبلیغاتی، تصاویر عکاسی‌شده و پس‌زمینه‌های رنگی یا گرادیانت برند بدون تداخل رنگ.',
+          useCases: [
+            'واترمارک ویدیوهای آموزشی، تیزرهای تبلیغاتی و تصاویر عکاسی‌شده',
+            'پس‌زمینه‌های گرادیانت، بنرهای رنگی و کاور پست‌های شبکه‌های اجتماعی',
+            'چاپ روی تیشرت، ماگ، ساک دستی و محصولات تیره برند'
+          ],
+          svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <title>CRM Logo - Monochrome White</title>
+  <g stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 52 92 C 66 96 76 96 90 110" />
+    <path d="M 204 164 C 190 160 180 160 166 146" />
+    <path d="M 59 48 H 78 C 94 48 98 58 98 72 C 98 82 104 86 109 92 C 116 100 112 112 98 112 H 80 C 62 112 48 96 48 78 V 59" />
+    <path d="M 197 208 H 178 C 162 208 158 198 158 184 C 158 174 152 170 147 164 C 140 156 144 144 158 144 H 176 C 194 144 208 160 208 178 V 197" />
+    <path d="M 197 48 H 178 C 162 48 158 58 158 72 C 158 82 152 86 147 92 C 141 99 143 108 149 111" />
+    <path d="M 191 96 H 182 C 172 96 168 112 156 112 C 151 112 147 110 145 107" />
+    <path d="M 59 208 H 78 C 94 208 98 198 98 184 C 98 174 104 170 109 164 C 115 157 113 148 107 145" />
+    <path d="M 65 160 H 74 C 84 160 88 144 100 144 C 105 144 109 146 111 149" />
+    <path d="M 128 57 V 102" />
+    <path d="M 128 86 Q 124 73 112 72 V 91" />
+    <path d="M 197 128 H 154" />
+    <path d="M 168 128 Q 186 128 188 108" />
+    <path d="M 128 199 V 156" />
+    <path d="M 128 170 Q 132 183 144 184 V 165" />
+    <path d="M 110 184 Q 128 182 128 156" />
+    <path d="M 59 128 H 102" />
+    <path d="M 88 128 Q 70 128 68 148" />
+    <line x1="83" y1="83" x2="117" y2="117" />
+    <line x1="172" y1="84" x2="139" y2="117" />
+    <line x1="173" y1="173" x2="139" y2="139" />
+    <line x1="84" y1="172" x2="117" y2="139" />
+  </g>
+  <g fill="#FFFFFF">
+    <path d="M 118 97 L 128 111 L 138 97 Z" />
+    <path d="M 159 118 L 145 128 L 159 138 Z" />
+    <path d="M 118 159 L 128 145 L 138 159 Z" />
+    <path d="M 97 118 L 111 128 L 97 138 Z" />
+    <circle cx="128" cy="48" r="10.5" />
+    <circle cx="128" cy="208" r="10.5" />
+    <circle cx="200" cy="96" r="9.5" />
+    <circle cx="56" cy="160" r="9.5" />
+    <circle cx="76" cy="76" r="10" />
+    <circle cx="180" cy="180" r="10" />
+  </g>
+  <g stroke="#FFFFFF" stroke-width="6.5">
+    <circle cx="48" cy="48" r="8.5" />
+    <circle cx="208" cy="48" r="8.5" />
+    <circle cx="208" cy="208" r="8.5" />
+    <circle cx="48" cy="208" r="8.5" />
+    <circle cx="208" cy="128" r="8.5" />
+    <circle cx="48" cy="128" r="8.5" />
+    <circle cx="180" cy="76" r="8.5" />
+    <circle cx="76" cy="180" r="8.5" />
+  </g>
+  <circle cx="128" cy="128" r="11" stroke="#FFFFFF" stroke-width="8" />
+</svg>`
+        },
+        {
+          id: 'logo-adaptive',
+          index: '۰۵',
+          category: 'mono',
+          badge: 'پویا (UI)',
+          title: 'نسخه پویا با currentColor',
+          filename: 'logo-adaptive.svg',
+          defaultBg: 'dark',
+          isAdaptive: true,
+          viewBox: '0 0 256 256',
+          bgType: 'شفاف (ارث‌بری رنگ)',
+          colorSpec: 'currentColor + Opacity 0.55',
+          description:
+            'مهندسی‌شده برای کامپوننت‌های React، Next.js و Tailwind CSS. رنگ کل لوگو به صورت خودکار از ویژگی color والد ارث‌بری می‌کند و لایه‌های ثانویه با opacity="0.55" عمق بصری دو‌سطحی را حفظ می‌کنند.',
+          useCases: [
+            'کامپوننت‌های طراحی سیستم (Design System) با پشتیبانی خودکار از تم‌ها',
+            'تغییر رنگ پویا هنگام Hover یا تغییر وضعیت (مثلاً text-slate-900 dark:text-white)',
+            'استفاده به عنوان آیکون برند در سایدبار، دکمه‌ها و نوتیفیکیشن‌ها'
+          ],
+          svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" aria-hidden="true">
+  <g stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="0.55">
+    <path d="M 52 92 C 66 96 76 96 90 110" />
+    <path d="M 204 164 C 190 160 180 160 166 146" />
+    <path d="M 197 48 H 178 C 162 48 158 58 158 72 C 158 82 152 86 147 92 C 141 99 143 108 149 111" />
+    <path d="M 191 96 H 182 C 172 96 168 112 156 112 C 151 112 147 110 145 107" />
+    <path d="M 128 57 V 102 M 128 86 Q 124 73 112 72 V 91" />
+    <path d="M 197 128 H 154 M 168 128 Q 186 128 188 108" />
+    <path d="M 128 199 V 156 M 128 170 Q 132 183 144 184 V 165" />
+    <line x1="173" y1="173" x2="139" y2="139" />
+  </g>
+  <g stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 59 48 H 78 C 94 48 98 58 98 72 C 98 82 104 86 109 92 C 116 100 112 112 98 112 H 80 C 62 112 48 96 48 78 V 59" />
+    <path d="M 197 208 H 178 C 162 208 158 198 158 184 C 158 174 152 170 147 164 C 140 156 144 144 158 144 H 176 C 194 144 208 160 208 178 V 197" />
+    <path d="M 59 208 H 78 C 94 208 98 198 98 184 C 98 174 104 170 109 164 C 115 157 113 148 107 145" />
+    <path d="M 65 160 H 74 C 84 160 88 144 100 144 C 105 144 109 146 111 149" />
+    <path d="M 110 184 Q 128 182 128 156" />
+    <path d="M 59 128 H 102 M 88 128 Q 70 128 68 148" />
+    <line x1="172" y1="84" x2="139" y2="117" />
+    <line x1="83" y1="83" x2="117" y2="117" />
+    <line x1="84" y1="172" x2="117" y2="139" />
+  </g>
+  <g fill="currentColor">
+    <path opacity="0.55" d="M 118 97 L 128 111 L 138 97 Z M 159 118 L 145 128 L 159 138 Z" />
+    <path d="M 118 159 L 128 145 L 138 159 Z M 97 118 L 111 128 L 97 138 Z" />
+    <circle opacity="0.55" cx="128" cy="48" r="10.5" />
+    <circle opacity="0.55" cx="128" cy="208" r="10.5" />
+    <circle opacity="0.55" cx="200" cy="96" r="9.5" />
+    <circle opacity="0.55" cx="180" cy="180" r="10" />
+    <circle cx="56" cy="160" r="9.5" />
+    <circle cx="76" cy="76" r="10" />
+  </g>
+  <g stroke="currentColor" stroke-width="6.5">
+    <circle cx="48" cy="48" r="8.5" />
+    <circle opacity="0.55" cx="208" cy="48" r="8.5" />
+    <circle cx="208" cy="208" r="8.5" />
+    <circle cx="48" cy="208" r="8.5" />
+    <circle opacity="0.55" cx="208" cy="128" r="8.5" />
+    <circle cx="48" cy="128" r="8.5" />
+    <circle cx="180" cy="76" r="8.5" />
+    <circle cx="76" cy="180" r="8.5" />
+  </g>
+  <circle cx="128" cy="128" r="11" stroke="currentColor" stroke-width="8" />
+</svg>`
+        },
+        {
+          id: 'favicon',
+          index: '۰۶',
+          category: 'webapp',
+          badge: 'وب و مرورگر',
+          title: 'نسخه فاوآیکون ساده‌شده',
+          filename: 'favicon.svg',
+          defaultBg: 'checker',
+          isFavicon: true,
+          viewBox: '0 0 64 64',
+          bgType: 'قاب Squircle ابسیدین',
+          colorSpec: 'ضخامت بهینه برای ۱۶ و ۳۲ پیکسل',
+          description:
+            'در ابعاد کوچک مثل 16×16 و 32×32 پیکسل، جزئیات ظریف مدارها خوانا نیستند. این نسخه هسته اصلی (۴ مسیر همگرا و نود مرکزی) را با ضخامت بالا برای نمایش شفاف در تب مرورگر و بوک‌مارک‌ها بازطراحی کرده است.',
+          useCases: [
+            'آیکون تب مرورگر (Browser Tab Favicon) در کروم، سافاری و فایرفاکس',
+            'نوار بوک‌مارک‌ها، نتایج جستجوی گوگل و اکستنشن‌های مرورگر',
+            'آیکون‌های وضعیت کوچک زیر ۳۲ پیکسل در رابط کاربری'
+          ],
+          svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <title>CRM Favicon</title>
+  <!-- Dark Squircle Base -->
+  <rect width="64" height="64" rx="16" fill="#090D12" />
+  <!-- Cardinal Arrows -->
+  <g stroke-width="4.5" stroke-linecap="round">
+    <line x1="32" y1="11" x2="32" y2="21" stroke="#94A3B8" />
+    <line x1="53" y1="32" x2="43" y2="32" stroke="#94A3B8" />
+    <line x1="32" y1="53" x2="32" y2="43" stroke="#F8FAFC" />
+    <line x1="11" y1="32" x2="21" y2="32" stroke="#F8FAFC" />
+  </g>
+  <!-- Diagonal Converging Lines -->
+  <g stroke-width="4.5" stroke-linecap="round">
+    <line x1="16" y1="16" x2="26" y2="26" stroke="#C4F91A" />
+    <line x1="48" y1="16" x2="38" y2="26" stroke="#F8FAFC" />
+    <line x1="48" y1="48" x2="38" y2="38" stroke="#94A3B8" />
+    <line x1="16" y1="48" x2="26" y2="38" stroke="#C4F91A" />
+  </g>
+  <!-- Corner Nodes -->
+  <circle cx="15" cy="15" r="5" fill="#C4F91A" />
+  <circle cx="49" cy="15" r="4.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="2.5" />
+  <circle cx="49" cy="49" r="5" fill="#94A3B8" />
+  <circle cx="15" cy="49" r="4.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="2.5" />
+  <!-- Central Focal Ring -->
+  <circle cx="32" cy="32" r="6" fill="#090D12" stroke="#F8FAFC" stroke-width="4.5" />
+</svg>`
+        },
+        {
+          id: 'app-icon',
+          index: '۰۷',
+          category: 'webapp',
+          badge: 'اپلیکیشن و PWA',
+          title: 'نسخه آیکون اپلیکیشن و PWA',
+          filename: 'app-icon.svg',
+          defaultBg: 'checker',
+          viewBox: '0 0 256 256',
+          bgType: 'گرادیانت ابسیدین + قاب Squircle',
+          colorSpec: 'Safe Padding 82% + حاشیه #1E293B',
+          description:
+            'آماده برای apple-touch-icon، فایل manifest.json (PWA)، آیکون دسکتاپ، گوگل‌پلی و اپ‌استور. شامل قاب Squircle با گرادیانت عمیق ابسیدین و حاشیه امن (Safe Padding) استاندارد 82%.',
+          useCases: [
+            'آیکون نصب وب‌اپلیکیشن پیش‌رونده (PWA) در صفحه اصلی موبایل',
+            'اپلیکیشن‌های iOS، اندروید، دسکتاپ (Electron) و استورها',
+            'آواتار رسمی پروفایل‌های برند و کارت‌های Open Graph'
+          ],
+          svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <title>CRM App Icon</title>
+  <defs>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111827" />
+      <stop offset="100%" stop-color="#05070A" />
+    </linearGradient>
+  </defs>
+  <!-- App Icon Container -->
+  <rect width="256" height="256" rx="58" fill="url(#bg-grad)" />
+  <rect x="2" y="2" width="252" height="252" rx="56" stroke="#1E293B" stroke-width="2" />
+  <!-- Centered Logo Mark (Scaled 0.82x for Safe Padding) -->
+  <g transform="translate(23.04 23.04) scale(0.82)">
+    <g stroke="#94A3B8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 52 92 C 66 96 76 96 90 110" />
+      <path d="M 204 164 C 190 160 180 160 166 146" />
+      <path d="M 197 48 H 178 C 162 48 158 58 158 72 C 158 82 152 86 147 92 C 141 99 143 108 149 111" />
+      <path d="M 191 96 H 182 C 172 96 168 112 156 112 C 151 112 147 110 145 107" />
+      <path d="M 128 57 V 102 M 128 86 Q 124 73 112 72 V 91" />
+      <path d="M 197 128 H 154 M 168 128 Q 186 128 188 108" />
+      <path d="M 128 199 V 156 M 128 170 Q 132 183 144 184 V 165" />
+      <line x1="173" y1="173" x2="139" y2="139" />
+    </g>
+    <g stroke="#F8FAFC" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 59 48 H 78 C 94 48 98 58 98 72 C 98 82 104 86 109 92 C 116 100 112 112 98 112 H 80 C 62 112 48 96 48 78 V 59" />
+      <path d="M 197 208 H 178 C 162 208 158 198 158 184 C 158 174 152 170 147 164 C 140 156 144 144 158 144 H 176 C 194 144 208 160 208 178 V 197" />
+      <path d="M 59 208 H 78 C 94 208 98 198 98 184 C 98 174 104 170 109 164 C 115 157 113 148 107 145" />
+      <path d="M 65 160 H 74 C 84 160 88 144 100 144 C 105 144 109 146 111 149" />
+      <path d="M 110 184 Q 128 182 128 156" />
+      <path d="M 59 128 H 102 M 88 128 Q 70 128 68 148" />
+      <line x1="172" y1="84" x2="139" y2="117" />
+    </g>
+    <g stroke="#C4F91A" stroke-width="8" stroke-linecap="round">
+      <line x1="83" y1="83" x2="117" y2="117" />
+      <line x1="84" y1="172" x2="117" y2="139" />
+    </g>
+    <path fill="#94A3B8" d="M 118 97 L 128 111 L 138 97 Z M 159 118 L 145 128 L 159 138 Z" />
+    <path fill="#F8FAFC" d="M 118 159 L 128 145 L 138 159 Z M 97 118 L 111 128 L 97 138 Z" />
+    <circle cx="48" cy="48" r="8.5" fill="#94A3B8" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="208" cy="48" r="8.5" fill="#C4F91A" stroke="#94A3B8" stroke-width="6.5" />
+    <circle cx="208" cy="208" r="8.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="48" cy="208" r="8.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="128" cy="48" r="10.5" fill="#94A3B8" />
+    <circle cx="208" cy="128" r="8.5" fill="#F8FAFC" stroke="#94A3B8" stroke-width="6.5" />
+    <circle cx="128" cy="208" r="10.5" fill="#94A3B8" />
+    <circle cx="48" cy="128" r="8.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="200" cy="96" r="9.5" fill="#94A3B8" />
+    <circle cx="56" cy="160" r="9.5" fill="#F8FAFC" />
+    <circle cx="76" cy="76" r="10" fill="#C4F91A" />
+    <circle cx="180" cy="76" r="8.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="180" cy="180" r="10" fill="#94A3B8" />
+    <circle cx="76" cy="180" r="8.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="128" cy="128" r="11" fill="#090D12" stroke="#F8FAFC" stroke-width="8" />
+  </g>
+</svg>`
+        },
+        {
+          id: 'logo-horizontal',
+          index: '۰۸',
+          category: 'primary',
+          badge: 'قفل افقی (Lockup)',
+          title: 'نسخه افقی همراه با تایپوگرافی برند',
+          filename: 'logo-horizontal.svg',
+          defaultBg: 'white',
+          fullWidth: true,
+          isHorizontal: true,
+          viewBox: '0 0 540 160',
+          bgType: 'شفاف + متن قابل ویرایش',
+          colorSpec: 'نشان اصلی + تایپوگرافی برند',
+          description:
+            'ترکیب رسمی نشان‌واره با نام برند (Lockup افقی) برای استفاده در Navbar، فوتر، امضای ایمیل و هدر مستندات. می‌توانید نام برند و زیرعنوان را همین‌جا به صورت زنده شخصی‌سازی کرده و خروجی SVG سفارشی دانلود کنید.',
+          useCases: [
+            'نوار ناوبری بالای وب‌سایت (Navbar) و فوتر صفحات فرود',
+            'هدر مستندات فنی (Docs)، پرتال مشتریان و ایمیل‌های تراکنشی',
+            'سربرگ فاکتورهای دیجیتال و کاتالوگ‌های معرفی محصول'
+          ],
+          svg: buildHorizontalSvg('PEYVAND', 'CLOUD CRM')
+        }
+      ];
+
+      /* =========================================================================
+         ۳. تعریف توکن‌های رنگی برند
+         ========================================================================= */
+      const COLOR_TOKENS = [
+        {
+          name: 'Obsidian Black',
+          faName: 'مشکی ابسیدین',
+          hex: '#090D12',
+          role: 'رنگ اصلی خطوط در حالت روشن',
+          textClass: 'text-white'
+        },
+        {
+          name: 'Slate Gray',
+          faName: 'خاکستری اسلیت',
+          hex: '#68727D',
+          role: 'خطوط ثانویه و مدارها در حالت روشن',
+          textClass: 'text-white'
+        },
+        {
+          name: 'Neon Lime',
+          faName: 'سبز نئون لایم',
+          hex: '#C4F91A',
+          role: 'رنگ تاکیدی و نودهای کلیدی همگرا',
+          textClass: 'text-obsidian'
+        },
+        {
+          name: 'Ice White',
+          faName: 'سفید یخی',
+          hex: '#F8FAFC',
+          role: 'رنگ اصلی خطوط در حالت دارک‌مود',
+          textClass: 'text-obsidian'
+        },
+        {
+          name: 'Cool Slate',
+          faName: 'اسلیت سرد',
+          hex: '#94A3B8',
+          role: 'خطوط ثانویه در حالت دارک‌مود',
+          textClass: 'text-obsidian'
+        },
+        {
+          name: 'Midnight Slate',
+          faName: 'سرمه‌ای نیمه‌شب',
+          hex: '#0F172A',
+          role: 'پس‌زمینه هسته مرکزی در دارک‌مود',
+          textClass: 'text-white'
+        }
+      ];
+
+      /* =========================================================================
+         ۴. سیستم اعلان (Toast) و توابع ایمن کپی و دانلود فایل
+         ========================================================================= */
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const accentDot = type === 'success' ? 'bg-neonLime' : 'bg-amber-400';
+
+        toast.className =
+          'toast-enter pointer-events-auto flex items-center gap-3 rounded-2xl border border-slate-700/90 bg-obsidian/95 px-4 py-3 text-xs sm:text-sm font-semibold text-white shadow-2xl backdrop-blur-md';
+        toast.innerHTML = `<span class="h-2.5 w-2.5 shrink-0 rounded-full ${accentDot}"></span><span>${escapeXml(message)}</span>`;
+
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          setTimeout(() => toast.remove(), 260);
+        }, 2800);
+      }
+
+      /**
+       * کپی ایمن متن در کلیپ‌بورد با استفاده از execCommand برای سازگاری کامل در iFrame
+       */
+      function copyTextToClipboard(text, successMsg) {
+        try {
+          const textarea = document.createElement('textarea');
+          textarea.value = text;
+          textarea.setAttribute('readonly', '');
+          textarea.style.position = 'fixed';
+          textarea.style.top = '-9999px';
+          textarea.style.opacity = '0';
+          document.body.appendChild(textarea);
+          textarea.focus();
+          textarea.select();
+
+          const ok = document.execCommand('copy');
+          document.body.removeChild(textarea);
+
+          if (ok) {
+            showToast(successMsg || 'با موفقیت در کلیپ‌بورد کپی شد!');
+          } else {
+            showToast('خطا در کپی خودکار؛ لطفاً کد را دستی انتخاب کنید.', 'warn');
+          }
+        } catch (err) {
+          showToast('خطا در دسترسی به کلیپ‌بورد.', 'warn');
+        }
+      }
+
+      /**
+       * دانلود مستقیم فایل SVG با استفاده از Blob
+       */
+      function downloadSvgFile(svgContent, filename) {
+        try {
+          const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast(`فایل ${filename} دانلود شد.`);
+        } catch (err) {
+          showToast('خطا در ایجاد فایل دانلود.', 'warn');
+        }
+      }
+
+      /**
+       * دانلود متوالی تمام ۸ فایل SVG با تاخیر کوتاه جهت جلوگیری از مسدودسازی مرورگر
+       */
+      function downloadAllSvgs() {
+        showToast('شروع دانلود همزمان ۸ فایل SVG...');
+        VARIANTS.forEach((variant, idx) => {
+          setTimeout(() => {
+            downloadSvgFile(variant.svg, variant.filename);
+          }, idx * 240);
+        });
+      }
+
+      /* =========================================================================
+         ۵. مدیریت کلاس پس‌زمینه استیج پیش‌نمایش
+         ========================================================================= */
+      function getStageBgClass(mode) {
+        if (mode === 'white') return 'bg-white border-slate-200';
+        if (mode === 'dark') return 'bg-obsidian border-slate-800';
+        return 'bg-checker-light dark:bg-checker-dark border-slate-300 dark:border-slate-700';
+      }
+
+      /* =========================================================================
+         ۶. رندر کردن کارت‌های هر ۸ نسخه لوگو
+         ========================================================================= */
+      function renderVariants() {
+        const grid = document.getElementById('variants-grid');
+        grid.innerHTML = '';
+
+        VARIANTS.forEach((v) => {
+          const card = document.createElement('article');
+          card.dataset.category = v.category;
+          card.dataset.variantId = v.id;
+          card.className = `variant-card flex flex-col justify-between rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white/90 dark:bg-slate-900/60 glass-card overflow-hidden shadow-lg shadow-slate-200/40 dark:shadow-black/30 transition-all duration-300 hover:border-slate-300 dark:hover:border-slate-700 ${
+            v.fullWidth ? 'lg:col-span-2' : ''
+          }`;
+
+          // بخش ویژه تست رنگ زنده برای نسخه Adaptive (currentColor)
+          const adaptiveControlsHtml = v.isAdaptive
+            ? `
+            <div class="mt-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-obsidian/70 p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                <span>تست زنده <code class="font-mono text-emerald-700 dark:text-neonLime">currentColor</code>:</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" data-adaptive-color="#C4F91A" class="adaptive-swatch h-6 w-6 rounded-full bg-[#C4F91A] ring-2 ring-offset-2 ring-offset-slate-900 ring-neonLime cursor-pointer transition-transform hover:scale-110" title="#C4F91A"></button>
+                <button type="button" data-adaptive-color="#F8FAFC" class="adaptive-swatch h-6 w-6 rounded-full bg-[#F8FAFC] border border-slate-400 cursor-pointer transition-transform hover:scale-110" title="#F8FAFC"></button>
+                <button type="button" data-adaptive-color="#090D12" class="adaptive-swatch h-6 w-6 rounded-full bg-[#090D12] border border-slate-500 cursor-pointer transition-transform hover:scale-110" title="#090D12"></button>
+                <button type="button" data-adaptive-color="#38BDF8" class="adaptive-swatch h-6 w-6 rounded-full bg-[#38BDF8] cursor-pointer transition-transform hover:scale-110" title="#38BDF8"></button>
+                <button type="button" data-adaptive-color="#F43F5E" class="adaptive-swatch h-6 w-6 rounded-full bg-[#F43F5E] cursor-pointer transition-transform hover:scale-110" title="#F43F5E"></button>
+                <label class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-[11px] font-mono cursor-pointer">
+                  <input type="color" id="adaptive-color-picker" value="#C4F91A" class="h-4 w-4 cursor-pointer border-0 bg-transparent p-0" />
+                  <span id="adaptive-color-hex">#C4F91A</span>
+                </label>
+              </div>
+            </div>
+          `
+            : '';
+
+          // بخش ویژه پیش‌نمایش ابعاد واقعی + ماکاپ تب مرورگر برای نسخه Favicon
+          const faviconStripHtml = v.isFavicon
+            ? `
+            <div class="mt-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-obsidian/70 p-4 space-y-3.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-700 dark:text-slate-200">پیش‌نمایش ابعاد واقعی و تب مرورگر</span>
+                <span class="font-mono text-[10px] text-slate-500">16px • 32px • 48px</span>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-4">
+                <!-- ابعاد واقعی ۱۶، ۳۲، ۴۸ پیکسل -->
+                <div class="flex items-end gap-4">
+                  <div class="flex flex-col items-center gap-1">
+                    <div class="w-4 h-4">${v.svg}</div>
+                    <span class="font-mono text-[10px] text-slate-500">16px</span>
+                  </div>
+                  <div class="flex flex-col items-center gap-1">
+                    <div class="w-8 h-8">${v.svg}</div>
+                    <span class="font-mono text-[10px] text-slate-500">32px</span>
+                  </div>
+                  <div class="flex flex-col items-center gap-1">
+                    <div class="w-12 h-12">${v.svg}</div>
+                    <span class="font-mono text-[10px] text-slate-500">48px</span>
+                  </div>
+                </div>
+                <!-- ماکاپ کوچک تب مرورگر -->
+                <div class="flex-1 min-w-[200px] rounded-xl bg-slate-200/90 dark:bg-slate-800/90 pt-2 px-2 pb-0 border border-slate-300 dark:border-slate-700">
+                  <div class="flex items-center gap-2 rounded-t-lg bg-white dark:bg-obsidian px-3 py-1.5 shadow-sm max-w-[230px]">
+                    <div class="w-4 h-4 shrink-0">${v.svg}</div>
+                    <span class="text-[11px] font-semibold truncate text-slate-800 dark:text-slate-200">پیوند CRM | داشبورد فروش</span>
+                    <span class="mr-auto text-[10px] text-slate-400">✕</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `
+            : '';
+
+          // بخش ویژه ویرایشگر زنده نام برند برای نسخه افقی (Horizontal Lockup)
+          const horizontalEditorHtml = v.isHorizontal
+            ? `
+            <div class="mt-4 rounded-2xl border border-emerald-500/25 dark:border-neonLime/25 bg-emerald-50/50 dark:bg-neonLime/5 p-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span class="text-xs font-extrabold text-obsidian dark:text-neonLime">ویرایشگر زنده تایپوگرافی نسخه افقی (خروجی SVG همگام می‌شود)</span>
+                <button type="button" id="reset-horizontal-btn" class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-obsidian dark:hover:text-white underline cursor-pointer">بازگردانی پیش‌فرض</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="block space-y-1">
+                  <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">نام اصلی برند (Wordmark)</span>
+                  <input
+                    type="text"
+                    id="horizontal-title-input"
+                    value="PEYVAND"
+                    maxlength="24"
+                    dir="ltr"
+                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-obsidian px-3 py-2 text-xs font-mono font-bold text-obsidian dark:text-white focus:border-neonLime focus:outline-none"
+                  />
+                </label>
+                <label class="block space-y-1">
+                  <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">زیرعنوان برند (Subtitle)</span>
+                  <input
+                    type="text"
+                    id="horizontal-subtitle-input"
+                    value="CLOUD CRM"
+                    maxlength="30"
+                    dir="ltr"
+                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-obsidian px-3 py-2 text-xs font-mono font-semibold text-obsidian dark:text-white focus:border-neonLime focus:outline-none"
+                  />
+                </label>
+              </div>
+            </div>
+          `
+            : '';
+
+          // لیست کاربردها
+          const useCasesList = v.useCases
+            .map((u) => `<li class="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-6">${u}</li>`)
+            .join('');
+
+          card.innerHTML = `
+            <div class="p-5 sm:p-6 flex-1 flex flex-col">
+              <!-- هدر کارت -->
+              <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center justify-center rounded-lg bg-obsidian text-white dark:bg-neonLime dark:text-obsidian px-2 py-0.5 text-[11px] font-black">${v.index}</span>
+                    <span class="rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">${v.badge}</span>
+                  </div>
+                  <h3 class="text-lg font-extrabold text-obsidian dark:text-white pt-0.5">${v.title}</h3>
+                </div>
+                <span class="rounded-xl border border-slate-200 dark:border-slate-700/90 bg-slate-50 dark:bg-obsidian px-3 py-1 font-mono text-xs font-semibold text-slate-700 dark:text-neonLime" dir="ltr">
+                  ${v.filename}
+                </span>
+              </div>
+
+              <!-- استیج پیش‌نمایش تعاملی همراه با دکمه‌های تغییر پس‌زمینه -->
+              <div class="relative rounded-2xl border overflow-hidden transition-colors duration-300 ${getStageBgClass(v.defaultBg)}" data-stage-box="${v.id}">
+                <!-- دکمه‌های انتخاب پس‌زمینه تست -->
+                <div class="flex items-center justify-between px-3 py-2 border-b border-black/10 dark:border-white/10 bg-black/5 dark:bg-black/25 backdrop-blur-sm">
+                  <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">تست پس‌زمینه:</span>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" data-bg-mode="white" data-target="${v.id}" class="bg-toggle-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+                      v.defaultBg === 'white'
+                        ? 'bg-obsidian text-white ring-1 ring-neonLime'
+                        : 'bg-white/90 text-slate-700 hover:bg-white'
+                    }">سفید</button>
+                    <button type="button" data-bg-mode="dark" data-target="${v.id}" class="bg-toggle-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+                      v.defaultBg === 'dark'
+                        ? 'bg-neonLime text-obsidian font-bold'
+                        : 'bg-slate-900/90 text-slate-200 hover:bg-slate-900'
+                    }">تیره</button>
+                    <button type="button" data-bg-mode="checker" data-target="${v.id}" class="bg-toggle-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+                      v.defaultBg === 'checker'
+                        ? 'bg-obsidian text-white dark:bg-neonLime dark:text-obsidian font-bold'
+                        : 'bg-slate-200/90 dark:bg-slate-700/90 text-slate-700 dark:text-slate-200'
+                    }">شطرنجی شفاف</button>
+                  </div>
+                </div>
+
+                <!-- محل رندر لوگو -->
+                <div class="flex items-center justify-center p-7 sm:p-9 ${v.fullWidth ? 'min-h-[210px]' : 'min-h-[230px]'}">
+                  <div
+                    id="preview-${v.id}"
+                    class="flex items-center justify-center transition-all duration-300 ${
+                      v.isHorizontal ? 'w-full max-w-[500px]' : v.isFavicon ? 'w-28 h-28' : 'w-44 h-44'
+                    }"
+                    ${v.isAdaptive ? 'style="color: #C4F91A;"' : ''}
+                  >
+                    ${v.svg}
+                  </div>
+                </div>
+              </div>
+
+              ${adaptiveControlsHtml}
+              ${faviconStripHtml}
+              ${horizontalEditorHtml}
+
+              <!-- توضیحات کامل، کاربردها و مشخصات فنی -->
+              <div class="mt-5 space-y-4 flex-1">
+                <p class="text-xs sm:text-sm leading-7 text-slate-600 dark:text-slate-300">
+                  ${v.description}
+                </p>
+
+                <div class="space-y-1.5">
+                  <div class="text-xs font-extrabold text-obsidian dark:text-slate-200">کاربردهای پیشنهادی:</div>
+                  <ul class="list-disc pr-5 space-y-1">
+                    ${useCasesList}
+                  </ul>
+                </div>
+
+                <!-- مشخصات فنی -->
+                <div class="grid grid-cols-3 gap-2 pt-2">
+                  <div class="rounded-xl bg-slate-100/80 dark:bg-obsidian/70 border border-slate-200/80 dark:border-slate-800 p-2.5">
+                    <div class="text-[10px] text-slate-500 dark:text-coolSlate">ViewBox</div>
+                    <div class="font-mono text-[11px] font-bold mt-0.5 text-obsidian dark:text-slate-200" dir="ltr">${v.viewBox}</div>
+                  </div>
+                  <div class="rounded-xl bg-slate-100/80 dark:bg-obsidian/70 border border-slate-200/80 dark:border-slate-800 p-2.5">
+                    <div class="text-[10px] text-slate-500 dark:text-coolSlate">نوع پس‌زمینه</div>
+                    <div class="text-[11px] font-bold mt-0.5 text-obsidian dark:text-slate-200 truncate" title="${v.bgType}">${v.bgType}</div>
+                  </div>
+                  <div class="rounded-xl bg-slate-100/80 dark:bg-obsidian/70 border border-slate-200/80 dark:border-slate-800 p-2.5">
+                    <div class="text-[10px] text-slate-500 dark:text-coolSlate">پروفایل رنگ</div>
+                    <div class="text-[11px] font-bold mt-0.5 text-obsidian dark:text-slate-200 truncate" title="${v.colorSpec}">${v.colorSpec}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- نوار عملیات پایین کارت + آکاردئون مشاهده کد -->
+            <div class="border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-obsidian/50 p-4 sm:px-6 space-y-3">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  data-action="copy"
+                  data-id="${v.id}"
+                  class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/90 px-4 py-2.5 text-xs font-bold text-obsidian dark:text-white hover:border-obsidian dark:hover:border-neonLime transition-all cursor-pointer active:scale-95"
+                >
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span>کپی کد SVG</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-action="download"
+                  data-id="${v.id}"
+                  class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-xl bg-obsidian text-white dark:bg-neonLime dark:text-obsidian px-4 py-2.5 text-xs font-extrabold shadow-sm hover:opacity-90 transition-all cursor-pointer active:scale-95"
+                >
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span>دانلود فایل .svg</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-action="toggle-code"
+                  data-id="${v.id}"
+                  class="w-full sm:w-auto sm:mr-auto inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 dark:text-coolSlate hover:text-obsidian dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  aria-expanded="false"
+                >
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                  <span>مشاهده کد کامل SVG</span>
+                </button>
+              </div>
+
+              <!-- بلوک کد تاشو -->
+              <div id="code-wrap-${v.id}" class="hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-100 overflow-hidden">
+                <div class="flex items-center justify-between px-3 py-2 bg-slate-950 border-b border-slate-800 text-[11px] font-mono text-slate-400">
+                  <span>${v.filename}</span>
+                  <span>XML / SVG</span>
+                </div>
+                <pre dir="ltr" class="code-scroll max-h-72 overflow-auto p-3.5 text-[11px] sm:text-xs font-mono leading-relaxed text-emerald-300/95"><code id="code-content-${v.id}"></code></pre>
+              </div>
+            </div>
+          `;
+
+          grid.appendChild(card);
+
+          // قرار دادن متن خام کد SVG به صورت ایمن در بلوک کد
+          const codeEl = card.querySelector(`#code-content-${v.id}`);
+          if (codeEl) codeEl.textContent = v.svg;
+
+          // اطمینان از مقیاس‌پذیری درست SVG داخل باکس پیش‌نمایش
+          const previewSvg = card.querySelector(`#preview-${v.id} svg`);
+          if (previewSvg) {
+            previewSvg.classList.add('w-full', 'h-auto', 'max-h-full');
+          }
+        });
+
+        // اتصال رویدادهای اختصاصی کارت Adaptive و Horizontal
+        bindAdaptiveControls();
+        bindHorizontalEditor();
+      }
+
+      /* =========================================================================
+         ۷. رویدادهای تست رنگ زنده برای نسخه Adaptive (currentColor)
+         ========================================================================= */
+      function bindAdaptiveControls() {
+        const previewEl = document.getElementById('preview-logo-adaptive');
+        const picker = document.getElementById('adaptive-color-picker');
+        const hexLabel = document.getElementById('adaptive-color-hex');
+        if (!previewEl || !picker || !hexLabel) return;
+
+        function applyAdaptiveColor(hex) {
+          previewEl.style.color = hex;
+          picker.value = hex;
+          hexLabel.textContent = hex.toUpperCase();
+        }
+
+        document.querySelectorAll('.adaptive-swatch').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const hex = btn.getAttribute('data-adaptive-color');
+            applyAdaptiveColor(hex);
+          });
+        });
+
+        picker.addEventListener('input', (e) => {
+          applyAdaptiveColor(e.target.value);
+        });
+      }
+
+      /* =========================================================================
+         ۸. رویدادهای ویرایش زنده متن برای نسخه افقی (Horizontal Lockup)
+         ========================================================================= */
+      function bindHorizontalEditor() {
+        const titleInput = document.getElementById('horizontal-title-input');
+        const subtitleInput = document.getElementById('horizontal-subtitle-input');
+        const resetBtn = document.getElementById('reset-horizontal-btn');
+        const previewBox = document.getElementById('preview-logo-horizontal');
+        const codeContent = document.getElementById('code-content-logo-horizontal');
+        const variantObj = VARIANTS.find((v) => v.id === 'logo-horizontal');
+
+        if (!titleInput || !subtitleInput || !previewBox || !variantObj) return;
+
+        function syncHorizontal() {
+          const updatedSvg = buildHorizontalSvg(titleInput.value.trim() || 'PEYVAND', subtitleInput.value.trim() || 'CLOUD CRM');
+          variantObj.svg = updatedSvg;
+          previewBox.innerHTML = updatedSvg;
+          const svgNode = previewBox.querySelector('svg');
+          if (svgNode) svgNode.classList.add('w-full', 'h-auto', 'max-h-full');
+          if (codeContent) codeContent.textContent = updatedSvg;
+        }
+
+        titleInput.addEventListener('input', syncHorizontal);
+        subtitleInput.addEventListener('input', syncHorizontal);
+
+        if (resetBtn) {
+          resetBtn.addEventListener('click', () => {
+            titleInput.value = 'PEYVAND';
+            subtitleInput.value = 'CLOUD CRM';
+            syncHorizontal();
+            showToast('تایپوگرافی نسخه افقی به حالت پیش‌فرض بازگشت.');
+          });
+        }
+      }
+
+      /* =========================================================================
+         ۹. رندر کارت‌های پالت رنگی و توکن‌ها
+         ========================================================================= */
+      function renderColorTokens() {
+        const container = document.getElementById('color-tokens-grid');
+        container.innerHTML = '';
+
+        COLOR_TOKENS.forEach((token) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'group text-right rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 flex items-center gap-4 hover:border-neonLime dark:hover:border-neonLime transition-all cursor-pointer shadow-sm active:scale-[0.98]';
+          btn.innerHTML = `
+            <div class="h-14 w-14 shrink-0 rounded-2xl border border-black/10 dark:border-white/15 shadow-inner flex items-center justify-center font-mono text-[10px] font-bold ${token.textClass}" style="background-color: ${token.hex};">
+              COPY
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-extrabold text-obsidian dark:text-white truncate">${token.faName}</span>
+                <span class="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-obsidian text-slate-700 dark:text-neonLime" dir="ltr">${token.hex}</span>
+              </div>
+              <div class="text-[11px] font-mono text-slate-400 mt-0.5">${token.name}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-5">${token.role}</div>
+            </div>
+          `;
+
+          btn.addEventListener('click', () => {
+            copyTextToClipboard(token.hex, `کد رنگ ${token.hex} (${token.faName}) کپی شد!`);
+          });
+
+          container.appendChild(btn);
+        });
+      }
+
+      /* =========================================================================
+         ۱۰. اتصال رویدادهای سراسری (فیلتر، تغییر پس‌زمینه، کپی، دانلود، تغییر تم)
+         ========================================================================= */
+      function bindGlobalEvents() {
+        // تفویض رویداد (Event Delegation) برای دکمه‌های داخل گرید نسخه‌ها
+        document.getElementById('variants-grid').addEventListener('click', (e) => {
+          // دکمه تغییر پس‌زمینه استیج
+          const bgBtn = e.target.closest('.bg-toggle-btn');
+          if (bgBtn) {
+            const targetId = bgBtn.dataset.target;
+            const mode = bgBtn.dataset.bgMode;
+            const stageBox = document.querySelector(`[data-stage-box="${targetId}"]`);
+            if (!stageBox) return;
+
+            stageBox.className = `relative rounded-2xl border overflow-hidden transition-colors duration-300 ${getStageBgClass(mode)}`;
+
+            // به‌روزرسانی ظاهر فعال دکمه‌های همان کارت
+            stageBox.querySelectorAll('.bg-toggle-btn').forEach((b) => {
+              const m = b.dataset.bgMode;
+              if (m === mode) {
+                b.className =
+                  'bg-toggle-btn rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer bg-neonLime text-obsidian shadow-sm';
+              } else if (m === 'white') {
+                b.className =
+                  'bg-toggle-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer bg-white/90 text-slate-700 hover:bg-white';
+              } else if (m === 'dark') {
+                b.className =
+                  'bg-toggle-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer bg-slate-900/90 text-slate-200 hover:bg-slate-900';
+              } else {
+                b.className =
+                  'bg-toggle-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer bg-slate-200/90 dark:bg-slate-700/90 text-slate-700 dark:text-slate-200';
+              }
+            });
+            return;
+          }
+
+          // دکمه‌های عملیات کارت (کپی، دانلود، نمایش کد)
+          const actionBtn = e.target.closest('[data-action]');
+          if (!actionBtn) return;
+
+          const action = actionBtn.dataset.action;
+          const id = actionBtn.dataset.id;
+          const variant = VARIANTS.find((v) => v.id === id);
+          if (!variant) return;
+
+          if (action === 'copy') {
+            copyTextToClipboard(variant.svg, `کد SVG فایل ${variant.filename} کپی شد!`);
+          } else if (action === 'download') {
+            downloadSvgFile(variant.svg, variant.filename);
+          } else if (action === 'toggle-code') {
+            const codeWrap = document.getElementById(`code-wrap-${id}`);
+            if (!codeWrap) return;
+            const isHidden = codeWrap.classList.toggle('hidden');
+            actionBtn.setAttribute('aria-expanded', String(!isHidden));
+            const labelSpan = actionBtn.querySelector('span');
+            if (labelSpan) {
+              labelSpan.textContent = isHidden ? 'مشاهده کد کامل SVG' : 'بستن کد SVG';
+            }
+          }
+        });
+
+        // فیلتر دسته‌بندی نسخه‌ها
+        document.querySelectorAll('.filter-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const filter = btn.dataset.filter;
+
+            document.querySelectorAll('.filter-btn').forEach((b) => {
+              if (b === btn) {
+                b.className =
+                  'filter-btn active rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition-all cursor-pointer bg-obsidian text-white dark:bg-neonLime dark:text-obsidian shadow-sm';
+              } else {
+                b.className =
+                  'filter-btn rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700';
+              }
+            });
+
+            document.querySelectorAll('.variant-card').forEach((card) => {
+              if (filter === 'all' || card.dataset.category === filter) {
+                card.classList.remove('hidden');
+              } else {
+                card.classList.add('hidden');
+              }
+            });
+          });
+        });
+
+        // تغییر تم روشن و تیره صفحه
+        const themeToggle = document.getElementById('theme-toggle');
+        const themeIcon = document.getElementById('theme-icon');
+        const themeLabel = document.getElementById('theme-label');
+
+        function updateThemeUi() {
+          const isDark = document.documentElement.classList.contains('dark');
+          themeIcon.textContent = isDark ? '☀️' : '🌙';
+          themeLabel.textContent = isDark ? 'حالت روشن' : 'حالت تیره';
+        }
+
+        themeToggle.addEventListener('click', () => {
+          document.documentElement.classList.toggle('dark');
+          updateThemeUi();
+        });
+        updateThemeUi();
+
+        // کپی کد توکن‌های CSS
+        document.getElementById('copy-css-tokens-btn').addEventListener('click', () => {
+          const cssText = document.getElementById('css-tokens-code').textContent;
+          copyTextToClipboard(cssText, 'کد متغیرهای CSS (:root) کپی شد!');
+        });
+
+        // کپی کدهای راهنمای توسعه‌دهندگان
+        document.querySelectorAll('.snippet-copy-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetId = btn.dataset.copyTarget;
+            const codeEl = document.getElementById(targetId);
+            if (codeEl) {
+              copyTextToClipboard(codeEl.textContent, 'نمونه کد با موفقیت کپی شد!');
+            }
+          });
+        });
+
+        // دکمه‌های دانلود همگانی
+        document.getElementById('bulk-download-nav').addEventListener('click', downloadAllSvgs);
+        document.getElementById('bulk-download-footer').addEventListener('click', downloadAllSvgs);
+      }
+
+      /* =========================================================================
+         ۱۱. راه‌اندازی اولیه صفحه پس از بارگذاری کامل DOM
+         ========================================================================= */
+      function init() {
+        // قرار دادن نسخه دارک‌مود در بخش هیرو
+        const heroMount = document.getElementById('hero-logo-mount');
+        const darkLogo = VARIANTS.find((v) => v.id === 'logo-dark');
+        if (heroMount && darkLogo) {
+          heroMount.innerHTML = darkLogo.svg;
+          const svg = heroMount.querySelector('svg');
+          if (svg) svg.classList.add('w-full', 'h-full');
+        }
+
+        // قرار دادن نسخه پویا در دیاگرام حریم امن
+        const clearspaceMount = document.getElementById('clearspace-logo-mount');
+        const adaptiveLogo = VARIANTS.find((v) => v.id === 'logo-adaptive');
+        if (clearspaceMount && adaptiveLogo) {
+          clearspaceMount.innerHTML = adaptiveLogo.svg;
+          const svg = clearspaceMount.querySelector('svg');
+          if (svg) svg.classList.add('w-full', 'h-full', 'text-obsidian', 'dark:text-white');
+        }
+
+        renderVariants();
+        renderColorTokens();
+        bindGlobalEvents();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
