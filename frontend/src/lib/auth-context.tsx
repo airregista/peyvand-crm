@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch, clearTokens, getAccessToken, setTokens } from "./api";
+import { apiFetch, logout as apiLogout } from "./api";
 
 export interface User {
   id: string;
@@ -17,7 +17,7 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (accessToken: string, refreshToken: string, userData: any) => void;
+  login: (userData: any) => void;
   logout: () => void;
   refreshProfile: () => Promise<void>;
 }
@@ -29,14 +29,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const router = useRouter();
 
+  // plan 024: no token in localStorage — the HttpOnly cookie IS the session.
+  // Bootstrap = probe a cheap authed endpoint and see if it 200s.
   const refreshProfile = async () => {
-    const token = getAccessToken();
-    if (!token) {
-      setUser(null);
-      setIsLoading(false);
-      return;
-    }
-
     try {
       const data: any = await apiFetch("/auth/me");
       setUser({
@@ -48,7 +43,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isActive: data.is_active ?? data.isActive ?? true,
       });
     } catch {
-      clearTokens();
       setUser(null);
     } finally {
       setIsLoading(false);
@@ -59,8 +53,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshProfile();
   }, []);
 
-  const login = (accessToken: string, refreshToken: string, userData: any) => {
-    setTokens(accessToken, refreshToken);
+  const login = (userData: any) => {
     setUser({
       id: userData.id,
       phone: userData.phone,
@@ -73,7 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = () => {
-    clearTokens();
+    apiLogout(); // backend clears the HttpOnly cookies
     setUser(null);
     router.push("/login");
   };

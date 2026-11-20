@@ -1,6 +1,6 @@
 import uuid
 from typing import Callable, Sequence
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,12 +15,23 @@ from app.services.otp_service import OtpService
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/otp/verify", auto_error=False)
 
 
+async def get_auth_token(
+    request: Request,
+    token: str | None = Depends(oauth2_scheme),
+) -> str | None:
+    """Token source resolution (plan 024): Authorization Bearer first (API/script
+    clients), then the HttpOnly access cookie (browser sessions)."""
+    if token:
+        return token
+    return request.cookies.get("peyvand_access")
+
+
 async def get_otp_service(redis: Redis = Depends(get_redis)) -> OtpService:
     return OtpService(redis)
 
 
 async def get_current_user(
-    token: str | None = Depends(oauth2_scheme),
+    token: str | None = Depends(get_auth_token),
     db: AsyncSession = Depends(get_db),
 ) -> User:
     if not token:

@@ -1,6 +1,6 @@
 import uuid
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,7 +12,6 @@ from app.models.user import User, UserRole
 from app.schemas.auth import (
     OtpRequest,
     OtpVerifyRequest,
-    RefreshTokenRequest,
     TokenRefreshResponse,
     TokenResponse,
     UserApprovalRequest,
@@ -21,6 +20,36 @@ from app.schemas.auth import (
 from app.services.otp_service import OtpService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+ACCESS_COOKIE = "peyvand_access"
+REFRESH_COOKIE = "peyvand_refresh"
+
+
+def _set_auth_cookies(response: Response, access_token: str, refresh_token: str | None = None) -> None:
+    """plan 024: tokens ride HttpOnly cookies; JS never reads them.
+    The refresh cookie is scoped to the auth endpoints; the access cookie
+    covers every /api/v1 route deps.get_current_user protects."""
+    common = {
+        "httponly": True,
+        "secure": settings.COOKIE_SECURE,
+        "samesite": settings.COOKIE_SAMESITE,
+        "domain": settings.COOKIE_DOMAIN,
+    }
+    response.set_cookie(
+        ACCESS_COOKIE,
+        access_token,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        path="/",
+        **common,
+    )
+    if refresh_token:
+        response.set_cookie(
+            REFRESH_COOKIE,
+            refresh_token,
+            max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
+            path="/api/v1/auth",
+            **common,
+        )
 
 
 @router.post("/otp/request")
@@ -41,6 +70,7 @@ async def request_otp(
 @router.post("/otp/verify", response_model=TokenResponse)
 async def verify_otp(
     payload: OtpVerifyRequest,
+    response: Response,
     otp_service: OtpService = Depends(get_otp_service),
     db: AsyncSession = Depends(get_db),
 ):
@@ -74,14 +104,12 @@ async def verify_otp(
             detail="حساب کاربری شما غیرفعال یا در انتظار تایید مدیر سیستم است.",
         )
 
-    # Create tokens
+    # Create tokens — they travel as HttpOnly cookies, never in the body (plan 024)
     access_token = create_access_token({"sub": str(user.id), "role": user.role.value})
     refresh_token = create_refresh_token({"sub": str(user.id)})
+    _set_auth_cookies(response, access_token, refresh_token)
 
     return TokenResponse(
-        access_token=access_token,
-        refresh_token=refresh_token,
-        token_type="bearer",
         user=UserResponse(
             id=user.id,
             phone=user.phone,
@@ -95,11 +123,20 @@ async def verify_otp(
 
 @router.post("/refresh", response_model=TokenRefreshResponse)
 async def refresh_access_token(
-    payload: RefreshTokenRequest,
+    request: Request,
+    response: Response,
     db: AsyncSession = Depends(get_db),
 ):
-    """Renew an expiring access token using a valid refresh token."""
-    token_payload = decode_token(payload.refresh_token)
+    """Renew the access token from the peyvand_refresh cookie (plan 024).
+    Clean cut: the body refresh_token channel is gone."""
+    refresh_cookie = request.cookies.get(REFRESH_COOKIE)
+    if not refresh_cookie:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="توکن تجدید یافت نشد. لطفاً مجدداً وارد شوید.",
+        )
+
+    token_payload = decode_token(refresh_cookie)
     if token_payload.get("type") != "refresh":
         # Contracts §1.1: access tokens are not accepted at the renewal endpoint
         raise HTTPException(
@@ -142,11 +179,29 @@ async def refresh_access_token(
         {"sub": str(user.id), "role": user.role.value if isinstance(user.role, UserRole) else str(user.role)}
     )
 
+    # Refresh-token rotation: a fresh refresh cookie rides along (plan 024)
+    new_refresh_token = create_refresh_token({"sub": str(user.id)})
+    _set_auth_cookies(response, new_access_token, new_refresh_token)
+
     return TokenRefreshResponse(
-        access_token=new_access_token,
-        token_type="bearer",
+        ok=True,
         expires_in_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
     )
+
+
+@router.post("/logout")
+async def logout(response: Response):
+    """plan 024: clear both auth cookies. No server-side blocklist exists;
+    cookie expiry is the session-termination mechanism (plan note)."""
+    common = {
+        "httponly": True,
+        "secure": settings.COOKIE_SECURE,
+        "samesite": settings.COOKIE_SAMESITE,
+        "domain": settings.COOKIE_DOMAIN,
+    }
+    response.delete_cookie(ACCESS_COOKIE, path="/", **common)
+    response.delete_cookie(REFRESH_COOKIE, path="/api/v1/auth", **common)
+    return {"ok": True}
 
 
 @router.get("/me", response_model=UserResponse)

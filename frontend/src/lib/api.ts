@@ -3,72 +3,31 @@
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
-const TOKEN_KEY = "peyvand_access_token";
-const REFRESH_KEY = "peyvand_refresh_token";
-
-export function getAccessToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function getRefreshToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(REFRESH_KEY);
-}
-
-export function setTokens(accessToken: string | null, refreshToken?: string | null): void {
-  if (typeof window === "undefined") return;
-  if (accessToken) {
-    localStorage.setItem(TOKEN_KEY, accessToken);
-  } else {
-    localStorage.removeItem(TOKEN_KEY);
-  }
-
-  if (refreshToken) {
-    localStorage.setItem(REFRESH_KEY, refreshToken);
-  } else if (refreshToken === null) {
-    localStorage.removeItem(REFRESH_KEY);
-  }
-}
-
-export function clearTokens(): void {
-  if (typeof window === "undefined") return;
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(REFRESH_KEY);
-}
-
 export interface ApiError {
   detail: string;
   status: number;
 }
 
-let refreshPromise: Promise<string | null> | null = null;
+// plan 024: tokens live in HttpOnly cookies now — nothing token-related is
+// readable/writable from JS. Refresh rides the peyvand_refresh cookie (no body);
+// the access cookie is re-issued by the backend on login/refresh.
+let refreshPromise: Promise<boolean> | null = null;
 
-async function doRefreshToken(): Promise<string | null> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return null;
-
+async function doRefreshToken(): Promise<boolean> {
   try {
     const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh_token: refreshToken }),
+      credentials: "include",
     });
-
-    if (!res.ok) {
-      clearTokens();
-      return null;
-    }
-
-    const data = await res.json();
-    if (data.access_token) {
-      setTokens(data.access_token);
-      return data.access_token;
-    }
-    return null;
+    return res.ok;
   } catch {
-    clearTokens();
-    return null;
+    return false;
+  }
+}
+
+function redirectToLogin(): void {
+  if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
+    window.location.href = "/login";
   }
 }
 
@@ -76,15 +35,16 @@ export async function apiFetch<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  let token = getAccessToken();
   const headers = new Headers(options.headers || {});
 
   if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
-
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`);
+  // CSRF carve-out for FormData uploads: the backend CSRF guard 403s cookie
+  // requests with browser-forgable simple content types unless a custom header
+  // is present (cross-origin forms can't set one without preflight).
+  if (options.body instanceof FormData && !headers.has("X-Requested-With")) {
+    headers.set("X-Requested-With", "XMLHttpRequest");
   }
 
   const url = endpoint.startsWith("http")
@@ -94,33 +54,26 @@ export async function apiFetch<T>(
   let response = await fetch(url, {
     ...options,
     headers,
+    credentials: "include",
   });
 
-  // Handle 401 with automatic token refresh
-  if (response.status === 401 && !endpoint.includes("/auth/refresh") && getRefreshToken()) {
+  // Handle 401 with automatic cookie refresh
+  if (response.status === 401 && !endpoint.includes("/auth/refresh")) {
     if (!refreshPromise) {
       refreshPromise = doRefreshToken().finally(() => {
         refreshPromise = null;
       });
     }
 
-    const newAccessToken = await refreshPromise;
-    if (newAccessToken) {
-      headers.set("Authorization", `Bearer ${newAccessToken}`);
+    const refreshed = await refreshPromise;
+    if (refreshed) {
       response = await fetch(url, {
         ...options,
         headers,
+        credentials: "include",
       });
     } else {
-      clearTokens();
-      if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
-        window.location.href = "/login";
-      }
-    }
-  } else if (response.status === 401) {
-    clearTokens();
-    if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
-      window.location.href = "/login";
+      redirectToLogin();
     }
   }
 
@@ -152,28 +105,24 @@ export async function apiFetch<T>(
 }
 
 export async function downloadBlob(endpoint: string, filename: string): Promise<void> {
-  let token = getAccessToken();
   let response = await fetch(`${API_BASE_URL}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    credentials: "include",
   });
 
-  if (response.status === 401 && getRefreshToken()) {
+  if (response.status === 401) {
     if (!refreshPromise) {
       refreshPromise = doRefreshToken().finally(() => {
         refreshPromise = null;
       });
     }
-    const newAccessToken = await refreshPromise;
-    if (newAccessToken) {
+    const refreshed = await refreshPromise;
+    if (refreshed) {
       response = await fetch(`${API_BASE_URL}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`, {
-        headers: { Authorization: `Bearer ${newAccessToken}` },
+        credentials: "include",
       });
     } else {
-      // هم‌سطح با apiFetch: رفرش ناموفق یعنی نشست مرده — پاکسازی و هدایت به ورود
-      clearTokens();
-      if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
-        window.location.href = "/login";
-      }
+      // هم‌سطح با apiFetch: رفرش ناموفق یعنی نشست مرده — هدایت به ورود
+      redirectToLogin();
     }
   }
 
@@ -187,4 +136,15 @@ export async function downloadBlob(endpoint: string, filename: string): Promise<
   a.click();
   a.remove();
   window.URL.revokeObjectURL(url);
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await fetch(`${API_BASE_URL}/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+    });
+  } catch {
+    // backend unreachable — clear client state regardless
+  }
 }

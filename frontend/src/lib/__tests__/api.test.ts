@@ -1,12 +1,13 @@
-/** Token-refresh interceptor (audit TEST-11): the riskiest untested frontend logic. */
+/** Token-refresh interceptor (audit TEST-11): the riskiest untested frontend logic.
+ *  plan 024: cookie contract — tokens live in HttpOnly cookies; refresh is a
+ *  bodyless POST that re-issues cookies via Set-Cookie. Same semantics pinned:
+ *  single-flight, retry-after-refresh, dead-refresh → /login. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// api.ts reads localStorage — jsdom provides it.
-// Backend /auth/refresh returns { access_token, token_type } (no refresh_token rotation).
+// Backend /auth/refresh returns { ok: true } — the new access cookie rides Set-Cookie.
 
 describe("apiFetch 401 → refresh → retry", () => {
   beforeEach(() => {
-    localStorage.clear();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -16,20 +17,19 @@ describe("apiFetch 401 → refresh → retry", () => {
   });
 
   it("retries once after a successful refresh", async () => {
-    localStorage.setItem("peyvand_access_token", "expired");
-    localStorage.setItem("peyvand_refresh_token", "valid-refresh");
-
     let calls = 0;
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       calls++;
-      const auth = new Headers(init?.headers).get("Authorization") ?? "";
       if (url.includes("/auth/refresh")) {
-        return new Response(JSON.stringify({ access_token: "new-access", token_type: "bearer" }), {
+        // cookie contract: bodyless POST, minimal ack body (cookie rides Set-Cookie)
+        expect(init?.body).toBeUndefined();
+        expect(init?.credentials).toBe("include");
+        return new Response(JSON.stringify({ ok: true }), {
           status: 200,
           headers: { "content-type": "application/json" },
         });
       }
-      if (auth === "Bearer expired") {
+      if (calls === 1) {
         return new Response(JSON.stringify({ detail: "unauthorized" }), {
           status: 401,
           headers: { "content-type": "application/json" },
@@ -48,13 +48,11 @@ describe("apiFetch 401 → refresh → retry", () => {
   });
 
   it("single-flight: two concurrent 401s trigger one refresh", async () => {
-    localStorage.setItem("peyvand_access_token", "expired");
-    localStorage.setItem("peyvand_refresh_token", "valid-refresh");
     let refreshCalls = 0;
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.includes("/auth/refresh")) {
         refreshCalls++;
-        return new Response(JSON.stringify({ access_token: "na", token_type: "bearer" }), {
+        return new Response(JSON.stringify({ ok: true }), {
           status: 200,
           headers: { "content-type": "application/json" },
         });
@@ -69,9 +67,7 @@ describe("apiFetch 401 → refresh → retry", () => {
     expect(refreshCalls).toBe(1);
   });
 
-  it("failed refresh clears tokens and redirects to /login", async () => {
-    localStorage.setItem("peyvand_access_token", "expired");
-    localStorage.setItem("peyvand_refresh_token", "dead-refresh");
+  it("failed refresh redirects to /login without a retry loop", async () => {
     window.history.replaceState(null, "", "/dashboard");
     // jsdom پردازش ناوبری real را انجام نمی‌دهد — assignment را جاسوسی می‌کنیم
     const hrefSetter = vi.fn();
@@ -80,8 +76,10 @@ describe("apiFetch 401 → refresh → retry", () => {
       value: { ...window.location, get pathname() { return "/dashboard"; }, set href(v: string) { hrefSetter(v); } },
     });
 
+    let refreshCalls = 0;
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.includes("/auth/refresh")) {
+        refreshCalls++;
         return new Response(JSON.stringify({ detail: "invalid" }), {
           status: 401,
           headers: { "content-type": "application/json" },
@@ -95,14 +93,12 @@ describe("apiFetch 401 → refresh → retry", () => {
 
     const { apiFetch } = await import("../api");
     await expect(apiFetch("/customers")).rejects.toBeTruthy();
-    expect(localStorage.getItem("peyvand_access_token")).toBeNull();
-    expect(localStorage.getItem("peyvand_refresh_token")).toBeNull();
+    // one refresh attempt only, then redirect — no retry loop, no token cleanup (none exists)
+    expect(refreshCalls).toBe(1);
     expect(hrefSetter).toHaveBeenCalledWith("/login");
   });
 
-  it("downloadBlob falls back to clearTokens + /login when refresh dies", async () => {
-    localStorage.setItem("peyvand_access_token", "expired");
-    localStorage.setItem("peyvand_refresh_token", "dead-refresh");
+  it("downloadBlob falls back to /login redirect when refresh dies", async () => {
     window.history.replaceState(null, "", "/dashboard");
     const hrefSetter = vi.fn();
     Object.defineProperty(window, "location", {
@@ -125,7 +121,6 @@ describe("apiFetch 401 → refresh → retry", () => {
 
     const { downloadBlob } = await import("../api");
     await expect(downloadBlob("/customers/export", "f.csv")).rejects.toBeTruthy();
-    expect(localStorage.getItem("peyvand_access_token")).toBeNull();
     expect(hrefSetter).toHaveBeenCalledWith("/login");
   });
 

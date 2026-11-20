@@ -73,7 +73,8 @@ export default function LoginPage() {
         }),
       });
 
-      login(res.access_token, res.refresh_token, res.user);
+      // Tokens ride HttpOnly cookies set by the backend — nothing stored client-side
+      login(res.user);
     } catch (err: any) {
       if (err.status === 403) {
         setPendingApproval(true);

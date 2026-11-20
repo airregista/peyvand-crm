@@ -46,6 +46,13 @@ class Settings(BaseSettings):
 
     CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
 
+    # Auth cookies (plan 024): HttpOnly, so JS never sees the tokens.
+    # COOKIE_SECURE must stay False only for local dev; the production boot
+    # guard in main.py refuses insecure cookie config.
+    COOKIE_SECURE: bool = False
+    COOKIE_SAMESITE: str = "lax"
+    COOKIE_DOMAIN: str | None = None
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

@@ -39,6 +39,10 @@ async def lifespan(app: FastAPI):
             raise RuntimeError("SECRET_KEY must be at least 32 characters in production")
         if settings.DEV_OTP_BYPASS:
             raise RuntimeError("DEV_OTP_BYPASS must never be enabled in production")
+        # plan 024: HttpOnly auth cookies must be Secure in production —
+        # an insecure cookie over plain HTTP is a token-leak vector.
+        if not settings.COOKIE_SECURE:
+            raise RuntimeError("COOKIE_SECURE must be enabled in production")
     logger.info("CRM Backend booting up in [%s] mode...", settings.ENVIRONMENT)
     yield
     # Shutdown
@@ -62,6 +66,32 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# CSRF guard for cookie auth (plan 024). Cross-origin form posts can only ship
+# the browser-safelisted "simple" content types; a cookie-authenticated mutating
+# request carrying one of them is a CSRF attempt → 403. JSON and requests with a
+# custom header (impossible to forge without CORS preflight) pass. Bearer-only
+# clients send no cookies and are unaffected. The custom-header carve-out is what
+# keeps same-origin FormData uploads (attachments/CSV import) working.
+CSRF_SIMPLE_CONTENT_TYPES = ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data")
+CSRF_MUTATING_METHODS = ("POST", "PUT", "PATCH", "DELETE")
+AUTH_COOKIE_NAMES = ("peyvand_access", "peyvand_refresh")
+
+
+@app.middleware("http")
+async def csrf_cookie_guard(request: Request, call_next):
+    content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if (
+        request.method in CSRF_MUTATING_METHODS
+        and content_type in CSRF_SIMPLE_CONTENT_TYPES
+        and any(name in request.cookies for name in AUTH_COOKIE_NAMES)
+        and not request.headers.get("x-requested-with")
+    ):
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={"detail": "درخواست از نوع نامعتبر است (CSRF)."},
+        )
+    return await call_next(request)
 
 # Correlation handle for support: the request ID travels in the response header
 # only — per-request logging would need contextvars (deliberately out of scope).

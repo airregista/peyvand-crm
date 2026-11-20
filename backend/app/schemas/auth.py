@@ -46,19 +46,13 @@ class UserResponse(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    access_token: str
-    refresh_token: str
-    token_type: str = "bearer"
+    # plan 024: tokens no longer travel in the body — they ride HttpOnly cookies.
     user: UserResponse
 
 
-class RefreshTokenRequest(BaseModel):
-    refresh_token: str = Field(..., description="توکن تجدید معتبر")
-
-
 class TokenRefreshResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
+    # plan 024: access token rides the cookie; body is a minimal ack only.
+    ok: bool = True
     expires_in_minutes: int = 60
 
 

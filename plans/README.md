@@ -35,7 +35,7 @@ against the "Current state" excerpts instead of a commit SHA.
 | 021 | Deployment truth (compose entrypoint/docs/dep hygiene) | P2 | M | 013 recommended | DONE |
 | 022 | Documentation truth pass | P3 | S | — | DONE |
 | 023 | Next.js 15 → 16 migration (residual postcss advisories) | P2 | M | 013 | DONE |
-| 024 | HttpOnly cookie tokens (closes SEC-12) | P2 | M | 017, 012 | TODO |
+| 024 | HttpOnly cookie tokens (closes SEC-12) | P2 | M | 017, 012 | DONE |
 | 025 | Upload sniffing hardening (text/plain gap) | P3 | S | 016 | TODO |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)

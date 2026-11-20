@@ -2,18 +2,16 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { getAccessToken } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 
 export default function HomePage() {
   const router = useRouter();
 
   useEffect(() => {
-    const token = getAccessToken();
-    if (token) {
-      router.replace("/dashboard");
-    } else {
-      router.replace("/login");
-    }
+    // plan 024: session lives in HttpOnly cookies — probe /auth/me to route
+    apiFetch("/auth/me")
+      .then(() => router.replace("/dashboard"))
+      .catch(() => router.replace("/login"));
   }, [router]);
 
   return (
