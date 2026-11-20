@@ -8,5 +8,6 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/lib/__tests__/setup.ts"],
   },
-  resolve: { alias: { "@": path.resolve(__dirname, "src") } },
+  // import.meta.dirname: Vite 8 native config loader drops __dirname support
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
 });

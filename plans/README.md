@@ -34,7 +34,7 @@ against the "Current state" excerpts instead of a commit SHA.
 | 020 | AI provider + automation events (D2/D4) | P3 | M | 003 | DONE |
 | 021 | Deployment truth (compose entrypoint/docs/dep hygiene) | P2 | M | 013 recommended | DONE |
 | 022 | Documentation truth pass | P3 | S | — | DONE |
-| 023 | Next.js 15 → 16 migration (residual postcss advisories) | P2 | M | 013 | TODO |
+| 023 | Next.js 15 → 16 migration (residual postcss advisories) | P2 | M | 013 | DONE |
 | 024 | HttpOnly cookie tokens (closes SEC-12) | P2 | M | 017, 012 | TODO |
 | 025 | Upload sniffing hardening (text/plain gap) | P3 | S | 016 | TODO |
 
