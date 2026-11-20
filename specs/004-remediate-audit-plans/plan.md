@@ -26,7 +26,7 @@ Execute the 22 audited improvement plans under `plans/` in dependency-ordered wa
 
 **Constraints**: OTP/daily surfaces must not regress; sandbox modes must work without provider keys; behavior contracts from feature 003 remain binding
 
-**Scale/Scope**: 22 plans, 4 waves, ~265 tracked files; one executor session per plan
+**Scale/Scope**: 22 plans, 4 waves, ~265 tracked files; one executor session per plan. *(Note 2026-11-20: convergence added wave 5 — plans 023–025, known-gap closure; tracker remains canonical. Next.js is at 15.5.29 pending plan 023's 15→16 bump.)*
 
 **Environment notes**: conda python at `C:\Users\user\miniconda3\envs\ai_bootcamp\python.exe` with `$env:PYTHONIOENCODING="utf-8"`; repo is now git-initialized (local identity `air.regista`) — commit-per-plan replaces rollback-by-hand; drift checks in plans remain the pre-flight guard.
 

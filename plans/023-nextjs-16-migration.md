@@ -60,7 +60,7 @@ This plan does the bump under the safety net built by plans 010/017 (real DB tes
 
 ## Git workflow
 
-Git exists (commit-per-plan on master, identity `air.regista`). One commit at the end: `build: migrate Next.js 15 → 16 (clears residual postcss advisories)`.
+Git exists (commit-per-plan on master, identity `air.regista`). One commit at the end: `build: migrate Next.js 15→16 + vitest 3→5 (clears ALL residual advisories: postcss + tinypool)`.
 
 ## Steps
 
@@ -136,4 +136,3 @@ Add the standard Next 16 ignores to `eslint.config.mjs` (`.next/`, `node_modules
 - `next lint` removal means CI lint invocations (if added later) must call `eslint .` directly.
 - Next 16's cache-by-default changes (fetch caching semantics) are the most likely silent behavior shift — the vitest api tests + live smoke cover the two hot paths (auth refresh, board fetch); a follow-up audit of other fetches is cheap insurance.
 - After this plan, the SEC-12/known-gap list in docs shrinks to: localStorage tokens (plan 024) + text/plain softening (plan 025).
-- Commit message reflects both fronts: `build: migrate Next.js 15→16 + vitest 3→5 (clears ALL residual advisories: postcss + tinypool)`.

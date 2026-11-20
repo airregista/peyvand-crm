@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-19
 
-**Status**: Implemented
+**Status**: In Progress (22/22 original plans DONE; convergence Phase 11 — T026–T031 — executing)
 
 **Input**: User description: "با اسکیل improve یکسری مشکل استخراج کردم که در فولدر plans در 22 پلن قرار گرفته بررسی کن" (Review the 22 improvement plans extracted by the improve skill under `plans/`, and track their execution as one remediation feature)
 
@@ -213,7 +213,7 @@ Users need the calendar to reflect real Persian calendar dates and phone numbers
 - **SC-007**: All previously-crashing daily surfaces (calendar, recycle bin, dashboard tasks, companies tab) render a normal working dataset without errors for at least 10 consecutive interactions each.
 - **SC-008**: With a 500-deal pipeline including conversation-heavy customers, the board remains interactively fast (sub-second interactions) and its data payload excludes interaction histories.
 - **SC-009**: The bulk import of 1,000 contacts completes within the 1-second performance contract, both before- and after-refactor (no regression from the shared-pipeline change).
-- **SC-010**: Zero known critical/high remote-execution advisories on the shipped web framework version at completion.
+- **SC-010**: Zero known critical/high remote-execution advisories on the shipped web framework version at completion. *(Clarified 2026-11-20 after analyze: "shipped" includes the dev toolchain the repo ships with — a critical dev-dependency RCE (tinypool via vitest) counts; criterion is `npm audit` = 0.)*
 
 ## Assumptions
 
@@ -224,3 +224,4 @@ Users need the calendar to reflect real Persian calendar dates and phone numbers
 - SMS/email provider keys and model keys are optional: sandbox/fallback modes are the default behavior and are legitimate release states, not failures.
 - Behavior contracts settled in the previous remediation feature (003) — skip-and-report import semantics, sub-second import benchmark, one-command revert on queue failure — remain binding; plans must not regress them.
 - Persian remains the language of user-facing messages; documentation updates keep the project's bilingual convention.
+- *(Added 2026-11-20)* Post-execution convergence (feature 004 Phase 11) may append hardening plans beyond the original 22 (currently 023–025, tracker wave 5): they are tracked in `plans/README.md` + tasks.md and inherit every convention above, but do not widen this spec's FR list — their acceptance lives in their own plan documents.
