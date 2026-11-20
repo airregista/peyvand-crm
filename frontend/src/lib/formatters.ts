@@ -1,9 +1,29 @@
 // Persian Localization & Formatting Utilities matching template/peyvand_crm.tsx
 const PERSIAN_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+const ARABIC_DIGIT_MAP: Record<string, string> = {
+  "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4",
+  "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
+};
+const PERSIAN_DIGIT_MAP: Record<string, string> = {
+  "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4",
+  "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9",
+};
 
 export function toPersianDigits(input: number | string | null | undefined): string {
   if (input === null || input === undefined) return "";
   return String(input).replace(/\d/g, (d) => PERSIAN_DIGITS[Number(d)]);
+}
+
+/**
+ * Normalizes Persian and Arabic numerals to ASCII digits.
+ * Strips non-digit characters except minus sign and decimal point.
+ */
+export function parsePersianDigits(input: string | number | null | undefined): string {
+  if (input === null || input === undefined) return "";
+  const converted = String(input)
+    .replace(/[۰-۹]/g, (d) => PERSIAN_DIGIT_MAP[d] ?? d)
+    .replace(/[٠-٩]/g, (d) => ARABIC_DIGIT_MAP[d] ?? d);
+  return converted.replace(/[^0-9.]/g, "");
 }
 
 export function formatMoney(amountToman: number | string | null | undefined, currency: "IRT" | "USD" | "EUR" = "IRT"): string {

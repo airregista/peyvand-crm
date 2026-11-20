@@ -23,6 +23,8 @@ import { PaginationFooter } from "@/components/shared/pagination-footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/lib/use-toast";
+import { validateIranianPhone, normalizePhone, validateEmail } from "@/lib/validations";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +37,7 @@ import { CsvImportDialog } from "@/components/shared/csv-import-dialog";
 export default function CustomersPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const [activeTab, setActiveTab] = useState<"customers" | "companies">("customers");
   const {
@@ -54,8 +57,13 @@ export default function CustomersPage() {
   const handleExportCsv = async () => {
     try {
       await downloadBlob("/customers/export", "peyvand_customers.csv");
+      toast({ title: "فایل خروجی با موفقیت دریافت شد", variant: "success" });
     } catch (err: any) {
-      alert(err.message || "خطا در دانلود خروجی");
+      toast({
+        title: "خطا در دانلود خروجی",
+        description: err.message || "امکان دریافت فایل وجود ندارد",
+        variant: "destructive",
+      });
     }
   };
 
@@ -65,6 +73,8 @@ export default function CustomersPage() {
   const [custEmail, setCustEmail] = useState("");
   const [custRole, setCustRole] = useState("");
   const [custCompanyId, setCustCompanyId] = useState("");
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   // Fetch companies
@@ -78,14 +88,29 @@ export default function CustomersPage() {
   const handleCreateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+
+    const phoneRes = validateIranianPhone(custPhone);
+    if (!phoneRes.isValid) {
+      setPhoneError(phoneRes.error || "شماره تلفن معتبر نیست");
+      return;
+    }
+
+    if (custEmail) {
+      const emailRes = validateEmail(custEmail);
+      if (!emailRes.isValid) {
+        setEmailError(emailRes.error || "ایمیل معتبر نیست");
+        return;
+      }
+    }
+
     try {
       await apiFetch("/customers", {
         method: "POST",
         body: JSON.stringify({
-          name: custName,
-          phone: custPhone,
-          email: custEmail || null,
-          role_title: custRole || null,
+          name: custName.trim(),
+          phone: phoneRes.normalized,
+          email: custEmail.trim() || null,
+          role_title: custRole.trim() || null,
           company_id: custCompanyId || null,
         }),
       });
@@ -95,9 +120,22 @@ export default function CustomersPage() {
       setCustEmail("");
       setCustRole("");
       setCustCompanyId("");
+      setPhoneError(null);
+      setEmailError(null);
       queryClient.invalidateQueries({ queryKey: ["customers"] });
+      toast({
+        title: "مخاطب جدید با موفقیت ثبت شد",
+        description: `پرونده «${custName}» در سیستم ایجاد گردید`,
+        variant: "success",
+      });
     } catch (err: any) {
-      setFormError(err.detail || "خطا در ایجاد مشتری جدید.");
+      const msg = err.detail || "خطا در ایجاد مشتری جدید.";
+      setFormError(msg);
+      toast({
+        title: "خطا در ایجاد مشتری",
+        description: msg,
+        variant: "destructive",
+      });
     }
   };
 
@@ -355,15 +393,42 @@ export default function CustomersPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">شماره تماس همراه</label>
+                <label className="text-xs font-bold text-foreground flex items-center justify-between">
+                  <span>شماره تماس (موبایل یا خط ثابت با پیش‌شماره)</span>
+                  <span className="text-[10px] text-muted-foreground font-normal">۱۱ رقم</span>
+                </label>
                 <Input
                   type="tel"
                   dir="ltr"
+                  maxLength={11}
                   value={custPhone}
-                  onChange={(e) => setCustPhone(e.target.value)}
-                  placeholder="09121234567"
+                  onChange={(e) => {
+                    const clean = normalizePhone(e.target.value);
+                    setCustPhone(clean);
+                    if (clean.length === 11) {
+                      const res = validateIranianPhone(clean);
+                      setPhoneError(res.isValid ? null : res.error || null);
+                    } else if (clean.length > 0) {
+                      setPhoneError("شماره باید ۱۱ رقم باشد");
+                    } else {
+                      setPhoneError(null);
+                    }
+                  }}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    const text = e.clipboardData.getData("text");
+                    const clean = normalizePhone(text);
+                    setCustPhone(clean);
+                    const res = validateIranianPhone(clean);
+                    setPhoneError(res.isValid ? null : res.error || null);
+                  }}
+                  placeholder="09121234567 یا 02188888888"
+                  className={phoneError ? "border-destructive focus-visible:ring-destructive" : ""}
                   required
                 />
+                {phoneError && (
+                  <p className="text-[11px] font-bold text-destructive">{phoneError}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -372,9 +437,22 @@ export default function CustomersPage() {
                   type="email"
                   dir="ltr"
                   value={custEmail}
-                  onChange={(e) => setCustEmail(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCustEmail(val);
+                    if (val.trim()) {
+                      const res = validateEmail(val);
+                      setEmailError(res.isValid ? null : res.error || null);
+                    } else {
+                      setEmailError(null);
+                    }
+                  }}
                   placeholder="info@example.com"
+                  className={emailError ? "border-destructive focus-visible:ring-destructive" : ""}
                 />
+                {emailError && (
+                  <p className="text-[11px] font-bold text-destructive">{emailError}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">

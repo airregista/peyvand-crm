@@ -21,6 +21,25 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useToast } from "@/lib/use-toast";
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -30,11 +49,13 @@ import {
 export default function AutomationsPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const isManagerOrAdmin =
     user?.role === "admin" || user?.role === "sales_manager";
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [deleteConfirmRuleId, setDeleteConfirmRuleId] = useState<string | null>(null);
   const [ruleName, setRuleName] = useState("");
   const [trigger, setTrigger] = useState("on_lead_created");
   const [condField, setCondField] = useState("source");
@@ -49,23 +70,40 @@ export default function AutomationsPage() {
 
   const handleToggleRule = async (rule: any) => {
     try {
+      const nextActive = !rule.is_active;
       await apiFetch(`/automations/${rule.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ is_active: !rule.is_active }),
+        body: JSON.stringify({ is_active: nextActive }),
       });
       refetch();
+      toast({
+        title: nextActive ? "قانون فعال شد" : "قانون غیرفعال شد",
+        variant: "success",
+      });
     } catch (err: any) {
-      alert(err.detail || "خطا در تغییر وضعیت قانون.");
+      toast({
+        title: "خطا در تغییر وضعیت قانون",
+        description: err.detail || "مشکلی پیش آمد",
+        variant: "destructive",
+      });
     }
   };
 
   const handleDeleteRule = async (ruleId: string) => {
-    if (!confirm("آیا از حذف این قانون اتومیشن اطمینان دارید؟")) return;
     try {
       await apiFetch(`/automations/${ruleId}`, { method: "DELETE" });
+      setDeleteConfirmRuleId(null);
       refetch();
+      toast({
+        title: "قانون اتومیشن حذف شد",
+        variant: "success",
+      });
     } catch (err: any) {
-      alert(err.detail || "خطا در حذف قانون.");
+      toast({
+        title: "خطا در حذف قانون",
+        description: err.detail || "مشکلی در حذف رخ داد",
+        variant: "destructive",
+      });
     }
   };
 
@@ -75,9 +113,9 @@ export default function AutomationsPage() {
       await apiFetch("/automations", {
         method: "POST",
         body: JSON.stringify({
-          name: ruleName,
+          name: ruleName.trim(),
           event_trigger: trigger,
-          conditions: { field: condField, op: "==", value: condValue },
+          conditions: { field: condField, op: "==", value: condValue.trim() },
           actions: [{ type: actionType }],
           is_active: true,
         }),
@@ -85,8 +123,17 @@ export default function AutomationsPage() {
       setCreateOpen(false);
       setRuleName("");
       refetch();
+      toast({
+        title: "قانون اتومیشن با موفقیت ثبت شد",
+        description: `قانون «${ruleName}» فعال گردید`,
+        variant: "success",
+      });
     } catch (err: any) {
-      alert(err.detail || "خطا در ایجاد قانون اتومیشن.");
+      toast({
+        title: "خطا در ایجاد قانون اتومیشن",
+        description: err.detail || "مشکلی رخ داد",
+        variant: "destructive",
+      });
     }
   };
 
@@ -222,7 +269,7 @@ export default function AutomationsPage() {
                 <div className="pt-2 border-t border-border/50 flex items-center justify-between text-[11px]">
                   <span className="text-muted-foreground">سقف عمق: ۳ لایه</span>
                   <button
-                    onClick={() => handleDeleteRule(rule.id)}
+                    onClick={() => setDeleteConfirmRuleId(rule.id)}
                     className="text-destructive font-bold hover:underline"
                   >
                     حذف قانون
@@ -232,6 +279,35 @@ export default function AutomationsPage() {
             ))}
           </div>
         )}
+
+        {/* Delete Confirmation Alert Dialog */}
+        <AlertDialog
+          open={!!deleteConfirmRuleId}
+          onOpenChange={(open) => {
+            if (!open) setDeleteConfirmRuleId(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>حذف قانون اتومیشن</AlertDialogTitle>
+              <AlertDialogDescription>
+                آیا از حذف این قانون خودکارسازی اطمینان دارید؟ با حذف آن، رویدادهای مربوطه دیگر به صورت خودکار پردازش نخواهند شد.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>انصراف</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  if (deleteConfirmRuleId) {
+                    handleDeleteRule(deleteConfirmRuleId);
+                  }
+                }}
+              >
+                حذف قطعی
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {/* Create Rule Dialog */}
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
@@ -253,31 +329,37 @@ export default function AutomationsPage() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-foreground">رویداد محرک (Trigger)</label>
-                <select
-                  value={trigger}
-                  onChange={(e) => setTrigger(e.target.value)}
-                  className="w-full h-11 rounded-2xl border border-input bg-card px-3 text-xs font-bold text-foreground focus:outline-none"
-                >
-                  <option value="on_lead_created">هنگام ایجاد سرنخ جدید</option>
-                  <option value="on_deal_created">هنگام ایجاد معامله جدید</option>
-                  <option value="on_deal_stage_changed">هنگام تغییر مرحله معامله</option>
-                  <option value="on_customer_created">هنگام ثبت مشتری جدید</option>
-                  <option value="on_activity_created">هنگام ایجاد فعالیت جدید</option>
-                  <option value="on_activity_completed">هنگام انجام فعالیت</option>
-                </select>
+                <Select value={trigger} onValueChange={setTrigger}>
+                  <SelectTrigger className="h-11 rounded-2xl">
+                    <SelectValue placeholder="انتخاب محرک" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="on_lead_created">هنگام ایجاد سرنخ جدید</SelectItem>
+                      <SelectItem value="on_deal_created">هنگام ایجاد معامله جدید</SelectItem>
+                      <SelectItem value="on_deal_stage_changed">هنگام تغییر مرحله معامله</SelectItem>
+                      <SelectItem value="on_customer_created">هنگام ثبت مشتری جدید</SelectItem>
+                      <SelectItem value="on_activity_created">هنگام ایجاد فعالیت جدید</SelectItem>
+                      <SelectItem value="on_activity_completed">هنگام انجام فعالیت</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-foreground">فیلد شرط</label>
-                  <select
-                    value={condField}
-                    onChange={(e) => setCondField(e.target.value)}
-                    className="w-full h-11 rounded-2xl border border-input bg-card px-3 text-xs font-bold text-foreground focus:outline-none"
-                  >
-                    <option value="source">منبع جذب (source)</option>
-                    <option value="priority">اولویت (priority)</option>
-                  </select>
+                  <Select value={condField} onValueChange={setCondField}>
+                    <SelectTrigger className="h-11 rounded-2xl">
+                      <SelectValue placeholder="انتخاب فیلد" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="source">منبع جذب (source)</SelectItem>
+                        <SelectItem value="priority">اولویت (priority)</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-1.5">
@@ -293,14 +375,17 @@ export default function AutomationsPage() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-foreground">اقدام خودکار (Action)</label>
-                <select
-                  value={actionType}
-                  onChange={(e) => setActionType(e.target.value)}
-                  className="w-full h-11 rounded-2xl border border-input bg-card px-3 text-xs font-bold text-foreground focus:outline-none"
-                >
-                  <option value="send_sms">ارسال خودکار پیامک خوش‌آمدگویی</option>
-                  <option value="send_email">ارسال خودکار ایمیل</option>
-                </select>
+                <Select value={actionType} onValueChange={setActionType}>
+                  <SelectTrigger className="h-11 rounded-2xl">
+                    <SelectValue placeholder="انتخاب اقدام" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="send_sms">ارسال خودکار پیامک خوش‌آمدگویی</SelectItem>
+                      <SelectItem value="send_email">ارسال خودکار ایمیل</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="pt-2 flex justify-end gap-2">

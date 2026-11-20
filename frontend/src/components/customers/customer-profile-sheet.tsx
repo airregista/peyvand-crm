@@ -19,7 +19,20 @@ import { apiFetch } from "@/lib/api";
 import { toPersianDigits } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useToast } from "@/lib/use-toast";
+import { validateIranianPhone, normalizePhone, validateEmail } from "@/lib/validations";
 
 interface CustomerProfileProps {
   customer: any;
@@ -32,17 +45,22 @@ export function CustomerProfileSheet({
   onClose,
   onUpdated,
 }: CustomerProfileProps) {
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<"timeline" | "edit">("timeline");
   const [timelineType, setTimelineType] = useState<"note" | "call" | "sms">("note");
   const [timelineTitle, setTimelineTitle] = useState("");
   const [timelineDetail, setTimelineDetail] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   // Edit fields
   const [name, setName] = useState(customer.name);
   const [phone, setPhone] = useState(customer.phone);
   const [email, setEmail] = useState(customer.email || "");
   const [roleTitle, setRoleTitle] = useState(customer.role_title || "");
+
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
 
   const handleAddTimeline = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,15 +72,23 @@ export function CustomerProfileSheet({
         method: "POST",
         body: JSON.stringify({
           type: timelineType,
-          title: timelineTitle,
-          detail: timelineDetail,
+          title: timelineTitle.trim(),
+          detail: timelineDetail.trim(),
         }),
       });
       setTimelineTitle("");
       setTimelineDetail("");
       onUpdated();
+      toast({
+        title: "رویداد با موفقیت در پرونده ثبت شد",
+        variant: "success",
+      });
     } catch (err: any) {
-      alert(err.detail || "خطا در ثبت رویداد.");
+      toast({
+        title: "خطا در ثبت رویداد",
+        description: err.detail || "مشکلی رخ داده است",
+        variant: "destructive",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -70,36 +96,65 @@ export function CustomerProfileSheet({
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    const phoneRes = validateIranianPhone(phone);
+    if (!phoneRes.isValid) {
+      setPhoneError(phoneRes.error || "شماره تلفن معتبر نیست");
+      return;
+    }
+
+    if (email) {
+      const emailRes = validateEmail(email);
+      if (!emailRes.isValid) {
+        setEmailError(emailRes.error || "ایمیل معتبر نیست");
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       await apiFetch(`/customers/${customer.id}`, {
         method: "PATCH",
         body: JSON.stringify({
-          name,
-          phone,
-          email: email || null,
-          role_title: roleTitle || null,
+          name: name.trim(),
+          phone: phoneRes.normalized,
+          email: email.trim() || null,
+          role_title: roleTitle.trim() || null,
         }),
       });
-      alert("اطلاعات مخاطب با موفقیت به‌روزرسانی شد.");
       onUpdated();
+      toast({
+        title: "مشخصات مخاطب با موفقیت به‌روزرسانی شد",
+        variant: "success",
+      });
     } catch (err: any) {
-      alert(err.detail || "خطا در به‌روزرسانی.");
+      toast({
+        title: "خطا در به‌روزرسانی اطلاعات",
+        description: err.detail || "مشکلی پیش آمد",
+        variant: "destructive",
+      });
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDeleteCustomer = async () => {
-    if (!confirm("آیا از انتقال این مشتری به سطل بازیافت اطمینان دارید؟")) return;
     try {
       await apiFetch(`/customers/${customer.id}`, {
         method: "DELETE",
       });
+      setDeleteConfirmOpen(false);
       onClose();
       onUpdated();
+      toast({
+        title: "مخاطب به سطل بازیافت منتقل شد",
+        variant: "success",
+      });
     } catch (err: any) {
-      alert(err.detail || "خطا در حذف مشتری.");
+      toast({
+        title: "خطا در حذف مخاطب",
+        description: err.detail || "امکان حذف مخاطب وجود ندارد",
+        variant: "destructive",
+      });
     }
   };
 
@@ -137,7 +192,7 @@ export function CustomerProfileSheet({
 
           <div className="flex items-center gap-1">
             <button
-              onClick={handleDeleteCustomer}
+              onClick={() => setDeleteConfirmOpen(true)}
               className="h-9 w-9 rounded-full flex items-center justify-center text-destructive hover:bg-destructive/10 transition-colors"
               title="انتقال به سطل بازیافت"
             >
@@ -151,6 +206,27 @@ export function CustomerProfileSheet({
             </button>
           </div>
         </div>
+
+        {/* Delete Confirmation Alert Dialog */}
+        <AlertDialog
+          open={deleteConfirmOpen}
+          onOpenChange={setDeleteConfirmOpen}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>انتقال مخاطب به سطل بازیافت</AlertDialogTitle>
+              <AlertDialogDescription>
+                آیا از انتقال پرونده «{customer.name}» به سطل بازیافت اطمینان دارید؟ در صورت نیاز بعداً می‌توانید آن را بازیابی کنید.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>انصراف</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDeleteCustomer}>
+                انتقال به زباله‌دان
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {/* Tab Selection */}
         <div className="px-6 pt-4 border-b border-border flex items-center gap-4">
@@ -232,12 +308,11 @@ export function CustomerProfileSheet({
                   placeholder="عنوان تعامل (مثال: تماس جهت استعلام قیمت)"
                   required
                 />
-                <textarea
+                <Textarea
                   value={timelineDetail}
                   onChange={(e) => setTimelineDetail(e.target.value)}
                   placeholder="شرح جزئیات گفتگو یا نکات مطرح شده..."
                   rows={3}
-                  className="w-full rounded-2xl border border-input bg-card p-3 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                   required
                 />
                 <div className="flex justify-end">
@@ -298,13 +373,63 @@ export function CustomerProfileSheet({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">شماره تلفن همراه</label>
-                <Input value={phone} onChange={(e) => setPhone(e.target.value)} required />
+                <label className="text-xs font-bold text-foreground flex items-center justify-between">
+                  <span>شماره تلفن همراه یا ثابت</span>
+                  <span className="text-[10px] text-muted-foreground font-normal">۱۱ رقم</span>
+                </label>
+                <Input
+                  dir="ltr"
+                  maxLength={11}
+                  value={phone}
+                  onChange={(e) => {
+                    const clean = normalizePhone(e.target.value);
+                    setPhone(clean);
+                    if (clean.length === 11) {
+                      const res = validateIranianPhone(clean);
+                      setPhoneError(res.isValid ? null : res.error || null);
+                    } else if (clean.length > 0) {
+                      setPhoneError("شماره باید ۱۱ رقم باشد");
+                    } else {
+                      setPhoneError(null);
+                    }
+                  }}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    const text = e.clipboardData.getData("text");
+                    const clean = normalizePhone(text);
+                    setPhone(clean);
+                    const res = validateIranianPhone(clean);
+                    setPhoneError(res.isValid ? null : res.error || null);
+                  }}
+                  className={phoneError ? "border-destructive focus-visible:ring-destructive" : ""}
+                  required
+                />
+                {phoneError && (
+                  <p className="text-[11px] font-bold text-destructive">{phoneError}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-foreground">پست الکترونیکی</label>
-                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Input
+                  type="email"
+                  dir="ltr"
+                  value={email}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setEmail(val);
+                    if (val.trim()) {
+                      const res = validateEmail(val);
+                      setEmailError(res.isValid ? null : res.error || null);
+                    } else {
+                      setEmailError(null);
+                    }
+                  }}
+                  className={emailError ? "border-destructive focus-visible:ring-destructive" : ""}
+                />
+                {emailError && (
+                  <p className="text-[11px] font-bold text-destructive">{emailError}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">

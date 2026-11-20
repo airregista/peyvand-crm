@@ -31,8 +31,9 @@ export function useListQuery<T>(
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
 
+  const baseKey = endpoint.replace(/^\//, "");
   const query = useQuery<Paginated<T>, Error>({
-    queryKey: [endpoint, page, deferredSearch, extraFilters],
+    queryKey: [baseKey, page, deferredSearch, extraFilters],
     queryFn: () => apiFetch<Paginated<T>>(buildUrl(endpoint, page, deferredSearch, extraFilters)),
   });
 

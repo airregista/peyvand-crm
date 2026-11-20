@@ -24,19 +24,31 @@ import { useListQuery } from "@/lib/use-list-query";
 import { PaginationFooter } from "@/components/shared/pagination-footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/lib/use-toast";
+import { validateIranianPhone, normalizePhone, validateEmail } from "@/lib/validations";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { LeadConvertDialog } from "@/components/leads/lead-convert-dialog";
 import { CsvImportDialog } from "@/components/shared/csv-import-dialog";
 
 export default function LeadsPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [priorityFilter, setPriorityFilter] = useState<string>("");
@@ -61,8 +73,13 @@ export default function LeadsPage() {
   const handleExportCsv = async () => {
     try {
       await downloadBlob("/leads/export", "peyvand_leads.csv");
+      toast({ title: "فایل خروجی با موفقیت دانلود شد", variant: "success" });
     } catch (err: any) {
-      alert(err.message || "خطا در دانلود خروجی");
+      toast({
+        title: "خطا در دانلود خروجی",
+        description: err.message || "امکان دریافت فایل وجود ندارد",
+        variant: "destructive",
+      });
     }
   };
 
@@ -75,6 +92,8 @@ export default function LeadsPage() {
   const [leadPriority, setLeadPriority] = useState("medium");
   const [leadNotes, setLeadNotes] = useState("");
 
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [duplicateCustomerAlert, setDuplicateCustomerAlert] = useState<any>(null);
 
@@ -83,17 +102,31 @@ export default function LeadsPage() {
     setFormError(null);
     setDuplicateCustomerAlert(null);
 
+    const phoneValidation = validateIranianPhone(leadPhone);
+    if (!phoneValidation.isValid) {
+      setPhoneError(phoneValidation.error || "شماره تلفن معتبر نیست");
+      return;
+    }
+
+    if (leadEmail) {
+      const emailValidation = validateEmail(leadEmail);
+      if (!emailValidation.isValid) {
+        setEmailError(emailValidation.error || "ایمیل معتبر نیست");
+        return;
+      }
+    }
+
     try {
       await apiFetch("/leads", {
         method: "POST",
         body: JSON.stringify({
-          full_name: leadName,
-          phone: leadPhone,
-          email: leadEmail || null,
-          company_name: leadCompany || null,
+          full_name: leadName.trim(),
+          phone: phoneValidation.normalized,
+          email: leadEmail.trim() || null,
+          company_name: leadCompany.trim() || null,
           source: leadSource,
           priority: leadPriority,
-          notes: leadNotes || null,
+          notes: leadNotes.trim() || null,
         }),
       });
 
@@ -103,14 +136,27 @@ export default function LeadsPage() {
       setLeadEmail("");
       setLeadCompany("");
       setLeadNotes("");
+      setPhoneError(null);
+      setEmailError(null);
+      refetch();
       queryClient.invalidateQueries({ queryKey: ["leads"] });
+      toast({
+        title: "سرنخ با موفقیت ایجاد شد",
+        description: `سرنخ ${leadName} به چرخه فروش افزوده شد`,
+        variant: "success",
+      });
     } catch (err: any) {
       if (err.status === 409 && err.detail?.code === "PHONE_EXISTS_AS_CUSTOMER") {
         setDuplicateCustomerAlert(err.detail);
       } else {
-        setFormError(
-          typeof err.detail === "string" ? err.detail : "خطا در ثبت سرنخ."
-        );
+        const errorMsg =
+          typeof err.detail === "string" ? err.detail : "خطا در ثبت سرنخ.";
+        setFormError(errorMsg);
+        toast({
+          title: "خطا در ثبت سرنخ",
+          description: errorMsg,
+          variant: "destructive",
+        });
       }
     }
   };
@@ -121,9 +167,19 @@ export default function LeadsPage() {
         method: "PATCH",
         body: JSON.stringify({ status: newStatus }),
       });
+      refetch();
       queryClient.invalidateQueries({ queryKey: ["leads"] });
+      toast({
+        title: "وضعیت سرنخ تغییر کرد",
+        description: `وضعیت به ${statusLabelMap[newStatus]?.label || newStatus} به‌روزرسانی شد`,
+        variant: "success",
+      });
     } catch (err: any) {
-      alert(err.detail || "خطا در تغییر وضعیت.");
+      toast({
+        title: "خطا در تغییر وضعیت",
+        description: err.detail || "امکان تغییر وضعیت سرنخ وجود ندارد",
+        variant: "destructive",
+      });
     }
   };
 
@@ -202,36 +258,48 @@ export default function LeadsPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
+            <Select
+              value={statusFilter || "all"}
+              onValueChange={(val) => {
+                setStatusFilter(val === "all" ? "" : val);
                 setPage(1);
               }}
-              className="h-10 rounded-2xl border border-input bg-muted/40 px-3 text-xs font-bold text-foreground focus:outline-none"
             >
-              <option value="">تمام وضعیت‌ها</option>
-              <option value="new">جدید</option>
-              <option value="contacted">تماس اولیه</option>
-              <option value="qualified">واجد شرایط</option>
-              <option value="converted">تبدیل شده</option>
-              <option value="lost">رد شده</option>
-            </select>
+              <SelectTrigger className="w-[140px]">
+                <SelectValue placeholder="تمام وضعیت‌ها" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="all">تمام وضعیت‌ها</SelectItem>
+                  <SelectItem value="new">جدید</SelectItem>
+                  <SelectItem value="contacted">تماس اولیه</SelectItem>
+                  <SelectItem value="qualified">واجد شرایط</SelectItem>
+                  <SelectItem value="converted">تبدیل شده</SelectItem>
+                  <SelectItem value="lost">رد شده</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
 
-            <select
-              value={priorityFilter}
-              onChange={(e) => {
-                setPriorityFilter(e.target.value);
+            <Select
+              value={priorityFilter || "all"}
+              onValueChange={(val) => {
+                setPriorityFilter(val === "all" ? "" : val);
                 setPage(1);
               }}
-              className="h-10 rounded-2xl border border-input bg-muted/40 px-3 text-xs font-bold text-foreground focus:outline-none"
             >
-              <option value="">تمام اولویت‌ها</option>
-              <option value="urgent">فوری</option>
-              <option value="high">بالا</option>
-              <option value="medium">متوسط</option>
-              <option value="low">پایین</option>
-            </select>
+              <SelectTrigger className="w-[140px]">
+                <SelectValue placeholder="تمام اولویت‌ها" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="all">تمام اولویت‌ها</SelectItem>
+                  <SelectItem value="urgent">فوری</SelectItem>
+                  <SelectItem value="high">بالا</SelectItem>
+                  <SelectItem value="medium">متوسط</SelectItem>
+                  <SelectItem value="low">پایین</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
@@ -334,16 +402,16 @@ export default function LeadsPage() {
                       )}
 
                       {lead.status !== "converted" && (
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1.5">
                           <button
                             onClick={() => handleStatusChange(lead.id, "contacted")}
-                            className="px-2 py-1 rounded-lg text-[10px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground"
+                            className="px-2.5 py-1 rounded-xl text-[10px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground inline-flex items-center justify-center text-center transition-colors"
                           >
                             تماس
                           </button>
                           <button
                             onClick={() => handleStatusChange(lead.id, "qualified")}
-                            className="px-2 py-1 rounded-lg text-[10px] font-bold text-amber-600 hover:bg-amber-500/10"
+                            className="px-2.5 py-1 rounded-xl text-[10px] font-bold text-amber-600 bg-amber-500/10 hover:bg-amber-500/20 inline-flex items-center justify-center text-center transition-colors"
                           >
                             تایید
                           </button>
@@ -434,17 +502,68 @@ export default function LeadsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">
-                  شماره تلفن همراه
+                <label className="text-xs font-bold text-foreground flex items-center justify-between">
+                  <span>شماره تماس (موبایل یا خط ثابت با پیش‌شماره)</span>
+                  <span className="text-[10px] text-muted-foreground font-normal">۱۱ رقم</span>
                 </label>
                 <Input
                   type="tel"
                   dir="ltr"
+                  maxLength={11}
                   value={leadPhone}
-                  onChange={(e) => setLeadPhone(e.target.value)}
-                  placeholder="09121234567"
+                  onChange={(e) => {
+                    const clean = normalizePhone(e.target.value);
+                    setLeadPhone(clean);
+                    if (clean.length === 11) {
+                      const res = validateIranianPhone(clean);
+                      setPhoneError(res.isValid ? null : res.error || null);
+                    } else if (clean.length > 0) {
+                      setPhoneError("شماره باید ۱۱ رقم باشد");
+                    } else {
+                      setPhoneError(null);
+                    }
+                  }}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    const text = e.clipboardData.getData("text");
+                    const clean = normalizePhone(text);
+                    setLeadPhone(clean);
+                    const res = validateIranianPhone(clean);
+                    setPhoneError(res.isValid ? null : res.error || null);
+                  }}
+                  placeholder="09121234567 یا 02188888888"
+                  className={phoneError ? "border-destructive focus-visible:ring-destructive" : ""}
                   required
                 />
+                {phoneError && (
+                  <p className="text-[11px] font-bold text-destructive">{phoneError}</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-foreground">
+                  ایمیل (اختیاری)
+                </label>
+                <Input
+                  type="email"
+                  dir="ltr"
+                  value={leadEmail}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setLeadEmail(val);
+                    if (val.trim()) {
+                      const res = validateEmail(val);
+                      setEmailError(res.isValid ? null : res.error || null);
+                    } else {
+                      setEmailError(null);
+                    }
+                  }}
+                  placeholder="name@company.com"
+                  className={emailError ? "border-destructive focus-visible:ring-destructive" : ""}
+                />
+                {emailError && (
+                  <p className="text-[11px] font-bold text-destructive">{emailError}</p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -458,42 +577,47 @@ export default function LeadsPage() {
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-foreground">منبع</label>
-                  <select
-                    value={leadSource}
-                    onChange={(e) => setLeadSource(e.target.value)}
-                    className="w-full h-11 rounded-2xl border border-input bg-muted/40 px-3 text-xs font-bold text-foreground focus:outline-none"
-                  >
-                    <option value="وب‌سایت">وب‌سایت</option>
-                    <option value="اینستاگرام">اینستاگرام</option>
-                    <option value="نمایشگاه">نمایشگاه</option>
-                    <option value="معرفی">معرفی دوستان</option>
-                    <option value="تبلیغات">تبلیغات کلیکی</option>
-                  </select>
+                  <Select value={leadSource} onValueChange={setLeadSource}>
+                    <SelectTrigger className="h-11 rounded-2xl">
+                      <SelectValue placeholder="انتخاب منبع" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="وب‌سایت">وب‌سایت</SelectItem>
+                        <SelectItem value="اینستاگرام">اینستاگرام</SelectItem>
+                        <SelectItem value="نمایشگاه">نمایشگاه</SelectItem>
+                        <SelectItem value="معرفی">معرفی دوستان</SelectItem>
+                        <SelectItem value="تبلیغات">تبلیغات کلیکی</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-foreground">اولویت</label>
-                <select
-                  value={leadPriority}
-                  onChange={(e) => setLeadPriority(e.target.value)}
-                  className="w-full h-11 rounded-2xl border border-input bg-muted/40 px-3 text-xs font-bold text-foreground focus:outline-none"
-                >
-                  <option value="urgent">فوری</option>
-                  <option value="high">بالا</option>
-                  <option value="medium">متوسط</option>
-                  <option value="low">پایین</option>
-                </select>
+                <Select value={leadPriority} onValueChange={setLeadPriority}>
+                  <SelectTrigger className="h-11 rounded-2xl">
+                    <SelectValue placeholder="انتخاب اولویت" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="urgent">فوری</SelectItem>
+                      <SelectItem value="high">بالا</SelectItem>
+                      <SelectItem value="medium">متوسط</SelectItem>
+                      <SelectItem value="low">پایین</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-foreground">یادداشت</label>
-                <textarea
+                <Textarea
                   value={leadNotes}
                   onChange={(e) => setLeadNotes(e.target.value)}
                   placeholder="نکات اولیه یا درخواست کاربر..."
                   rows={2}
-                  className="w-full rounded-2xl border border-input bg-muted/40 p-3 text-xs font-bold text-foreground focus:outline-none"
                 />
               </div>
 

@@ -17,10 +17,19 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api";
-import { formatMoney, toPersianDigits } from "@/lib/formatters";
+import { formatMoney, toPersianDigits, parsePersianDigits } from "@/lib/formatters";
+import { useToast } from "@/lib/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +44,7 @@ import {
 export default function PipelinePage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const [selectedDeal, setSelectedDeal] = useState<any>(null);
   const [lostModalOpen, setLostModalOpen] = useState(false);
@@ -113,6 +123,16 @@ export default function PipelinePage() {
       if (context?.prevBoard) {
         queryClient.setQueryData(["pipeline-board"], context.prevBoard);
       }
+      toast({
+        title: "خطا در انتقال مرحله معامله",
+        variant: "destructive",
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "مرحله معامله به‌روزرسانی شد",
+        variant: "success",
+      });
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["pipeline-board"] });
@@ -126,15 +146,19 @@ export default function PipelinePage() {
   const handleCreateDeal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newDealCustomerId) {
-      alert("لطفاً یک مشتری را انتخاب فرمایید.");
+      toast({
+        title: "مشتری انتخاب نشده است",
+        description: "لطفاً یک مشتری را برای این معامله انتخاب فرمایید",
+        variant: "destructive",
+      });
       return;
     }
     try {
       await apiFetch("/deals", {
         method: "POST",
         body: JSON.stringify({
-          title: newDealTitle,
-          value: Number(newDealValue),
+          title: newDealTitle.trim(),
+          value: Number(newDealValue) || 0,
           customer_id: newDealCustomerId,
           stage_id: newDealStageId || (boardData?.stages?.[0]?.stage?.id as string | undefined),
         }),
@@ -143,9 +167,19 @@ export default function PipelinePage() {
       setNewDealTitle("");
       setNewDealValue(0);
       setNewDealCustomerId("");
+      setNewDealStageId("");
       queryClient.invalidateQueries({ queryKey: ["pipeline-board"] });
+      toast({
+        title: "معامله با موفقیت ثبت شد",
+        description: `کارت «${newDealTitle}» به پایپ‌لاین افزوده گردید`,
+        variant: "success",
+      });
     } catch (err: any) {
-      alert(err.detail || "خطا در ثبت معامله.");
+      toast({
+        title: "خطا در ثبت معامله",
+        description: err.detail || "مشکلی در ذخیره اطلاعات پیش آمد",
+        variant: "destructive",
+      });
     }
   };
 
@@ -382,49 +416,69 @@ export default function PipelinePage() {
                   ارزش معامله (تومان)
                 </label>
                 <Input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
                   dir="ltr"
-                  value={newDealValue || ""}
-                  onChange={(e) => setNewDealValue(Number(e.target.value))}
-                  placeholder="0"
+                  value={newDealValue ? toPersianDigits(newDealValue.toLocaleString("en-US")) : ""}
+                  onChange={(e) => {
+                    const rawDigits = parsePersianDigits(e.target.value);
+                    setNewDealValue(Number(rawDigits) || 0);
+                  }}
+                  placeholder="۰"
                   required
                 />
+                {newDealValue > 0 && (
+                  <p className="text-[11px] font-bold text-muted-foreground bg-muted/60 px-3 py-1.5 rounded-xl flex items-center justify-between">
+                    <span>معادل:</span>
+                    <span className="text-foreground">{formatMoney(newDealValue)}</span>
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-foreground">
                   انتخاب مشتری
                 </label>
-                <select
+                <Select
                   value={newDealCustomerId}
-                  onChange={(e) => setNewDealCustomerId(e.target.value)}
-                  className="w-full h-11 rounded-2xl border border-input bg-card px-3 text-xs font-bold text-foreground focus:outline-none"
-                  required
+                  onValueChange={setNewDealCustomerId}
                 >
-                  <option value="">انتخاب از فهرست مشتریان...</option>
-                  {customersData?.items?.map((cust: any) => (
-                    <option key={cust.id} value={cust.id}>
-                      {cust.name} ({cust.phone})
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger className="h-11 rounded-2xl">
+                    <SelectValue placeholder="انتخاب از فهرست مشتریان..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {customersData?.items?.map((cust: any) => (
+                        <SelectItem key={cust.id} value={cust.id}>
+                          {cust.name} {cust.phone ? `(${toPersianDigits(cust.phone)})` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-foreground">
                   مرحله اولیه
                 </label>
-                <select
-                  value={newDealStageId}
-                  onChange={(e) => setNewDealStageId(e.target.value)}
-                  className="w-full h-11 rounded-2xl border border-input bg-card px-3 text-xs font-bold text-foreground focus:outline-none"
+                <Select
+                  value={newDealStageId || (boardData?.stages?.[0]?.stage?.id ?? "")}
+                  onValueChange={setNewDealStageId}
                 >
-                  {boardData?.stages?.map((s: any) => (
-                    <option key={s.stage.id} value={s.stage.id}>
-                      {s.stage.title}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger className="h-11 rounded-2xl">
+                    <SelectValue placeholder="انتخاب مرحله..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {boardData?.stages?.map((s: any) => (
+                        <SelectItem key={s.stage.id} value={s.stage.id}>
+                          {s.stage.title}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="pt-2 flex justify-end gap-2">

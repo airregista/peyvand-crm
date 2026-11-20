@@ -76,10 +76,10 @@ export function Shell({
   return (
     <div className="min-h-screen bg-background text-foreground font-vazirmatn flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex flex-col justify-between w-72 shrink-0 border-e border-border bg-card px-5 py-6 select-none">
+      <aside className="hidden lg:flex flex-col justify-between w-72 shrink-0 h-screen sticky top-0 overflow-y-auto border-e border-border bg-card px-5 py-6 select-none">
         <div className="space-y-6">
           {/* Logo & Brand */}
-          <div className="flex items-center gap-3 px-2">
+          <Link href="/dashboard" className="flex items-center gap-3 px-2 hover:opacity-90 transition-opacity">
             <div className="h-10 w-10 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center font-black text-lg shadow-sm">
               پ
             </div>
@@ -88,13 +88,10 @@ export function Shell({
                 <span className="font-extrabold text-base tracking-tight text-foreground">
                   پیوند CRM
                 </span>
-                <span className="rounded-full bg-accent text-accent-foreground px-2 py-0.5 text-[10px] font-extrabold">
-                  نسخه ۲.۰
-                </span>
               </div>
               <p className="text-xs text-muted-foreground">سامانه جامع ارتباط با مشتریان</p>
             </div>
-          </div>
+          </Link>
 
           {/* Nav Items */}
           <nav className="space-y-1">
@@ -126,15 +123,10 @@ export function Shell({
           {onOpenAiAssistant && (
             <button
               onClick={onOpenAiAssistant}
-              className="w-full min-h-[44px] flex items-center justify-between px-3.5 py-2 rounded-2xl bg-gradient-to-r from-accent/20 to-accent/10 border border-accent/40 text-foreground hover:bg-accent/30 transition-all text-xs font-bold"
+              className="w-full min-h-[44px] flex items-center justify-start gap-2 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-accent/20 to-accent/10 border border-accent/40 text-foreground hover:bg-accent/30 transition-all text-xs font-bold"
             >
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-accent-foreground" />
-                <span>دستیار هوش مصنوعی</span>
-              </div>
-              <span className="text-[10px] bg-accent text-accent-foreground px-2 py-0.5 rounded-full font-black">
-                LangGraph
-              </span>
+              <Sparkles className="h-4 w-4 text-accent-foreground" />
+              <span>دستیار هوش مصنوعی</span>
             </button>
           )}
 
@@ -189,12 +181,16 @@ export function Shell({
       >
         <div className="space-y-5">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
+            <Link
+              href="/dashboard"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-2.5 hover:opacity-90 transition-opacity"
+            >
               <div className="h-9 w-9 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center font-black text-base">
                 پ
               </div>
               <span className="font-extrabold text-sm text-foreground">پیوند CRM</span>
-            </div>
+            </Link>
             <button
               onClick={() => setMobileMenuOpen(false)}
               className="h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted"
@@ -247,25 +243,31 @@ export function Shell({
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Mobile Header */}
-        <header className="lg:hidden flex items-center justify-between h-16 px-4 border-b border-border bg-card shrink-0">
-          <button
-            onClick={() => setMobileMenuOpen(true)}
-            className="h-10 w-10 rounded-2xl flex items-center justify-center text-foreground hover:bg-muted border border-border"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-          <div className="flex items-center gap-2">
-            <div className="h-7 w-7 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-black text-xs">
-              پ
-            </div>
-            <span className="font-extrabold text-sm text-foreground">پیوند CRM</span>
+        {/* Top Header (Desktop & Mobile) */}
+        <header className="flex items-center justify-between h-16 px-4 sm:px-6 lg:px-8 border-b border-border bg-card shrink-0">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden h-10 w-10 rounded-2xl flex items-center justify-center text-foreground hover:bg-muted border border-border"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <Link
+              href="/dashboard"
+              className="flex items-center gap-2 hover:opacity-90 transition-opacity lg:hidden"
+            >
+              <div className="h-8 w-8 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-black text-xs">
+                پ
+              </div>
+              <span className="font-extrabold text-sm text-foreground">پیوند CRM</span>
+            </Link>
           </div>
           <div className="flex items-center gap-2">
             <NotificationBell />
             <button
               onClick={toggleDarkMode}
-              className="h-10 w-10 rounded-2xl flex items-center justify-center text-muted-foreground hover:text-foreground border border-border"
+              className="h-10 w-10 rounded-2xl flex items-center justify-center text-muted-foreground hover:text-foreground border border-border hover:bg-muted transition-colors"
+              title="تغییر پوسته"
             >
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>

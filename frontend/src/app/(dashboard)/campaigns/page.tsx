@@ -19,7 +19,27 @@ import { apiFetch } from "@/lib/api";
 import { toPersianDigits } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useToast } from "@/lib/use-toast";
 import {
   Dialog,
   DialogContent,
@@ -30,8 +50,10 @@ import {
 export default function CampaignsPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [launchConfirmCampaignId, setLaunchConfirmCampaignId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [channel, setChannel] = useState("sms");
   const [templateContent, setTemplateContent] = useState("");
@@ -55,9 +77,9 @@ export default function CampaignsPage() {
       await apiFetch("/campaigns", {
         method: "POST",
         body: JSON.stringify({
-          title,
+          title: title.trim(),
           channel,
-          template_content: templateContent,
+          template_content: templateContent.trim(),
           target_filter: { target_type: targetType },
         }),
       });
@@ -65,20 +87,38 @@ export default function CampaignsPage() {
       setTitle("");
       setTemplateContent("");
       refetch();
+      toast({
+        title: "کمپین با موفقیت ایجاد شد",
+        description: `کمپین «${title}» به صورت پیش‌نویس ذخیره گردید`,
+        variant: "success",
+      });
     } catch (err: any) {
-      alert(err.detail || "خطا در ایجاد کمپین.");
+      toast({
+        title: "خطا در ایجاد کمپین",
+        description: err.detail || "مشکلی رخ داده است",
+        variant: "destructive",
+      });
     }
   };
 
   const handleLaunch = async (campaignId: string) => {
-    if (!confirm("آیا از ارسال همگانی این کمپین به صف پردازش اطمینان دارید؟")) return;
     try {
       await apiFetch(`/campaigns/${campaignId}/launch`, {
         method: "POST",
       });
+      setLaunchConfirmCampaignId(null);
       refetch();
+      toast({
+        title: "کمپین به صف پردازش ارسال شد",
+        description: "پیام‌ها به صورت ناهمگام توسط کارگزار Redis پردازش می‌شوند",
+        variant: "success",
+      });
     } catch (err: any) {
-      alert(err.detail || "خطا در ارسال کمپین.");
+      toast({
+        title: "خطا در ارسال کمپین",
+        description: err.detail || "امکان ارسال کمپین وجود ندارد",
+        variant: "destructive",
+      });
     }
   };
 
@@ -190,7 +230,7 @@ export default function CampaignsPage() {
                       <Button
                         size="sm"
                         variant="accent"
-                        onClick={() => handleLaunch(camp.id)}
+                        onClick={() => setLaunchConfirmCampaignId(camp.id)}
                         className="gap-1.5 text-[11px] h-8"
                       >
                         <Play className="h-3.5 w-3.5" />
@@ -214,6 +254,35 @@ export default function CampaignsPage() {
           </div>
         )}
 
+        {/* Bulk Send Confirmation Alert Dialog */}
+        <AlertDialog
+          open={!!launchConfirmCampaignId}
+          onOpenChange={(open) => {
+            if (!open) setLaunchConfirmCampaignId(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>تایید ارسال گروهی کمپین</AlertDialogTitle>
+              <AlertDialogDescription>
+                آیا از ارسال همگانی این کمپین به صف پردازش ناهمگام اطمینان دارید؟ پیام‌ها بلافاصله برای تمامی مخاطبان هدف ارسال خواهند شد.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>انصراف</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  if (launchConfirmCampaignId) {
+                    handleLaunch(launchConfirmCampaignId);
+                  }
+                }}
+              >
+                تایید و ارسال به صف
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
         {/* Create Campaign Modal */}
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogContent>
@@ -235,26 +304,32 @@ export default function CampaignsPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-foreground">کانال ارسال</label>
-                  <select
-                    value={channel}
-                    onChange={(e) => setChannel(e.target.value)}
-                    className="w-full h-11 rounded-2xl border border-input bg-card px-3 text-xs font-bold text-foreground focus:outline-none"
-                  >
-                    <option value="sms">پیامک متنی (SMS)</option>
-                    <option value="email">پست الکترونیکی (Email)</option>
-                  </select>
+                  <Select value={channel} onValueChange={setChannel}>
+                    <SelectTrigger className="h-11 rounded-2xl">
+                      <SelectValue placeholder="انتخاب کانال" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="sms">پیامک متنی (SMS)</SelectItem>
+                        <SelectItem value="email">پست الکترونیکی (Email)</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-foreground">جامعه هدف</label>
-                  <select
-                    value={targetType}
-                    onChange={(e) => setTargetType(e.target.value)}
-                    className="w-full h-11 rounded-2xl border border-input bg-card px-3 text-xs font-bold text-foreground focus:outline-none"
-                  >
-                    <option value="customers">کلیه مشتریان رسمی</option>
-                    <option value="leads">کلیه سرنخ‌های در جریان</option>
-                  </select>
+                  <Select value={targetType} onValueChange={setTargetType}>
+                    <SelectTrigger className="h-11 rounded-2xl">
+                      <SelectValue placeholder="انتخاب جامعه هدف" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="customers">کلیه مشتریان رسمی</SelectItem>
+                        <SelectItem value="leads">کلیه سرنخ‌های در جریان</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
@@ -270,12 +345,11 @@ export default function CampaignsPage() {
                 <label className="text-xs font-bold text-foreground">
                   متن پیام (Template)
                 </label>
-                <textarea
+                <Textarea
                   value={templateContent}
                   onChange={(e) => setTemplateContent(e.target.value)}
                   placeholder="سلام و درود، پیشنهاد ویژه جشنواره پاییزه پیوند برای شما آماده است..."
                   rows={4}
-                  className="w-full rounded-2xl border border-input bg-card p-3 text-xs font-bold text-foreground focus:outline-none"
                   required
                 />
               </div>

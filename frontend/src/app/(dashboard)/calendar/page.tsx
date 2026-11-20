@@ -23,7 +23,18 @@ import { apiFetch } from "@/lib/api";
 import { dateKey, jalaliDayInfo, jalaliDayLabel, toPersianDigits } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/lib/use-toast";
+import { ShamsiDatePicker } from "@/components/calendar/shamsi-date-picker";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +45,7 @@ import {
 export default function CalendarPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const [filterType, setFilterType] = useState<string>("");
   const [filterDone, setFilterDone] = useState<string>("");
@@ -44,6 +56,7 @@ export default function CalendarPage() {
   const [title, setTitle] = useState("");
   const [type, setType] = useState("task");
   const [dueHours, setDueHours] = useState(24);
+  const [customDueDate, setCustomDueDate] = useState<Date | null>(null);
   const [note, setNote] = useState("");
 
   const currentJalaliMonthYear = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
@@ -113,37 +126,58 @@ export default function CalendarPage() {
 
   const handleToggleDone = async (activity: any) => {
     try {
+      const nextDone = !activity.is_done;
       await apiFetch(`/activities/${activity.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ is_done: !activity.is_done }),
+        body: JSON.stringify({ is_done: nextDone }),
       });
       refetch();
       queryClient.invalidateQueries({ queryKey: ["notifications-poll"] });
+      toast({
+        title: nextDone ? "وظیفه به وضعیت انجام شد تغییر یافت" : "وظیفه بازگشایی شد",
+        variant: "success",
+      });
     } catch (err: any) {
-      alert(err.detail || "خطا در تغییر وضعیت کار.");
+      toast({
+        title: "خطا در تغییر وضعیت کار",
+        description: err.detail || "مشکلی در ذخیره رخ داد",
+        variant: "destructive",
+      });
     }
   };
 
   const handleCreateActivity = async (e: React.FormEvent) => {
     e.preventDefault();
-    const dueDate = new Date(Date.now() + dueHours * 3600 * 1000).toISOString();
+    const dueDate = customDueDate
+      ? customDueDate.toISOString()
+      : new Date(Date.now() + dueHours * 3600 * 1000).toISOString();
 
     try {
       await apiFetch("/activities", {
         method: "POST",
         body: JSON.stringify({
-          title,
+          title: title.trim(),
           type,
           due_date: dueDate,
-          note: note || null,
+          note: note.trim() || null,
         }),
       });
       setCreateModalOpen(false);
       setTitle("");
       setNote("");
+      setCustomDueDate(null);
       refetch();
+      toast({
+        title: "فعالیت با موفقیت ثبت شد",
+        description: `وظیفه «${title}» به تقویم کاری افزوده شد`,
+        variant: "success",
+      });
     } catch (err: any) {
-      alert(err.detail || "خطا در ثبت فعالیت.");
+      toast({
+        title: "خطا در ثبت فعالیت",
+        description: err.detail || "مشکلی در ذخیره رخ داد",
+        variant: "destructive",
+      });
     }
   };
 
@@ -176,27 +210,39 @@ export default function CalendarPage() {
         {/* Filter bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-3xl bg-card border border-border">
           <div className="flex items-center gap-2">
-            <select
-              value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
-              className="h-10 rounded-2xl border border-input bg-muted/40 px-3 text-xs font-bold text-foreground focus:outline-none"
+            <Select
+              value={filterType || "all"}
+              onValueChange={(val) => setFilterType(val === "all" ? "" : val)}
             >
-              <option value="">تمام انواع فعالیت‌ها</option>
-              <option value="task">وظایف</option>
-              <option value="call">تماس‌ها</option>
-              <option value="meeting">جلسات</option>
-              <option value="note">یادداشت‌ها</option>
-            </select>
+              <SelectTrigger className="w-[160px] h-10 rounded-2xl">
+                <SelectValue placeholder="نوع فعالیت" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="all">تمام انواع فعالیت‌ها</SelectItem>
+                  <SelectItem value="task">وظایف</SelectItem>
+                  <SelectItem value="call">تماس‌ها</SelectItem>
+                  <SelectItem value="meeting">جلسات</SelectItem>
+                  <SelectItem value="note">یادداشت‌ها</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
 
-            <select
-              value={filterDone}
-              onChange={(e) => setFilterDone(e.target.value)}
-              className="h-10 rounded-2xl border border-input bg-muted/40 px-3 text-xs font-bold text-foreground focus:outline-none"
+            <Select
+              value={filterDone === "" ? "all" : filterDone}
+              onValueChange={(val) => setFilterDone(val === "all" ? "" : val)}
             >
-              <option value="">تمام وضعیت‌ها</option>
-              <option value="false">در انتظار انجام</option>
-              <option value="true">تکمیل شده</option>
-            </select>
+              <SelectTrigger className="w-[150px] h-10 rounded-2xl">
+                <SelectValue placeholder="تمام وضعیت‌ها" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="all">تمام وضعیت‌ها</SelectItem>
+                  <SelectItem value="false">در انتظار انجام</SelectItem>
+                  <SelectItem value="true">تکمیل شده</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="flex items-center gap-3">
@@ -442,41 +488,64 @@ export default function CalendarPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-foreground">نوع فعالیت</label>
-                  <select
-                    value={type}
-                    onChange={(e) => setType(e.target.value)}
-                    className="w-full h-11 rounded-2xl border border-input bg-card px-3 text-xs font-bold text-foreground focus:outline-none"
-                  >
-                    <option value="task">وظیفه / کار</option>
-                    <option value="call">تماس تلفنی</option>
-                    <option value="meeting">جلسه</option>
-                    <option value="note">یادداشت</option>
-                  </select>
+                  <Select value={type} onValueChange={setType}>
+                    <SelectTrigger className="h-11 rounded-2xl">
+                      <SelectValue placeholder="انتخاب نوع" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="task">وظیفه / کار</SelectItem>
+                        <SelectItem value="call">تماس تلفنی</SelectItem>
+                        <SelectItem value="meeting">جلسه</SelectItem>
+                        <SelectItem value="note">یادداشت</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-foreground">موعد انجام</label>
-                  <select
-                    value={dueHours}
-                    onChange={(e) => setDueHours(Number(e.target.value))}
-                    className="w-full h-11 rounded-2xl border border-input bg-card px-3 text-xs font-bold text-foreground focus:outline-none"
+                  <label className="text-xs font-bold text-foreground">سررسید سریع</label>
+                  <Select
+                    value={String(dueHours)}
+                    onValueChange={(val) => {
+                      setDueHours(Number(val));
+                      setCustomDueDate(null);
+                    }}
                   >
-                    <option value={2}>۲ ساعت آینده</option>
-                    <option value={24}>فردا (۲۴ ساعت)</option>
-                    <option value={48}>۲ روز آینده</option>
-                    <option value={168}>هفته آینده</option>
-                  </select>
+                    <SelectTrigger className="h-11 rounded-2xl">
+                      <SelectValue placeholder="انتخاب موعد" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="2">۲ ساعت آینده</SelectItem>
+                        <SelectItem value="24">فردا (۲۴ ساعت)</SelectItem>
+                        <SelectItem value="48">۲ روز آینده</SelectItem>
+                        <SelectItem value="168">هفته آینده</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 </div>
+              </div>
+
+              {/* Shamsi Date Picker for Custom Due Date */}
+              <div className="space-y-1.5">
+                <ShamsiDatePicker
+                  label="یا انتخاب تاریخ دقیق شمسی"
+                  value={customDueDate}
+                  onChange={(date) => {
+                    setCustomDueDate(date);
+                  }}
+                  placeholder="انتخاب روز از تقویم شمسی..."
+                />
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-foreground">توضیحات تکمیلی</label>
-                <textarea
+                <Textarea
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="نکات قابل پیگیری یا شماره تماس..."
                   rows={2}
-                  className="w-full rounded-2xl border border-input bg-card p-3 text-xs font-bold text-foreground focus:outline-none"
                 />
               </div>
 

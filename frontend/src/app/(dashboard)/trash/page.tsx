@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Trash2,
@@ -15,15 +15,33 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api";
 import { toPersianDigits } from "@/lib/formatters";
+import { useToast } from "@/lib/use-toast";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function TrashPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const isManagerOrAdmin =
     user?.role === "admin" || user?.role === "sales_manager";
+
+  const [purgeTarget, setPurgeTarget] = useState<{
+    entityType: string;
+    itemId: string;
+    title?: string;
+  } | null>(null);
 
   const { data: trashPage, isLoading, refetch } = useQuery({
     queryKey: ["trash-items"],
@@ -42,26 +60,39 @@ export default function TrashPage() {
       queryClient.invalidateQueries({ queryKey: ["customers"] });
       queryClient.invalidateQueries({ queryKey: ["leads"] });
       queryClient.invalidateQueries({ queryKey: ["pipeline-board"] });
+      toast({
+        title: "رکورد با موفقیت بازیابی شد",
+        variant: "success",
+      });
     } catch (err: any) {
-      alert(err.detail || "خطا در بازیابی رکورد.");
+      toast({
+        title: "خطا در بازیابی رکورد",
+        description: err.detail || "مشکلی پیش آمد",
+        variant: "destructive",
+      });
     }
   };
 
-  const handlePurge = async (entityType: string, itemId: string) => {
-    if (
-      !confirm(
-        "هشدار: حذف قطعی غیرقابل بازگشت است و رکورد برای همیشه از پایگاه‌داده پاک خواهد شد. ادامه می‌دهید؟"
-      )
-    )
-      return;
+  const handlePurge = async () => {
+    if (!purgeTarget) return;
+    const { entityType, itemId } = purgeTarget;
 
     try {
       await apiFetch(`/trash/${entityType}/${itemId}/purge`, {
         method: "DELETE",
       });
+      setPurgeTarget(null);
       refetch();
+      toast({
+        title: "رکورد برای همیشه پاکسازی شد",
+        variant: "success",
+      });
     } catch (err: any) {
-      alert(err.detail || "خطا در حذف قطعی (تنها ادمین مجاز است).");
+      toast({
+        title: "خطا در حذف قطعی",
+        description: err.detail || "تنها ادمین مجاز به حذف دائمی است",
+        variant: "destructive",
+      });
     }
   };
 
@@ -159,7 +190,13 @@ export default function TrashPage() {
 
                     {user?.role === "admin" && (
                       <button
-                        onClick={() => handlePurge(item.entity_type, item.id)}
+                        onClick={() =>
+                          setPurgeTarget({
+                            entityType: item.entity_type,
+                            itemId: item.id,
+                            title: item.title,
+                          })
+                        }
                         className="text-[11px] font-bold text-destructive hover:underline"
                       >
                         حذف دائمی
@@ -171,6 +208,29 @@ export default function TrashPage() {
             })}
           </div>
         )}
+
+        {/* Purge Confirmation Alert Dialog */}
+        <AlertDialog
+          open={!!purgeTarget}
+          onOpenChange={(open) => {
+            if (!open) setPurgeTarget(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>حذف قطعی و غیرقابل بازگشت رکورد</AlertDialogTitle>
+              <AlertDialogDescription>
+                هشدار: این عملیات غیرقابل بازگشت است و رکورد «{purgeTarget?.title}» برای همیشه از پایگاه‌داده پاک خواهد شد. آیا ادامه می‌دهید؟
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>انصراف</AlertDialogCancel>
+              <AlertDialogAction onClick={handlePurge}>
+                حذف قطعی از سیستم
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
   );
 }

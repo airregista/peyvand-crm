@@ -5,6 +5,7 @@ import { Phone, ArrowRight, ShieldCheck, RefreshCw, AlertTriangle, CheckCircle2 
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { toPersianDigits } from "@/lib/formatters";
+import { normalizePhone } from "@/lib/validations";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -177,7 +178,12 @@ export default function LoginPage() {
                     type="tel"
                     dir="ltr"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => setPhone(normalizePhone(e.target.value))}
+                    onPaste={(e) => {
+                      e.preventDefault();
+                      const text = e.clipboardData.getData("text");
+                      setPhone(normalizePhone(text));
+                    }}
                     placeholder="09121234567"
                     maxLength={11}
                     className="h-12 w-full rounded-2xl border border-input bg-muted/40 ps-10 pe-4 text-center text-base font-bold tracking-wider text-foreground focus:outline-none focus:ring-2 focus:ring-ring"

@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { toPersianDigits } from "@/lib/formatters";
 import { apiFetch, downloadBlob } from "@/lib/api";
+import { useToast } from "@/lib/use-toast";
 
 interface CsvImportDialogProps {
   open: boolean;
@@ -26,6 +27,7 @@ export function CsvImportDialog({
   templateFilename,
   onSuccess,
 }: CsvImportDialogProps) {
+  const { toast } = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
@@ -34,8 +36,16 @@ export function CsvImportDialog({
   const handleDownloadTemplate = async () => {
     try {
       await downloadBlob(templateEndpoint, templateFilename);
+      toast({
+        title: "فایل الگو با موفقیت دانلود شد",
+        variant: "success",
+      });
     } catch (err: any) {
-      alert(err.message || "خطا در دانلود الگو");
+      toast({
+        title: "خطا در دانلود الگو",
+        description: err.message || "امکان دریافت فایل الگو وجود ندارد",
+        variant: "destructive",
+      });
     }
   };
 

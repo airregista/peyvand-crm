@@ -25,6 +25,22 @@ import { formatMoney, toPersianDigits } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
+const leadStatusMap: Record<string, { label: string; variant: "default" | "secondary" | "accent" | "success" | "warning" | "destructive" }> = {
+  new: { label: "جدید", variant: "accent" },
+  contacted: { label: "تماس اولیه", variant: "secondary" },
+  qualified: { label: "واجد شرایط", variant: "warning" },
+  converted: { label: "تبدیل شده", variant: "success" },
+  lost: { label: "رد شده", variant: "destructive" },
+};
+
+const activityTypeMap: Record<string, string> = {
+  call: "تماس تلفنی",
+  meeting: "جلسه حضوری",
+  task: "وظیفه پیگیری",
+  email: "ارسال ایمیل",
+  note: "یادداشت",
+};
+
 export default function DashboardPage() {
   const { user } = useAuth();
 
@@ -52,7 +68,7 @@ export default function DashboardPage() {
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
               <span className="text-xl sm:text-2xl font-black text-foreground">
-                خوش آمدید، {user?.fullName || "همکار گرامی"} 👋
+                خوش آمدید، {user?.fullName || "همکار گرامی"}
               </span>
               <span className="rounded-full bg-accent text-accent-foreground px-2.5 py-0.5 text-xs font-black">
                 {user?.role === "admin"
@@ -185,9 +201,17 @@ export default function DashboardPage() {
                         {lead.company_name || "مشتری مستقیم"} • {lead.source}
                       </p>
                     </div>
-                    <Badge variant="secondary" className="text-[10px]">
-                      {lead.status}
-                    </Badge>
+                    {(() => {
+                      const statusMeta = leadStatusMap[lead.status] || {
+                        label: lead.status,
+                        variant: "secondary" as const,
+                      };
+                      return (
+                        <Badge variant={statusMeta.variant as any} className="text-[10px]">
+                          {statusMeta.label}
+                        </Badge>
+                      );
+                    })()}
                   </div>
                 ))
               )}
@@ -226,11 +250,11 @@ export default function DashboardPage() {
                     <div className="space-y-0.5">
                       <p className="font-extrabold text-foreground">{act.title}</p>
                       <p className="text-[11px] text-muted-foreground">
-                        {new Date(act.due_date).toLocaleDateString("fa-IR")}
+                        {toPersianDigits(new Date(act.due_date).toLocaleDateString("fa-IR"))}
                       </p>
                     </div>
-                    <span className="text-[10px] bg-muted px-2 py-0.5 rounded-full font-bold text-muted-foreground">
-                      {act.type}
+                    <span className="text-[10px] bg-muted px-2.5 py-1 rounded-full font-bold text-muted-foreground leading-none inline-flex items-center">
+                      {activityTypeMap[act.type] || act.type}
                     </span>
                   </div>
                 ))
