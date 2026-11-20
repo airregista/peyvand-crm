@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-19
 
-**Status**: In Progress (22/22 original plans DONE; convergence Phase 11 — T026–T031 — executing)
+**Status**: Implemented (all 31 tasks done: 22 original plans + convergence wave 5 — plans 023–025 + 3 regression tests)
 
 **Input**: User description: "با اسکیل improve یکسری مشکل استخراج کردم که در فولدر plans در 22 پلن قرار گرفته بررسی کن" (Review the 22 improvement plans extracted by the improve skill under `plans/`, and track their execution as one remediation feature)
 

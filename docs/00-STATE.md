@@ -73,8 +73,8 @@
 - LLM: **LangGraph + LangChain** (`backend/app/ai/graph.py` — plan 020) با adapterهای Gemini/OpenAI؛ بدون API key → fallback keyword-matcher آفلاین (کلیدها در config تعریف شده‌اند، اختیاری).
 
 ## قدم بعدی
-1. **پلن 022 (docs truth pass)** — آخرین پلن از `plans/README.md`؛ پس از فرودش، فیچر 004 (رفع یافته‌های ارزیابی) کامل است.
-2. گپ‌های شناخته‌شده باقی‌مانده: ۲ advisory باقی‌مانده‌ی postcss (رفع = مایگریشن Next 16 که breaking است و تعمداً deferred شده)، ذخیره‌ی توکن در localStorage (تعمداً deferred تا endpoint کوکی HttpOnly اضافه شود). هیچ کار باز دیگری در backlog نیست — کارهای بهبود آینده به `plans/README.md` (بخش rejected-findings هم جلوی بازممیزی دوباره را می‌گیرد) اضافه می‌شوند.
+1. **موج ۵ فرود آمد (2026-11-20):** پلنهای 023 (Next 16 + vitest 5)، 024 (توکنها در HttpOnly cookie + CSRF)، 025 (سختوسازی upload) و ۳ تست رگرسیون T027–T029 — همگی DONE با commit. `npm audit` = **۰ حفره** (شامل پاکسازی ۲ critical RCE روی tinypool). توکنها دیگر در localStorage نیستند.
+2. گپ‌های شناخته‌شده: **هیچ** — هر سه گپ قبلی (postcss، localStorage، text/plain) بسته شد. هیچ کار باز دیگری در backlog نیست — کارهای بهبود آینده به `plans/README.md` (بخش rejected-findings هم جلوی بازممیزی دوباره را می‌گیرد) اضافه می‌شوند.
 
 ## قواعد یادآوری (جزئیات در PLAN.md §۰)
 - گزارش هر سشن کاری → `04-implementation-log/YYYY-MM-DD-session-NN.md`
