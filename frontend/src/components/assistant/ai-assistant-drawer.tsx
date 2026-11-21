@@ -5,12 +5,17 @@ import {
   Sparkles,
   X,
   Send,
-  Bot,
   User as UserIcon,
   RefreshCw,
   HelpCircle,
+  Search,
+  BarChart3,
+  Clock,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { PeyvandLogo } from "@/components/shared/peyvand-logo";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   GenerativeActionCard,
   GenerativeLeadCardList,
@@ -92,13 +97,15 @@ export function AiAssistantDrawer({ open, onOpenChange }: { open: boolean; onOpe
   return (
     <>
       {/* Floating Action Trigger Button (Constitution V trigger, wired from Shell) */}
-      <button
+      <Button
+        variant="ghost"
+        size="icon"
         onClick={() => onOpenChange(true)}
-        className="fixed bottom-6 end-6 z-40 h-14 w-14 rounded-full bg-accent text-accent-foreground flex items-center justify-center shadow-2xl hover:scale-105 active:scale-95 transition-all group"
+        className="fixed bottom-6 end-6 z-40 h-14 w-14 rounded-full bg-accent text-accent-foreground flex items-center justify-center shadow-2xl hover:scale-105 active:scale-95 group"
         title="دستیار هوش مصنوعی پیوند"
       >
         <Sparkles className="h-6 w-6 group-hover:rotate-12 transition-transform" />
-      </button>
+      </Button>
 
       {/* Assistant Drawer Overlay */}
       {open && (
@@ -110,9 +117,7 @@ export function AiAssistantDrawer({ open, onOpenChange }: { open: boolean; onOpe
             {/* Header */}
             <div className="p-4 border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-2xl bg-accent text-accent-foreground flex items-center justify-center shadow-sm">
-                  <Bot className="h-5 w-5" />
-                </div>
+                <PeyvandLogo size="sm" variant="adaptive" className="h-8 w-8" />
                 <div>
                   <h3 className="text-xs font-black text-foreground">
                     دستیار هوشمند پیوند
@@ -123,34 +128,46 @@ export function AiAssistantDrawer({ open, onOpenChange }: { open: boolean; onOpe
                 </div>
               </div>
 
-              <button
+              <Button
+                variant="ghost"
+                size="icon"
                 onClick={() => onOpenChange(false)}
-                className="h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted"
+                className="h-11 w-11 min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted"
+                aria-label="بستن"
               >
                 <X className="h-4 w-4" />
-              </button>
+              </Button>
             </div>
 
             {/* Quick Prompts Bar */}
             <div className="p-2 border-b border-border/60 flex items-center gap-1.5 overflow-x-auto text-[10px] select-none">
-              <button
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => handleQuickPrompt("سرنخ‌های جدید را نشان بده")}
-                className="px-2.5 py-1 rounded-xl bg-muted/50 hover:bg-muted text-muted-foreground whitespace-nowrap"
+                className="h-8 px-2.5 rounded-xl text-xs gap-1 whitespace-nowrap"
               >
-                🔍 سرنخ‌های جدید
-              </button>
-              <button
+                <Search className="h-3 w-3 text-muted-foreground" />
+                سرنخ‌های جدید
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => handleQuickPrompt("گزارش درآمد و پایپ‌لاین فروش")}
-                className="px-2.5 py-1 rounded-xl bg-muted/50 hover:bg-muted text-muted-foreground whitespace-nowrap"
+                className="h-8 px-2.5 rounded-xl text-xs gap-1 whitespace-nowrap"
               >
-                📊 آمار درآمد
-              </button>
-              <button
+                <BarChart3 className="h-3 w-3 text-muted-foreground" />
+                آمار درآمد
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => handleQuickPrompt("تسک پیگیری تماس با مشتری")}
-                className="px-2.5 py-1 rounded-xl bg-muted/50 hover:bg-muted text-muted-foreground whitespace-nowrap"
+                className="h-8 px-2.5 rounded-xl text-xs gap-1 whitespace-nowrap"
               >
-                ⏰ ثبت تسک
-              </button>
+                <Clock className="h-3 w-3 text-muted-foreground" />
+                ثبت تسک
+              </Button>
             </div>
 
             {/* Messages Feed */}
@@ -158,10 +175,15 @@ export function AiAssistantDrawer({ open, onOpenChange }: { open: boolean; onOpe
               {messages.map((msg) => (
                 <div
                   key={msg.id}
-                  className={`flex flex-col ${
-                    msg.role === "user" ? "items-start" : "items-end"
+                  className={`flex gap-2 ${
+                    msg.role === "user" ? "flex-row-reverse items-start" : "flex-row items-start"
                   }`}
                 >
+                  {msg.role === "assistant" && (
+                    <div className="mt-1 flex-shrink-0">
+                      <PeyvandLogo size="xs" variant="icon" className="h-6 w-6 rounded-full" />
+                    </div>
+                  )}
                   <div
                     className={`max-w-[85%] rounded-3xl p-3.5 text-xs leading-relaxed ${
                       msg.role === "user"
@@ -206,20 +228,20 @@ export function AiAssistantDrawer({ open, onOpenChange }: { open: boolean; onOpe
               onSubmit={handleSendMessage}
               className="p-3 border-t border-border flex items-center gap-2"
             >
-              <input
+              <Input
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="سوال یا دستور خود را بنویسید..."
-                className="flex-1 h-11 rounded-2xl border border-input bg-muted/40 px-4 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                className="flex-1 h-11 rounded-2xl bg-muted/40 px-4 text-xs font-bold text-foreground"
               />
-              <button
+              <Button
                 type="submit"
                 disabled={loading || !input.trim()}
-                className="h-11 w-11 rounded-2xl bg-accent text-accent-foreground flex items-center justify-center hover:opacity-95 disabled:opacity-40 transition-opacity"
+                className="h-11 w-11 min-h-[44px] min-w-[44px] rounded-2xl bg-accent text-accent-foreground flex items-center justify-center hover:opacity-95 disabled:opacity-40 transition-opacity p-0"
               >
                 <Send className="h-4 w-4 rotate-180" />
-              </button>
+              </Button>
             </form>
           </div>
         </div>

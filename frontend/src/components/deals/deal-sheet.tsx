@@ -13,6 +13,7 @@ import {
   TrendingUp,
   Tag,
   RotateCcw,
+  Trophy,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api";
@@ -22,6 +23,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { MoneyField } from "@/components/shared/money-field";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   Select,
   SelectContent,
@@ -104,7 +112,7 @@ export function DealDetailSheet({
       onUpdated();
       onClose();
       toast({
-        title: "معامله با موفقیت برنده شد! 🎉",
+        title: "معامله با موفقیت برنده شد!",
         description: "وضعیت این فرصت فروش به «موفق» تغییر یافت",
         variant: "success",
       });
@@ -139,16 +147,15 @@ export function DealDetailSheet({
     }
   };
 
+  const isLocked = isTerminal && !canReopen;
+
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-background/80 backdrop-blur-sm animate-in fade-in-0 duration-200">
-      <div
-        className="w-full max-w-lg bg-card border-s border-border h-full flex flex-col shadow-2xl animate-in slide-in-from-right duration-300 font-vazirmatn"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Sheet open={true} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent side="right" className="w-full max-w-lg p-0 flex flex-col h-full bg-card border-s border-border shadow-2xl font-vazirmatn text-right">
         {/* Header */}
-        <div className="p-6 border-b border-border flex items-center justify-between">
+        <SheetHeader className="p-6 border-b border-border flex flex-row items-center justify-between text-right space-y-0">
           <div>
-            <h2 className="text-base font-extrabold text-foreground">{deal.title}</h2>
+            <SheetTitle className="text-base font-extrabold text-foreground">{deal.title}</SheetTitle>
             <div className="flex items-center gap-2 mt-1">
               <span className="text-xs text-muted-foreground">مشتری: {deal.customer?.name}</span>
               {deal.is_rotten && (
@@ -159,13 +166,16 @@ export function DealDetailSheet({
               )}
             </div>
           </div>
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={onClose}
-            className="h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted"
+            className="h-11 w-11 min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted"
+            aria-label="بستن"
           >
             <X className="h-5 w-5" />
-          </button>
-        </div>
+          </Button>
+        </SheetHeader>
 
         {/* Body */}
         <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-6 space-y-5">
@@ -174,7 +184,7 @@ export function DealDetailSheet({
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-foreground">وضعیت جاری:</span>
               {deal.status === "won" && (
-                <Badge variant="default" className="bg-emerald-600 text-white gap-1 font-black text-xs px-2.5 py-1">
+                <Badge variant="success" className="gap-1 font-black text-xs px-2.5 py-1">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   <span>موفق (برنده)</span>
                 </Badge>
@@ -201,14 +211,14 @@ export function DealDetailSheet({
                     size="sm"
                     variant="outline"
                     onClick={handleReopenDeal}
-                    className="gap-1.5 text-xs text-amber-600 border-amber-500/30 hover:bg-amber-500/10 h-9"
+                    className="gap-1.5 text-xs text-warning border-warning/30 hover:bg-warning/10 h-9"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>بازگشایی مجدد معامله</span>
                   </Button>
                 ) : (
                   <span className="text-[11px] text-muted-foreground">
-                    معامله بسته شده است (تغییر وضعیت فقط توسط مدیر)
+                    معامله نهایی شده است (ویرایش و بازگشایی فقط توسط مدیر)
                   </span>
                 )
               ) : (
@@ -241,35 +251,30 @@ export function DealDetailSheet({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">عنوان معامله</label>
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} required />
-          </div>
+          {isLocked && (
+            <div className="p-3 rounded-2xl bg-muted/60 border border-border text-[11px] text-muted-foreground flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-warning flex-shrink-0" />
+              <span>این معامله نهایی شده است. ویرایش اطلاعات تنها برای مدیران سیستم مجاز است.</span>
+            </div>
+          )}
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">ارزش معامله (تومان)</label>
-            <Input
-              type="text"
-              inputMode="numeric"
-              dir="ltr"
-              value={value ? toPersianDigits(value.toLocaleString("en-US")) : ""}
-              onChange={(e) => {
-                const rawDigits = parsePersianDigits(e.target.value);
-                setValue(Number(rawDigits) || 0);
-              }}
-              required
-            />
-            {value > 0 && (
-              <p className="text-[11px] font-bold text-muted-foreground bg-muted/60 px-3 py-1.5 rounded-xl flex items-center justify-between">
-                <span>معادل:</span>
-                <span className="text-foreground">{formatMoney(value)}</span>
-              </p>
-            )}
+            <label className="text-xs font-bold text-foreground">عنوان معامله</label>
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} disabled={isLocked} required />
           </div>
+
+          <MoneyField
+            value={value}
+            onChange={setValue}
+            label="ارزش معامله"
+            currencyLabel="تومان"
+            disabled={isLocked}
+            required
+          />
 
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-foreground">مرحله پایپ‌لاین</label>
-            <Select value={stageId} onValueChange={setStageId}>
+            <Select value={stageId} onValueChange={setStageId} disabled={isLocked}>
               <SelectTrigger className="h-11 rounded-2xl">
                 <SelectValue placeholder="انتخاب مرحله..." />
               </SelectTrigger>
@@ -295,15 +300,17 @@ export function DealDetailSheet({
             </div>
           )}
 
-          <div className="pt-4 flex justify-end">
-            <Button type="submit" disabled={submitting}>
-              <Save className="h-4 w-4 ms-1.5" />
-              <span>ذخیره تغییرات</span>
-            </Button>
-          </div>
+          {!isLocked && (
+            <div className="pt-4 flex justify-end">
+              <Button type="submit" disabled={submitting}>
+                <Save className="h-4 w-4 ms-1.5" />
+                <span>ذخیره تغییرات</span>
+              </Button>
+            </div>
+          )}
         </form>
-      </div>
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 

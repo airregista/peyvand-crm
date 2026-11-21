@@ -42,7 +42,7 @@ Deliver a comprehensive UI/UX overhaul across all CRM modules (Dashboard, Pipeli
 | **II. Mandatory Vazirmatn Font** | Exclusively Vazirmatn across all surfaces | **PASS** | `font-vazirmatn` enforced across all new and upgraded components. |
 | **II. RTL & Persian Directionality** | Native RTL (`dir="rtl"`), Shamsi dates, Persian numbers | **PASS** | `toPersianDigits`, `parsePersianDigits`, Shamsi Date Picker, RTL logical classes. |
 | **II. Multi-Device Parity** | Full desktop productivity & responsive mobile parity | **PASS** | Sticky desktop sidebar, responsive cards, touch-friendly touch targets. |
-| **III. RBAC Security** | 3-tier authorization strictly enforced | **PASS** | Deal reopening restricted to `admin` and `sales_manager` roles. |
+| **III. RBAC Security** | 3-tier authorization strictly enforced | **PASS** | Deal reopening restricted to `admin` and `sales_manager` in UI (`deal-sheet.tsx`) and enforced at FastAPI dependency layer in backend (coordinated with Spec 007). |
 | **VI. Ponytail Minimalism** | Smallest complete diff, standard dependencies, no bloat | **PASS** | Composing existing `@radix-ui/react-dialog` for `AlertDialog`; zero new npm packages. |
 
 ---
@@ -78,8 +78,11 @@ frontend/src/
 │       ├── campaigns/page.tsx            # Replace raw selects/textareas, use AlertDialog for bulk send
 │       ├── customers/page.tsx            # Phone/email validation, Persian numerals
 │       ├── leads/page.tsx                # Phone/email validation, textarea upgrade, button centering
-│       └── pipeline/page.tsx             # Replace raw selects, deal value Persian helper
+│       ├── pipeline/page.tsx             # Replace raw selects, deal value Persian helper
+│       └── trash/page.tsx                # Replace window.confirm with shadcn AlertDialog (Phase 10 convergence)
 ├── components/
+│   ├── shared/
+│   │   └── csv-import-dialog.tsx         # Replace raw confirm dialogs with AlertDialog (Phase 10 convergence)
 │   ├── calendar/
 │   │   └── shamsi-date-picker.tsx        # Reusable Shamsi (Jalali) popover date picker
 │   ├── customers/

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { toPersianDigits } from "@/lib/formatters";
+import { Button } from "@/components/ui/button";
 
 export function NotificationBell() {
   const queryClient = useQueryClient();
@@ -41,10 +42,13 @@ export function NotificationBell() {
 
   return (
     <div className="relative">
-      <button
+      <Button
+        variant="ghost"
+        size="icon"
         onClick={() => setOpen(!open)}
-        className="relative h-10 w-10 rounded-2xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted border border-border transition-colors"
+        className="relative h-11 w-11 min-h-[44px] min-w-[44px] rounded-2xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted border border-border transition-colors"
         title="اعلانات و وظایف سررسید"
+        aria-label="اعلانات"
       >
         <Bell className="h-4 w-4" />
         {unreadCount > 0 && (
@@ -52,7 +56,7 @@ export function NotificationBell() {
             {toPersianDigits(unreadCount)}
           </span>
         )}
-      </button>
+      </Button>
 
       {open && (
         <>
@@ -70,12 +74,15 @@ export function NotificationBell() {
                   {toPersianDigits(unreadCount)} مورد
                 </span>
               </div>
-              <button
+              <Button
+                variant="ghost"
+                size="icon"
                 onClick={() => setOpen(false)}
-                className="h-6 w-6 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted"
+                className="h-8 w-8 min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted"
+                aria-label="بستن"
               >
                 <X className="h-3.5 w-3.5" />
-              </button>
+              </Button>
             </div>
 
             <div className="max-h-80 overflow-y-auto space-y-2.5">
@@ -97,7 +104,7 @@ export function NotificationBell() {
                             className={`h-3.5 w-3.5 ${
                               task.is_overdue
                                 ? "text-destructive"
-                                : "text-amber-500"
+                                : "text-warning"
                             }`}
                           />
                           <span>{task.title}</span>
@@ -109,14 +116,16 @@ export function NotificationBell() {
                         </p>
                       </div>
 
-                      <button
+                      <Button
+                        size="sm"
+                        variant="outline"
                         onClick={() => handleMarkTaskDone(task.id)}
-                        className="h-8 px-2.5 rounded-xl bg-card border border-border hover:bg-emerald-500/10 hover:text-emerald-600 text-muted-foreground text-[11px] font-bold flex items-center gap-1 transition-colors"
+                        className="h-8 px-2.5 rounded-xl border-border hover:bg-success/10 hover:text-success text-muted-foreground text-[11px] font-bold flex items-center gap-1 transition-colors"
                         title="علامت‌گذاری به عنوان انجام‌شده"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         <span>انجام شد</span>
-                      </button>
+                      </Button>
                     </div>
                   ))}
 

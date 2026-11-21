@@ -22,6 +22,8 @@ import { useToast } from "@/lib/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { MoneyField } from "@/components/shared/money-field";
+import { PIPELINE_CUSTOMERS_PAGE_SIZE } from "@/lib/constants";
 import {
   Select,
   SelectContent,
@@ -67,7 +69,7 @@ export default function PipelinePage() {
   // Query Customers for selection
   const { data: customersData } = useQuery({
     queryKey: ["customers-quick"],
-    queryFn: () => apiFetch<any>("/customers?page=1&page_size=50"),
+    queryFn: () => apiFetch<any>(`/customers?page=1&page_size=${PIPELINE_CUSTOMERS_PAGE_SIZE}`),
   });
 
   const stageTransitionMutation = useMutation({
@@ -318,36 +320,40 @@ export default function PipelinePage() {
 
                             {/* Mobile / Quick Stage Move Buttons */}
                             <div
-                              className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                              className="flex items-center gap-1"
                               onClick={(e) => e.stopPropagation()}
                             >
                               {stageIdx > 0 && (
-                                <button
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
                                   onClick={() =>
                                     handleStageTransition(
                                       deal.id,
                                       boardData.stages[stageIdx - 1].stage.id
                                     )
                                   }
-                                  className="h-6 w-6 rounded-lg bg-muted flex items-center justify-center hover:bg-muted/80 text-foreground"
+                                  className="h-11 w-11 rounded-xl bg-muted hover:bg-muted/80 active:scale-95 text-foreground"
                                   title="مرحله قبل"
                                 >
-                                  <ArrowRight className="h-3 w-3" />
-                                </button>
+                                  <ArrowRight className="h-5 w-5" />
+                                </Button>
                               )}
                               {stageIdx < boardData.stages.length - 1 && (
-                                <button
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
                                   onClick={() =>
                                     handleStageTransition(
                                       deal.id,
                                       boardData.stages[stageIdx + 1].stage.id
                                     )
                                   }
-                                  className="h-6 w-6 rounded-lg bg-muted flex items-center justify-center hover:bg-muted/80 text-foreground"
+                                  className="h-11 w-11 rounded-xl bg-muted hover:bg-muted/80 active:scale-95 text-foreground"
                                   title="مرحله بعد"
                                 >
-                                  <ArrowLeft className="h-3 w-3" />
-                                </button>
+                                  <ArrowLeft className="h-5 w-5" />
+                                </Button>
                               )}
                             </div>
                           </div>
@@ -411,29 +417,13 @@ export default function PipelinePage() {
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">
-                  ارزش معامله (تومان)
-                </label>
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  dir="ltr"
-                  value={newDealValue ? toPersianDigits(newDealValue.toLocaleString("en-US")) : ""}
-                  onChange={(e) => {
-                    const rawDigits = parsePersianDigits(e.target.value);
-                    setNewDealValue(Number(rawDigits) || 0);
-                  }}
-                  placeholder="۰"
-                  required
-                />
-                {newDealValue > 0 && (
-                  <p className="text-[11px] font-bold text-muted-foreground bg-muted/60 px-3 py-1.5 rounded-xl flex items-center justify-between">
-                    <span>معادل:</span>
-                    <span className="text-foreground">{formatMoney(newDealValue)}</span>
-                  </p>
-                )}
-              </div>
+              <MoneyField
+                value={newDealValue}
+                onChange={setNewDealValue}
+                label="ارزش معامله"
+                currencyLabel="تومان"
+                required
+              />
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-foreground">

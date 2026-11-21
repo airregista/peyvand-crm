@@ -17,10 +17,12 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api";
 import { toPersianDigits } from "@/lib/formatters";
+import { campaignStatusMap } from "@/lib/label-maps";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -122,14 +124,6 @@ export default function CampaignsPage() {
     }
   };
 
-  const statusLabelMap: Record<string, { label: string; variant: "default" | "secondary" | "accent" | "success" | "warning" | "destructive" }> = {
-    draft: { label: "پیش‌نویس", variant: "secondary" },
-    queued: { label: "در صف ارسال", variant: "warning" },
-    sending: { label: "در حال ارسال", variant: "accent" },
-    completed: { label: "پایان یافته", variant: "success" },
-    failed: { label: "ناموفق", variant: "destructive" },
-  };
-
   return (
     <div className="space-y-6">
         {/* Header */}
@@ -167,16 +161,16 @@ export default function CampaignsPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {campaigns?.map((camp: any) => {
-              const meta = statusLabelMap[camp.status] || {
+              const meta = campaignStatusMap[camp.status] || {
                 label: camp.status,
                 variant: "secondary",
               };
 
               const statusBadge: Record<string, { label: string; className: string }> = {
                 draft: { label: "پیش‌نویس", className: "text-muted-foreground" },
-                queued: { label: "در صف ارسال", className: "text-amber-600" },
+                queued: { label: "در صف ارسال", className: "text-warning" },
                 sending: { label: "در حال ارسال...", className: "text-primary" },
-                completed: { label: `ارسال موفق (${toPersianDigits(camp.sent_count)})`, className: "text-emerald-600" },
+                completed: { label: `ارسال موفق (${toPersianDigits(camp.sent_count)})`, className: "text-success" },
                 failed: { label: "ارسال ناموفق", className: "text-destructive" },
               };
               const badge = statusBadge[camp.status] || {
@@ -185,9 +179,9 @@ export default function CampaignsPage() {
               };
 
               return (
-                <div
+                <Card
                   key={camp.id}
-                  className="p-5 rounded-3xl border border-border bg-card space-y-4 hover:shadow-md transition-all select-none"
+                  className="p-5 space-y-4 hover:shadow-md transition-all select-none"
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-2.5">
@@ -248,7 +242,7 @@ export default function CampaignsPage() {
                       </span>
                     )}
                   </div>
-                </div>
+                </Card>
               );
             })}
           </div>

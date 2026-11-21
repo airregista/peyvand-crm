@@ -18,6 +18,7 @@ import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api";
 import { formatMoney, toPersianDigits } from "@/lib/formatters";
 import { Badge } from "@/components/ui/badge";
+import { PeyvandLogo } from "@/components/shared/peyvand-logo";
 
 export default function ReportingPage() {
   const { user } = useAuth();
@@ -39,6 +40,16 @@ export default function ReportingPage() {
 
   return (
     <div className="space-y-6">
+        {/* Print-Only Header per Spec 010 FR-010 */}
+        <div className="hidden print:flex items-end justify-between border-b border-black pb-4 mb-6">
+          {/* FR-010/US5: horizontal lockup in mono-black for crisp grayscale printing */}
+          <PeyvandLogo variant="mono-black" showWordmark size="xl" />
+          <div className="text-left text-[10px] text-muted-foreground">
+            <div>تاریخ چاپ: {toPersianDigits(new Date().toLocaleDateString("fa-IR"))}</div>
+            <div>محرمانه - ویژه مدیران</div>
+          </div>
+        </div>
+
         {/* Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
@@ -75,7 +86,7 @@ export default function ReportingPage() {
               <div className="p-5 rounded-3xl border border-border bg-card space-y-2">
                 <div className="flex items-center justify-between text-muted-foreground">
                   <span className="text-xs font-bold">فروش قطعی (Won)</span>
-                  <div className="h-8 w-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                  <div className="h-8 w-8 rounded-xl bg-success/10 text-success flex items-center justify-center">
                     <TrendingUp className="h-4 w-4" />
                   </div>
                 </div>
@@ -90,7 +101,7 @@ export default function ReportingPage() {
               <div className="p-5 rounded-3xl border border-border bg-card space-y-2">
                 <div className="flex items-center justify-between text-muted-foreground">
                   <span className="text-xs font-bold">ارزش پایپ‌لاین جاری</span>
-                  <div className="h-8 w-8 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center">
+                  <div className="h-8 w-8 rounded-xl bg-info/10 text-info flex items-center justify-center">
                     <BarChart3 className="h-4 w-4" />
                   </div>
                 </div>
@@ -120,7 +131,7 @@ export default function ReportingPage() {
               <div className="p-5 rounded-3xl border border-border bg-card space-y-2">
                 <div className="flex items-center justify-between text-muted-foreground">
                   <span className="text-xs font-bold">مجموع مشتریان رسمی</span>
-                  <div className="h-8 w-8 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center">
+                  <div className="h-8 w-8 rounded-xl bg-secondary text-secondary-foreground flex items-center justify-center">
                     <Users className="h-4 w-4" />
                   </div>
                 </div>
@@ -137,7 +148,7 @@ export default function ReportingPage() {
             <div className="p-6 rounded-3xl border border-border bg-card space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Trophy className="h-5 w-5 text-amber-500" />
+                  <Trophy className="h-5 w-5 text-warning" />
                   <h2 className="text-sm font-black text-foreground">
                     جدول عملکرد و لیدربورد کارشناسان فروش
                   </h2>
@@ -165,11 +176,11 @@ export default function ReportingPage() {
                       const isTop3 = rank <= 3;
                       const badgeBg =
                         rank === 1
-                          ? "bg-amber-500/20 text-amber-600"
+                          ? "bg-warning/20 text-warning"
                           : rank === 2
-                          ? "bg-slate-400/20 text-slate-600"
+                          ? "bg-muted text-muted-foreground"
                           : rank === 3
-                          ? "bg-orange-600/20 text-orange-600"
+                          ? "bg-warning/15 text-warning"
                           : "bg-muted text-muted-foreground";
 
                       return (
@@ -194,7 +205,7 @@ export default function ReportingPage() {
                             {toPersianDigits(agent.won_deals_count)} معامله
                           </td>
                           <td className="py-3.5">
-                            <span className="font-extrabold text-emerald-600">
+                            <span className="font-extrabold text-success">
                               {toPersianDigits(agent.win_rate_percentage)}٪
                             </span>
                           </td>

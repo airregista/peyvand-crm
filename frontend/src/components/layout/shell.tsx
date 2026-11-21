@@ -11,8 +11,6 @@ import {
   Calendar as CalendarIcon,
   Send,
   BarChart3,
-  Settings,
-  Bell,
   Menu,
   X,
   LogOut,
@@ -24,13 +22,16 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NotificationBell } from "./notification-bell";
+import { PeyvandLogo } from "@/components/shared/peyvand-logo";
+import { roleLabelMap } from "@/lib/label-maps";
+import { Button } from "@/components/ui/button";
 
 interface ShellProps {
   children: React.ReactNode;
   user?: {
-    fullName: string;
-    role: string;
-    phone: string;
+    fullName?: string;
+    role?: string;
+    phone?: string;
   } | null;
   onLogout?: () => void;
   onOpenAiAssistant?: () => void;
@@ -50,7 +51,7 @@ const navItems = [
 
 export function Shell({
   children,
-  user = { fullName: "مدیر سیستم", role: "admin", phone: "09121234567" },
+  user = null,
   onLogout,
   onOpenAiAssistant,
 }: ShellProps) {
@@ -67,12 +68,6 @@ export function Shell({
     }
   };
 
-  const roleLabelMap: Record<string, string> = {
-    admin: "مدیر سیستم",
-    sales_manager: "مدیر فروش",
-    sales_agent: "کارشناس فروش",
-  };
-
   return (
     <div className="min-h-screen bg-background text-foreground font-vazirmatn flex">
       {/* Desktop Sidebar */}
@@ -80,9 +75,7 @@ export function Shell({
         <div className="space-y-6">
           {/* Logo & Brand */}
           <Link href="/dashboard" className="flex items-center gap-3 px-2 hover:opacity-90 transition-opacity">
-            <div className="h-10 w-10 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center font-black text-lg shadow-sm">
-              پ
-            </div>
+            <PeyvandLogo size="md" variant="adaptive" />
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-extrabold text-base tracking-tight text-foreground">
@@ -121,46 +114,69 @@ export function Shell({
         <div className="space-y-3 pt-4 border-t border-border">
           {/* AI Trigger button */}
           {onOpenAiAssistant && (
-            <button
+            <Button
+              variant="ghost"
               onClick={onOpenAiAssistant}
-              className="w-full min-h-[44px] flex items-center justify-start gap-2 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-accent/20 to-accent/10 border border-accent/40 text-foreground hover:bg-accent/30 transition-all text-xs font-bold"
+              className="w-full min-h-[44px] flex items-center justify-start gap-2 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-accent/20 to-accent/10 border border-accent/40 text-foreground hover:bg-accent/30 text-xs font-bold"
             >
               <Sparkles className="h-4 w-4 text-accent-foreground" />
               <span>دستیار هوش مصنوعی</span>
-            </button>
+            </Button>
           )}
 
           {/* User Profile Card */}
-          <div className="p-3 rounded-2xl bg-muted/40 border border-border flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-black">
-                {user?.fullName?.slice(0, 1) || "ک"}
+          {user ? (
+            <div className="p-3 rounded-2xl bg-muted/40 border border-border flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-black">
+                  {user.fullName?.slice(0, 1) || "ک"}
+                </div>
+                <div className="text-right">
+                  <p className="text-xs font-bold text-foreground leading-tight">{user.fullName || "کاربر"}</p>
+                  <p className="text-[10px] text-muted-foreground">{roleLabelMap[user.role || ""] || user.role}</p>
+                </div>
               </div>
-              <div className="text-right">
-                <p className="text-xs font-bold text-foreground leading-tight">{user?.fullName}</p>
-                <p className="text-[10px] text-muted-foreground">{roleLabelMap[user?.role || ""] || user?.role}</p>
+
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={toggleDarkMode}
+                  className="h-8 w-8 min-h-[32px] rounded-full"
+                  title="تغییر پوسته"
+                  aria-label="تغییر پوسته"
+                >
+                  {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                </Button>
+                {onLogout && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={onLogout}
+                    className="h-8 w-8 min-h-[32px] rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    title="خروج از حساب"
+                    aria-label="خروج از حساب"
+                  >
+                    <LogOut className="h-4 w-4" />
+                  </Button>
+                )}
               </div>
             </div>
-
-            <div className="flex items-center gap-1">
-              <button
+          ) : (
+            <div className="p-3 rounded-2xl bg-muted/40 border border-border flex items-center justify-between text-muted-foreground text-xs">
+              <span>در حال بارگذاری...</span>
+              <Button
+                variant="ghost"
+                size="icon"
                 onClick={toggleDarkMode}
-                className="h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                className="h-8 w-8 min-h-[32px] rounded-full"
                 title="تغییر پوسته"
+                aria-label="تغییر پوسته"
               >
                 {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </button>
-              {onLogout && (
-                <button
-                  onClick={onLogout}
-                  className="h-8 w-8 rounded-full flex items-center justify-center text-destructive hover:bg-destructive/10 transition-colors"
-                  title="خروج از حساب"
-                >
-                  <LogOut className="h-4 w-4" />
-                </button>
-              )}
+              </Button>
             </div>
-          </div>
+          )}
         </div>
       </aside>
 
@@ -186,17 +202,18 @@ export function Shell({
               onClick={() => setMobileMenuOpen(false)}
               className="flex items-center gap-2.5 hover:opacity-90 transition-opacity"
             >
-              <div className="h-9 w-9 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center font-black text-base">
-                پ
-              </div>
+              <PeyvandLogo size="sm" variant="adaptive" />
               <span className="font-extrabold text-sm text-foreground">پیوند CRM</span>
             </Link>
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={() => setMobileMenuOpen(false)}
-              className="h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted"
+              className="min-h-[44px] min-w-[44px] rounded-full"
+              aria-label="بستن منو"
             >
               <X className="h-5 w-5" />
-            </button>
+            </Button>
           </div>
 
           <nav className="space-y-1">
@@ -224,20 +241,29 @@ export function Shell({
         </div>
 
         <div className="pt-4 border-t border-border space-y-3">
-          <div className="p-3 rounded-2xl bg-muted/40 border border-border flex items-center justify-between">
-            <div>
-              <p className="text-xs font-bold text-foreground">{user?.fullName}</p>
-              <p className="text-[10px] text-muted-foreground">{roleLabelMap[user?.role || ""] || user?.role}</p>
+          {user ? (
+            <div className="p-3 rounded-2xl bg-muted/40 border border-border flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-foreground">{user.fullName || "کاربر"}</p>
+                <p className="text-[10px] text-muted-foreground">{roleLabelMap[user.role || ""] || user.role}</p>
+              </div>
+              {onLogout && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={onLogout}
+                  className="min-h-[44px] min-w-[44px] rounded-full text-destructive hover:bg-destructive/10"
+                  aria-label="خروج از حساب"
+                >
+                  <LogOut className="h-4 w-4" />
+                </Button>
+              )}
             </div>
-            {onLogout && (
-              <button
-                onClick={onLogout}
-                className="h-8 w-8 rounded-full flex items-center justify-center text-destructive hover:bg-destructive/10"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+          ) : (
+            <div className="p-3 rounded-2xl bg-muted/40 border border-border text-xs text-muted-foreground">
+              در حال بارگذاری...
+            </div>
+          )}
         </div>
       </aside>
 
@@ -246,31 +272,35 @@ export function Shell({
         {/* Top Header (Desktop & Mobile) */}
         <header className="flex items-center justify-between h-16 px-4 sm:px-6 lg:px-8 border-b border-border bg-card shrink-0">
           <div className="flex items-center gap-3">
-            <button
+            <Button
+              variant="outline"
+              size="icon"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden h-10 w-10 rounded-2xl flex items-center justify-center text-foreground hover:bg-muted border border-border"
+              className="lg:hidden min-h-[44px] min-w-[44px]"
+              aria-label="منوی ناوبری"
             >
               <Menu className="h-5 w-5" />
-            </button>
+            </Button>
             <Link
               href="/dashboard"
-              className="flex items-center gap-2 hover:opacity-90 transition-opacity lg:hidden"
+              className="flex items-center gap-2 hover:opacity-90 transition-opacity lg:hidden min-h-[44px] min-w-[44px] p-2"
             >
-              <div className="h-8 w-8 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-black text-xs">
-                پ
-              </div>
+              <PeyvandLogo size="sm" variant="adaptive" />
               <span className="font-extrabold text-sm text-foreground">پیوند CRM</span>
             </Link>
           </div>
           <div className="flex items-center gap-2">
             <NotificationBell />
-            <button
+            <Button
+              variant="outline"
+              size="icon"
               onClick={toggleDarkMode}
-              className="h-10 w-10 rounded-2xl flex items-center justify-center text-muted-foreground hover:text-foreground border border-border hover:bg-muted transition-colors"
+              className="min-h-[44px] min-w-[44px]"
               title="تغییر پوسته"
+              aria-label="تغییر پوسته"
             >
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+            </Button>
           </div>
         </header>
 

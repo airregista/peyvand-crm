@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -182,10 +183,10 @@ export default function CalendarPage() {
   };
 
   const activityTypeMeta: Record<string, { label: string; icon: any; color: string }> = {
-    task: { label: "وظیفه / کار", icon: CheckSquare, color: "text-blue-600 bg-blue-500/10" },
-    call: { label: "تماس تلفنی", icon: PhoneCall, color: "text-emerald-600 bg-emerald-500/10" },
-    meeting: { label: "جلسه حضوری/آنلاین", icon: Users, color: "text-purple-600 bg-purple-500/10" },
-    note: { label: "یادداشت", icon: FileText, color: "text-amber-600 bg-amber-500/10" },
+    task: { label: "وظیفه / کار", icon: CheckSquare, color: "text-info bg-info/10" },
+    call: { label: "تماس تلفنی", icon: PhoneCall, color: "text-success bg-success/10" },
+    meeting: { label: "جلسه حضوری/آنلاین", icon: Users, color: "text-info bg-info/10" },
+    note: { label: "یادداشت", icon: FileText, color: "text-warning bg-warning/10" },
   };
 
   return (
@@ -248,30 +249,26 @@ export default function CalendarPage() {
           <div className="flex items-center gap-3">
             {/* View Mode Toggle */}
             <div className="flex items-center p-1 rounded-2xl bg-muted/60 border border-border">
-              <button
+              <Button
                 type="button"
+                variant={viewMode === "grid" ? "default" : "ghost"}
+                size="sm"
                 onClick={() => setViewMode("grid")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
-                  viewMode === "grid"
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className="h-8 gap-1.5 rounded-xl text-xs font-black"
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
                 <span>تقویم ماهانه شمسی ({currentJalaliMonthYear})</span>
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant={viewMode === "list" ? "default" : "ghost"}
+                size="sm"
                 onClick={() => setViewMode("list")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
-                  viewMode === "list"
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className="h-8 gap-1.5 rounded-xl text-xs font-black"
               >
                 <List className="h-3.5 w-3.5" />
                 <span>نمایش کارتی</span>
-              </button>
+              </Button>
             </div>
 
             <div className="text-xs text-muted-foreground font-bold hidden sm:block">
@@ -370,12 +367,14 @@ export default function CalendarPage() {
                       )}
                     </div>
 
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => setCreateModalOpen(true)}
-                      className="text-[10px] text-muted-foreground hover:text-foreground text-center py-0.5 rounded hover:bg-muted/50 transition-colors"
+                      className="h-auto px-2 py-0.5 text-[10px] text-muted-foreground hover:text-foreground rounded hover:bg-muted/50"
                     >
                       + افزودن
-                    </button>
+                    </Button>
                   </div>
                 );
               })}
@@ -390,9 +389,9 @@ export default function CalendarPage() {
               const isOverdue = dueDateObj < new Date() && !act.is_done;
 
               return (
-                <div
+                <Card
                   key={act.id}
-                  className={`p-5 rounded-3xl border bg-card space-y-3 transition-all ${
+                  className={`p-5 space-y-3 transition-all ${
                     act.is_done
                       ? "opacity-60 border-border"
                       : isOverdue
@@ -423,16 +422,18 @@ export default function CalendarPage() {
                       </div>
                     </div>
 
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={() => handleToggleDone(act)}
-                      className={`h-6 w-6 rounded-lg border flex items-center justify-center transition-colors ${
+                      className={`h-6 w-6 rounded-lg border ${
                         act.is_done
-                          ? "bg-emerald-500 border-emerald-500 text-white"
+                          ? "bg-success border-success text-success-foreground"
                           : "border-input hover:bg-muted"
                       }`}
                     >
                       {act.is_done && <CheckCircle2 className="h-4 w-4" />}
-                    </button>
+                    </Button>
                   </div>
 
                   {act.note && (
@@ -459,7 +460,7 @@ export default function CalendarPage() {
                       </span>
                     )}
                   </div>
-                </div>
+                </Card>
               );
             })}
           </div>

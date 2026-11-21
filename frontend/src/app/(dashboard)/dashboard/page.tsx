@@ -24,14 +24,8 @@ import { apiFetch } from "@/lib/api";
 import { formatMoney, toPersianDigits } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-
-const leadStatusMap: Record<string, { label: string; variant: "default" | "secondary" | "accent" | "success" | "warning" | "destructive" }> = {
-  new: { label: "جدید", variant: "accent" },
-  contacted: { label: "تماس اولیه", variant: "secondary" },
-  qualified: { label: "واجد شرایط", variant: "warning" },
-  converted: { label: "تبدیل شده", variant: "success" },
-  lost: { label: "رد شده", variant: "destructive" },
-};
+import { statusLabelMap, roleLabelMap } from "@/lib/label-maps";
+import { DASHBOARD_LEADS_PAGE_SIZE } from "@/lib/constants";
 
 const activityTypeMap: Record<string, string> = {
   call: "تماس تلفنی",
@@ -51,7 +45,7 @@ export default function DashboardPage() {
 
   const { data: leadsData } = useQuery({
     queryKey: ["leads-quick"],
-    queryFn: () => apiFetch<any>("/leads?page=1&page_size=5"),
+    queryFn: () => apiFetch<any>(`/leads?page=1&page_size=${DASHBOARD_LEADS_PAGE_SIZE}`),
   });
 
   const { data: activitiesData } = useQuery({
@@ -71,11 +65,7 @@ export default function DashboardPage() {
                 خوش آمدید، {user?.fullName || "همکار گرامی"}
               </span>
               <span className="rounded-full bg-accent text-accent-foreground px-2.5 py-0.5 text-xs font-black">
-                {user?.role === "admin"
-                  ? "مدیر سیستم"
-                  : user?.role === "sales_manager"
-                  ? "مدیر فروش"
-                  : "کارشناس فروش"}
+                {user?.role ? roleLabelMap[user.role] || user.role : "کارشناس فروش"}
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
@@ -119,7 +109,7 @@ export default function DashboardPage() {
           <div className="p-5 rounded-3xl border border-border bg-card space-y-2">
             <div className="flex items-center justify-between text-muted-foreground">
               <span className="text-xs font-bold">سرنخ‌های جدید</span>
-              <div className="h-8 w-8 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center">
+              <div className="h-8 w-8 rounded-xl bg-info/10 text-info flex items-center justify-center">
                 <UserPlus className="h-4 w-4" />
               </div>
             </div>
@@ -134,7 +124,7 @@ export default function DashboardPage() {
           <div className="p-5 rounded-3xl border border-border bg-card space-y-2">
             <div className="flex items-center justify-between text-muted-foreground">
               <span className="text-xs font-bold">وظایف در انتظار انجام</span>
-              <div className="h-8 w-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
+              <div className="h-8 w-8 rounded-xl bg-warning/10 text-warning flex items-center justify-center">
                 <Clock className="h-4 w-4" />
               </div>
             </div>
@@ -149,11 +139,11 @@ export default function DashboardPage() {
           <div className="p-5 rounded-3xl border border-border bg-card space-y-2">
             <div className="flex items-center justify-between text-muted-foreground">
               <span className="text-xs font-bold">امنیت و اتصال صف</span>
-              <div className="h-8 w-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+              <div className="h-8 w-8 rounded-xl bg-success/10 text-success flex items-center justify-center">
                 <ShieldCheck className="h-4 w-4" />
               </div>
             </div>
-            <div className="text-sm font-black text-emerald-600 pt-1">
+            <div className="text-sm font-black text-success pt-1">
               Redis + ARQ متصل
             </div>
             <p className="text-[11px] text-muted-foreground">
@@ -202,7 +192,7 @@ export default function DashboardPage() {
                       </p>
                     </div>
                     {(() => {
-                      const statusMeta = leadStatusMap[lead.status] || {
+                      const statusMeta = statusLabelMap[lead.status] || {
                         label: lead.status,
                         variant: "secondary" as const,
                       };
@@ -222,7 +212,7 @@ export default function DashboardPage() {
           <div className="p-6 rounded-3xl border border-border bg-card space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-amber-500" />
+                <Clock className="h-4 w-4 text-warning" />
                 <h3 className="text-sm font-extrabold text-foreground">
                   وظایف و پیگیری‌های نزدیک
                 </h3>

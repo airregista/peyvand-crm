@@ -23,6 +23,10 @@ import { PaginationFooter } from "@/components/shared/pagination-footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PhoneField } from "@/components/shared/phone-field";
+import { EmailField } from "@/components/shared/email-field";
 import { useToast } from "@/lib/use-toast";
 import { validateIranianPhone, normalizePhone, validateEmail } from "@/lib/validations";
 import {
@@ -191,39 +195,27 @@ export default function CustomersPage() {
 
         {/* Tab Selection & Search Bar */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-2 rounded-3xl bg-card border border-border">
-          <div className="flex items-center gap-1 w-full sm:w-auto">
-            <button
-              onClick={() => {
-                setActiveTab("customers");
-                setPage(1);
-              }}
-              className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-bold transition-all ${
-                activeTab === "customers"
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              <Users className="h-4 w-4" />
-              <span>اشخاص حقیقی</span>
-            </button>
-            <button
-              onClick={() => {
-                setActiveTab("companies");
-                setPage(1);
-              }}
-              className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-bold transition-all ${
-                activeTab === "companies"
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              <Building2 className="h-4 w-4" />
-              <span>شرکت‌ها و سازمان‌ها</span>
-            </button>
-          </div>
+          <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v as typeof activeTab); setPage(1); }} className="w-full sm:w-auto">
+            <TabsList className="flex w-full sm:w-auto gap-1 h-auto rounded-2xl bg-transparent p-0">
+              <TabsTrigger
+                value="customers"
+                className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-bold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm text-muted-foreground data-[state=inactive]:hover:bg-muted"
+              >
+                <Users className="h-4 w-4" />
+                <span>اشخاص حقیقی</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="companies"
+                className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-bold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm text-muted-foreground data-[state=inactive]:hover:bg-muted"
+              >
+                <Building2 className="h-4 w-4" />
+                <span>شرکت‌ها و سازمان‌ها</span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
 
           <div className="relative w-full sm:w-72">
-            <input
+            <Input
               type="text"
               value={search}
               onChange={(e) => {
@@ -231,7 +223,7 @@ export default function CustomersPage() {
                 setPage(1);
               }}
               placeholder="جستجو در مخاطبان..."
-              className="w-full h-10 rounded-2xl border border-input bg-muted/40 ps-9 pe-4 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              className="w-full h-10 rounded-2xl bg-muted/40 ps-9 pe-4 text-xs font-bold text-foreground"
             />
             <Search className="absolute start-3 top-3 h-4 w-4 text-muted-foreground" />
           </div>
@@ -257,10 +249,10 @@ export default function CustomersPage() {
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {customersData?.items?.map((cust) => (
-                  <div
+                  <Card
                     key={cust.id}
                     onClick={() => setSelectedCustomer(cust)}
-                    className="p-5 rounded-3xl border border-border bg-card hover:border-primary/40 hover:shadow-md transition-all cursor-pointer space-y-4 group select-none"
+                    className="p-5 hover:border-primary/40 hover:shadow-md transition-all cursor-pointer space-y-4 group select-none"
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-3">
@@ -304,7 +296,7 @@ export default function CustomersPage() {
                         <ChevronLeft className="h-3 w-3" />
                       </span>
                     </div>
-                  </div>
+                  </Card>
                 ))}
               </div>
 
@@ -392,68 +384,18 @@ export default function CustomersPage() {
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground flex items-center justify-between">
-                  <span>شماره تماس (موبایل یا خط ثابت با پیش‌شماره)</span>
-                  <span className="text-[10px] text-muted-foreground font-normal">۱۱ رقم</span>
-                </label>
-                <Input
-                  type="tel"
-                  dir="ltr"
-                  maxLength={11}
-                  value={custPhone}
-                  onChange={(e) => {
-                    const clean = normalizePhone(e.target.value);
-                    setCustPhone(clean);
-                    if (clean.length === 11) {
-                      const res = validateIranianPhone(clean);
-                      setPhoneError(res.isValid ? null : res.error || null);
-                    } else if (clean.length > 0) {
-                      setPhoneError("شماره باید ۱۱ رقم باشد");
-                    } else {
-                      setPhoneError(null);
-                    }
-                  }}
-                  onPaste={(e) => {
-                    e.preventDefault();
-                    const text = e.clipboardData.getData("text");
-                    const clean = normalizePhone(text);
-                    setCustPhone(clean);
-                    const res = validateIranianPhone(clean);
-                    setPhoneError(res.isValid ? null : res.error || null);
-                  }}
-                  placeholder="09121234567 یا 02188888888"
-                  className={phoneError ? "border-destructive focus-visible:ring-destructive" : ""}
-                  required
-                />
-                {phoneError && (
-                  <p className="text-[11px] font-bold text-destructive">{phoneError}</p>
-                )}
-              </div>
+              <PhoneField
+                value={custPhone}
+                onChange={setCustPhone}
+                error={phoneError || undefined}
+                required
+              />
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">پست الکترونیکی</label>
-                <Input
-                  type="email"
-                  dir="ltr"
-                  value={custEmail}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setCustEmail(val);
-                    if (val.trim()) {
-                      const res = validateEmail(val);
-                      setEmailError(res.isValid ? null : res.error || null);
-                    } else {
-                      setEmailError(null);
-                    }
-                  }}
-                  placeholder="info@example.com"
-                  className={emailError ? "border-destructive focus-visible:ring-destructive" : ""}
-                />
-                {emailError && (
-                  <p className="text-[11px] font-bold text-destructive">{emailError}</p>
-                )}
-              </div>
+              <EmailField
+                value={custEmail}
+                onChange={setCustEmail}
+                error={emailError || undefined}
+              />
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-foreground">سمت شغلی</label>

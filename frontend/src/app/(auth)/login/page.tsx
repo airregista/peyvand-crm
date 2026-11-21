@@ -1,11 +1,15 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Phone, ArrowRight, ShieldCheck, RefreshCw, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Phone, ArrowRight, ShieldCheck, RefreshCw, AlertTriangle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { toPersianDigits } from "@/lib/formatters";
-import { normalizePhone } from "@/lib/validations";
+import { normalizePhone, validateIranianPhone } from "@/lib/validations";
+import { OTP_RESEND_DELAY_SECONDS } from "@/lib/constants";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { PeyvandLogo } from "@/components/shared/peyvand-logo";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -13,31 +17,34 @@ export default function LoginPage() {
   const [phone, setPhone] = useState("");
   const [fullName, setFullName] = useState("");
   const [code, setCode] = useState("");
-  const [timer, setTimer] = useState(120);
+  const [timer, setTimer] = useState(OTP_RESEND_DELAY_SECONDS);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingApproval, setPendingApproval] = useState(false);
 
   useEffect(() => {
-    let interval: any = null;
+    let interval: NodeJS.Timeout | null = null;
     if (step === "otp" && timer > 0) {
       interval = setInterval(() => {
         setTimer((prev) => prev - 1);
       }, 1000);
     }
-    return () => clearInterval(interval);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [step, timer]);
 
   const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    const cleanPhone = phone.trim().replace(/\s+/g, "");
-    if (!cleanPhone.startsWith("09") || cleanPhone.length !== 11) {
-      setError("شماره همراه باید ۱۱ رقم بوده و با ۰۹ شروع شود (مثال: ۰۹۱۲۳۴۵۶۷۸۹)");
+    const validation = validateIranianPhone(phone);
+    if (!validation.isValid || validation.type !== "mobile") {
+      setError(validation.error || "شماره همراه باید ۱۱ رقم بوده و با ۰۹ شروع شود (مثال: ۰۹۱۲۳۴۵۶۷۸۹)");
       return;
     }
 
+    const cleanPhone = validation.normalized;
     setLoading(true);
     try {
       await apiFetch("/auth/otp/request", {
@@ -45,7 +52,7 @@ export default function LoginPage() {
         body: JSON.stringify({ phone: cleanPhone }),
       });
       setStep("otp");
-      setTimer(120);
+      setTimer(OTP_RESEND_DELAY_SECONDS);
       setCode("");
     } catch (err: any) {
       setError(err.detail || "خطا در برقراری ارتباط با سرور. لطفاً مجدداً تلاش کنید.");
@@ -96,7 +103,7 @@ export default function LoginPage() {
         method: "POST",
         body: JSON.stringify({ phone: phone.trim() }),
       });
-      setTimer(120);
+      setTimer(OTP_RESEND_DELAY_SECONDS);
       setCode("");
     } catch (err: any) {
       setError(err.detail || "خطا در ارسال مجدد کد پیامکی.");
@@ -109,19 +116,14 @@ export default function LoginPage() {
     <div className="min-h-screen w-full bg-background text-foreground font-vazirmatn flex items-center justify-center p-4 relative overflow-hidden select-none">
       {/* Background Decor */}
       <div
-        className="absolute inset-0 opacity-40 pointer-events-none"
-        style={{
-          backgroundImage:
-            "radial-gradient(hsl(var(--border)) 1px, transparent 1px)",
-          backgroundSize: "24px 24px",
-        }}
+        className="absolute inset-0 opacity-40 pointer-events-none [background-image:radial-gradient(hsl(var(--border))_1px,transparent_1px)] [background-size:24px_24px]"
       />
 
       <div className="relative z-10 w-full max-w-md rounded-3xl border border-border bg-card shadow-xl overflow-hidden">
         {/* Header */}
         <div className="p-6 sm:p-8 text-center space-y-3 border-b border-border/60">
-          <div className="mx-auto h-12 w-12 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center font-black text-2xl shadow-sm">
-            پ
+          <div className="flex justify-center">
+            <PeyvandLogo size="lg" variant="adaptive" />
           </div>
           <div>
             <h1 className="text-xl font-black text-foreground tracking-tight">
@@ -144,7 +146,7 @@ export default function LoginPage() {
 
           {pendingApproval ? (
             <div className="text-center space-y-4 py-4">
-              <div className="mx-auto h-12 w-12 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center">
+              <div className="mx-auto h-12 w-12 rounded-full bg-warning/10 text-warning flex items-center justify-center">
                 <ShieldCheck className="h-6 w-6" />
               </div>
               <div className="space-y-1">
@@ -156,25 +158,25 @@ export default function LoginPage() {
                   فعال و قابل استفاده خواهد بود.
                 </p>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   setPendingApproval(false);
                   setStep("phone");
                 }}
-                className="w-full min-h-[44px] rounded-full bg-primary text-primary-foreground text-xs font-bold hover:opacity-95"
+                className="w-full min-h-[44px] rounded-full"
               >
                 بازگشت به صفحه ورود
-              </button>
+              </Button>
             </div>
           ) : step === "phone" ? (
             <form onSubmit={handleRequestOtp} className="space-y-4">
               <div className="space-y-1.5 text-right">
-                <label className="text-xs font-bold text-foreground">
+                <label className="text-xs font-bold text-foreground block">
                   شماره تلفن همراه
                 </label>
                 <div className="relative">
-                  <input
+                  <Input
                     type="tel"
                     dir="ltr"
                     value={phone}
@@ -184,13 +186,13 @@ export default function LoginPage() {
                       const text = e.clipboardData.getData("text");
                       setPhone(normalizePhone(text));
                     }}
-                    placeholder="09121234567"
+                    placeholder="09xx xxx xxx"
                     maxLength={11}
-                    className="h-12 w-full rounded-2xl border border-input bg-muted/40 ps-10 pe-4 text-center text-base font-bold tracking-wider text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="h-12 w-full rounded-2xl ps-10 pe-4 text-center text-base font-bold tracking-wider"
                     required
                     autoFocus
                   />
-                  <Phone className="absolute start-3 top-3.5 h-5 w-5 text-muted-foreground" />
+                  <Phone className="absolute start-3 top-3.5 h-5 w-5 text-muted-foreground pointer-events-none" />
                 </div>
                 <p className="text-[11px] text-muted-foreground">
                   کد ورود ۵ رقمی به این شماره پیامک خواهد شد.
@@ -198,29 +200,29 @@ export default function LoginPage() {
               </div>
 
               <div className="space-y-1.5 text-right">
-                <label className="text-xs font-bold text-foreground">
+                <label className="text-xs font-bold text-foreground block">
                   نام و نام خانوادگی (اختیاری برای اولین ورود)
                 </label>
-                <input
+                <Input
                   type="text"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="مثال: علی احمدی"
-                  className="h-12 w-full rounded-2xl border border-input bg-muted/40 px-4 text-sm font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="h-12 w-full rounded-2xl px-4 text-sm font-bold"
                 />
               </div>
 
-              <button
+              <Button
                 type="submit"
                 disabled={loading}
-                className="w-full min-h-[48px] rounded-full bg-primary text-primary-foreground font-bold text-sm hover:opacity-95 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm"
+                className="w-full min-h-[48px] rounded-full text-sm font-bold"
               >
                 {loading ? (
                   <RefreshCw className="h-4 w-4 animate-spin" />
                 ) : (
                   <span>دریافت کد تایید یکبار مصرف</span>
                 )}
-              </button>
+              </Button>
             </form>
           ) : (
             <form onSubmit={handleVerifyOtp} className="space-y-5">
@@ -229,28 +231,29 @@ export default function LoginPage() {
                   ارسال شده به:{" "}
                   <strong className="text-foreground">{toPersianDigits(phone)}</strong>
                 </span>
-                <button
+                <Button
                   type="button"
+                  variant="link"
                   onClick={() => setStep("phone")}
-                  className="inline-flex items-center gap-1 text-primary hover:underline font-bold"
+                  className="h-auto p-0 inline-flex items-center gap-1 text-primary hover:underline font-bold text-xs"
                 >
                   <span>ویرایش شماره</span>
                   <ArrowRight className="h-3 w-3" />
-                </button>
+                </Button>
               </div>
 
               <div className="space-y-2 text-center">
                 <label className="text-xs font-bold text-foreground block">
                   کد ۵ رقمی تایید را وارد کنید
                 </label>
-                <input
+                <Input
                   type="text"
                   dir="ltr"
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
                   placeholder="12345"
                   maxLength={5}
-                  className="h-14 w-full rounded-2xl border border-input bg-muted/50 text-center text-2xl font-black tracking-widest text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="h-14 w-full rounded-2xl text-center text-2xl font-black tracking-widest bg-muted/50"
                   required
                   autoFocus
                 />
@@ -264,29 +267,30 @@ export default function LoginPage() {
                     {toPersianDigits(String(timer % 60).padStart(2, "0"))}
                   </span>
                 ) : (
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
                     onClick={handleResendOtp}
                     disabled={loading}
-                    className="text-primary font-bold hover:underline inline-flex items-center gap-1"
+                    className="h-auto p-0 text-primary font-bold hover:underline inline-flex items-center gap-1 text-xs"
                   >
                     <RefreshCw className="h-3 w-3" />
                     <span>ارسال مجدد پیامک</span>
-                  </button>
+                  </Button>
                 )}
               </div>
 
-              <button
+              <Button
                 type="submit"
                 disabled={loading || code.length !== 5}
-                className="w-full min-h-[48px] rounded-full bg-primary text-primary-foreground font-bold text-sm hover:opacity-95 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm"
+                className="w-full min-h-[48px] rounded-full text-sm font-bold"
               >
                 {loading ? (
                   <RefreshCw className="h-4 w-4 animate-spin" />
                 ) : (
                   <span>تایید و ورود به سامانه</span>
                 )}
-              </button>
+              </Button>
             </form>
           )}
         </div>

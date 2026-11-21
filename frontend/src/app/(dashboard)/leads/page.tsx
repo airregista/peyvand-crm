@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   UserPlus,
@@ -26,6 +27,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { PhoneField } from "@/components/shared/phone-field";
+import { EmailField } from "@/components/shared/email-field";
+import { statusLabelMap, priorityLabelMap } from "@/lib/label-maps";
 import { useToast } from "@/lib/use-toast";
 import { validateIranianPhone, normalizePhone, validateEmail } from "@/lib/validations";
 import {
@@ -46,6 +51,7 @@ import { LeadConvertDialog } from "@/components/leads/lead-convert-dialog";
 import { CsvImportDialog } from "@/components/shared/csv-import-dialog";
 
 export default function LeadsPage() {
+  const router = useRouter();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -183,21 +189,6 @@ export default function LeadsPage() {
     }
   };
 
-  const statusLabelMap: Record<string, { label: string; variant: "default" | "secondary" | "accent" | "success" | "warning" | "destructive" }> = {
-    new: { label: "جدید", variant: "accent" },
-    contacted: { label: "تماس اولیه", variant: "secondary" },
-    qualified: { label: "واجد شرایط", variant: "warning" },
-    converted: { label: "تبدیل شده", variant: "success" },
-    lost: { label: "رد شده", variant: "destructive" },
-  };
-
-  const priorityLabelMap: Record<string, { label: string; color: string }> = {
-    urgent: { label: "فوری", color: "text-red-600 bg-red-500/10 border-red-500/20" },
-    high: { label: "بالا", color: "text-amber-600 bg-amber-500/10 border-amber-500/20" },
-    medium: { label: "متوسط", color: "text-blue-600 bg-blue-500/10 border-blue-500/20" },
-    low: { label: "پایین", color: "text-slate-600 bg-slate-500/10 border-slate-500/20" },
-  };
-
   return (
     <div className="space-y-6">
         {/* Header */}
@@ -244,7 +235,7 @@ export default function LeadsPage() {
         {/* Filters Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-3xl bg-card border border-border">
           <div className="relative flex-1 min-w-[200px]">
-            <input
+            <Input
               type="text"
               value={search}
               onChange={(e) => {
@@ -252,7 +243,7 @@ export default function LeadsPage() {
                 setPage(1);
               }}
               placeholder="جستجو در سرنخ‌ها (نام، شماره، شرکت)..."
-              className="w-full h-10 rounded-2xl border border-input bg-muted/40 ps-9 pe-4 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              className="w-full h-10 rounded-2xl bg-muted/40 ps-9 pe-4 text-xs font-bold text-foreground"
             />
             <Search className="absolute start-3 top-3 h-4 w-4 text-muted-foreground" />
           </div>
@@ -332,9 +323,9 @@ export default function LeadsPage() {
                 };
 
                 return (
-                  <div
+                  <Card
                     key={lead.id}
-                    className="p-5 rounded-3xl border border-border bg-card space-y-4 hover:shadow-md transition-all select-none"
+                    className="p-5 space-y-4 hover:shadow-md transition-all select-none"
                   >
                     <div className="flex items-start justify-between">
                       <div>
@@ -395,7 +386,7 @@ export default function LeadsPage() {
                           <span>تبدیل به مشتری</span>
                         </Button>
                       ) : (
-                        <span className="text-[11px] text-emerald-600 font-bold inline-flex items-center gap-1">
+                        <span className="text-[11px] text-success font-bold inline-flex items-center gap-1">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           تبدیل شده به مشتری
                         </span>
@@ -403,22 +394,26 @@ export default function LeadsPage() {
 
                       {lead.status !== "converted" && (
                         <div className="flex items-center gap-1.5">
-                          <button
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             onClick={() => handleStatusChange(lead.id, "contacted")}
-                            className="px-2.5 py-1 rounded-xl text-[10px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground inline-flex items-center justify-center text-center transition-colors"
+                            className="h-auto px-2.5 py-1 rounded-xl text-[10px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground"
                           >
                             تماس
-                          </button>
-                          <button
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             onClick={() => handleStatusChange(lead.id, "qualified")}
-                            className="px-2.5 py-1 rounded-xl text-[10px] font-bold text-amber-600 bg-amber-500/10 hover:bg-amber-500/20 inline-flex items-center justify-center text-center transition-colors"
+                            className="h-auto px-2.5 py-1 rounded-xl text-[10px] font-bold text-warning bg-warning/10 hover:bg-warning/20"
                           >
                             تایید
-                          </button>
+                          </Button>
                         </div>
                       )}
                     </div>
-                  </div>
+                  </Card>
                 );
               })}
             </div>
@@ -458,7 +453,7 @@ export default function LeadsPage() {
 
             {/* Deduplication Alert Banner */}
             {duplicateCustomerAlert && (
-              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 space-y-2">
+              <div className="p-4 rounded-2xl bg-warning/10 border border-warning/30 text-warning space-y-2">
                 <div className="flex items-center gap-2 font-bold text-xs">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span>تداخل با مشتری موجود در سامانه!</span>
@@ -472,8 +467,7 @@ export default function LeadsPage() {
                     variant="accent"
                     onClick={() => {
                       setCreateModalOpen(false);
-                      // Navigate to pipeline or open deal dialog
-                      window.location.href = "/pipeline";
+                      router.push("/pipeline");
                     }}
                   >
                     <span>ایجاد مستقیم معامله برای این مخاطب</span>
@@ -501,70 +495,18 @@ export default function LeadsPage() {
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground flex items-center justify-between">
-                  <span>شماره تماس (موبایل یا خط ثابت با پیش‌شماره)</span>
-                  <span className="text-[10px] text-muted-foreground font-normal">۱۱ رقم</span>
-                </label>
-                <Input
-                  type="tel"
-                  dir="ltr"
-                  maxLength={11}
-                  value={leadPhone}
-                  onChange={(e) => {
-                    const clean = normalizePhone(e.target.value);
-                    setLeadPhone(clean);
-                    if (clean.length === 11) {
-                      const res = validateIranianPhone(clean);
-                      setPhoneError(res.isValid ? null : res.error || null);
-                    } else if (clean.length > 0) {
-                      setPhoneError("شماره باید ۱۱ رقم باشد");
-                    } else {
-                      setPhoneError(null);
-                    }
-                  }}
-                  onPaste={(e) => {
-                    e.preventDefault();
-                    const text = e.clipboardData.getData("text");
-                    const clean = normalizePhone(text);
-                    setLeadPhone(clean);
-                    const res = validateIranianPhone(clean);
-                    setPhoneError(res.isValid ? null : res.error || null);
-                  }}
-                  placeholder="09121234567 یا 02188888888"
-                  className={phoneError ? "border-destructive focus-visible:ring-destructive" : ""}
-                  required
-                />
-                {phoneError && (
-                  <p className="text-[11px] font-bold text-destructive">{phoneError}</p>
-                )}
-              </div>
+              <PhoneField
+                value={leadPhone}
+                onChange={setLeadPhone}
+                error={phoneError || undefined}
+                required
+              />
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">
-                  ایمیل (اختیاری)
-                </label>
-                <Input
-                  type="email"
-                  dir="ltr"
-                  value={leadEmail}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setLeadEmail(val);
-                    if (val.trim()) {
-                      const res = validateEmail(val);
-                      setEmailError(res.isValid ? null : res.error || null);
-                    } else {
-                      setEmailError(null);
-                    }
-                  }}
-                  placeholder="name@company.com"
-                  className={emailError ? "border-destructive focus-visible:ring-destructive" : ""}
-                />
-                {emailError && (
-                  <p className="text-[11px] font-bold text-destructive">{emailError}</p>
-                )}
-              </div>
+              <EmailField
+                value={leadEmail}
+                onChange={setLeadEmail}
+                error={emailError || undefined}
+              />
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">

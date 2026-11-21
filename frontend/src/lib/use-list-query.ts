@@ -4,6 +4,7 @@ import { useState, useDeferredValue } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { Paginated } from "@/lib/types";
+import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 
 function buildUrl(
   endpoint: string,
@@ -11,7 +12,7 @@ function buildUrl(
   search: string,
   extraFilters: Record<string, string | undefined>
 ): string {
-  let url = `${endpoint}?page=${page}&page_size=12`;
+  let url = `${endpoint}?page=${page}&page_size=${DEFAULT_PAGE_SIZE}`;
   if (search) url += `&search=${encodeURIComponent(search)}`;
   for (const [key, value] of Object.entries(extraFilters)) {
     if (value) url += `&${key}=${value}`;

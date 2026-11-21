@@ -42,11 +42,12 @@ excerpt-based drift checks apply.
 | 025 | Upload sniffing hardening (text/plain gap) | P3 | S | 016 | DONE |
 | 026 | Token revocation on logout (Redis jti denylist) | P2 | S | 024 | DONE |
 | 027 | Browser-level auth smoke (real OTP login) | P3 | S | 024, 021 | DONE |
-| 028 | Shared form fields (Phone/Email/Money) + label maps | P2 | M | — | TODO |
-| 029 | Emojis → lucide icons + raw elements → shadcn primitives | P3 | M | — | TODO |
-| 030 | Shared ui/sheet drawer (deal-sheet, customer-profile-sheet) | P3 | M | 029 recommended | TODO |
-| 031 | Extract hardcoded constants + login validation + kill fake shell user | P2 | M | — | TODO |
-| 032 | Dead ui components (tabs/card): adopt or delete | P3 | S | 029 | TODO |
+| 028 | Shared form fields (Phone/Email/Money) + label maps | P2 | M | — | DONE |
+| 029 | Emojis → lucide icons + raw elements → shadcn primitives | P3 | M | — | DONE |
+| 030 | Shared ui/sheet drawer (deal-sheet, customer-profile-sheet) | P3 | M | 029 recommended | DONE |
+| 031 | Extract hardcoded constants + login validation + kill fake shell user | P2 | M | — | DONE |
+| 032 | Dead ui components (tabs/card): adopt or delete | P3 | S | 029 | DONE |
+| 033 | Select RTL (DirectionProvider + trigger text-start) | P1 | S | — | DONE |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
 
@@ -59,6 +60,7 @@ Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJE
 - **Wave 5 (known-gap closure):** 023, 024, 025 (023 ∥ 024 disjoint: frontend deps vs auth plumbing; 025 anytime — smallest).
 - **Wave 6 (session-log follow-ups):** 026 (token revocation), 027 (browser auth smoke — can run in parallel with 026: verification-only vs backend code).
 - **Wave 7 (frontend UX consistency, 2026-11-20 audit):** 028 ∥ 031 (disjoint files) → 029 (after 028: leads page overlap) → 030, 032 (after 029: deal-sheet/customers-page overlap).
+- **Wave 7 bugfix:** 033 (Select RTL) — independent of all Wave 7 plans; run first, it's a P1 user-visible bug.
 
 ## Dependency notes (Wave 7)
 

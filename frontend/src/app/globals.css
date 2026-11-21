@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -22,6 +20,12 @@
     --accent-foreground: 222 25% 10%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 98%;
+    --success: 160 84% 39%;
+    --success-foreground: 0 0% 98%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 222 25% 10%;
+    --info: 217 91% 60%;
+    --info-foreground: 0 0% 98%;
     --border: 214 20% 90%;
     --input: 214 20% 88%;
     --ring: 222 25% 10%;
@@ -45,6 +49,12 @@
     --accent-foreground: 222 28% 8%;
     --destructive: 0 65% 55%;
     --destructive-foreground: 0 0% 98%;
+    --success: 158 64% 52%;
+    --success-foreground: 222 28% 8%;
+    --warning: 38 92% 57%;
+    --warning-foreground: 222 28% 8%;
+    --info: 213 94% 68%;
+    --info-foreground: 222 28% 8%;
     --border: 220 20% 18%;
     --input: 220 20% 18%;
     --ring: 82 72% 52%;
