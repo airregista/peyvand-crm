@@ -119,6 +119,7 @@ async def transition_deal_stage(
     current_user: User = Depends(get_current_user),
     service: DealService = Depends(get_deal_service),
 ):
+    """Transition deal stage and status with RBAC reopening enforcement."""
     return await service.transition_deal_stage(
         deal_id=deal_id, payload=payload, current_user=current_user
     )

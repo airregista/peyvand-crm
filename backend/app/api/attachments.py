@@ -22,12 +22,22 @@ router = APIRouter(prefix="/attachments", tags=["File Attachments"])
 settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 MAX_FILE_SIZE = settings.MAX_UPLOAD_SIZE_BYTES  # 10 MB default, configurable via env
 
+ALLOWED_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".gif", ".webp",
+    ".pdf",
+    ".txt", ".csv",
+    ".xls", ".xlsx",
+    ".doc", ".docx",
+    ".ppt", ".pptx",
+}
+
 ALLOWED_MIME_PREFIXES = (
     "image/",
     "application/pdf",
     "application/vnd.ms-excel",
     "application/vnd.openxmlformats-officedocument.",
     "text/plain",
+    "text/csv",
 )
 
 # Magic-byte signatures for the sniffable families (audit SEC-08).
@@ -183,7 +193,7 @@ async def upload_attachment(
     # the streamed read is authoritative — Content-Length header is not trusted.
     chunks = []
     received = 0
-    while chunk := await file.read(1024 * 1024):  # 1MB chunks
+    while chunk := await file.read(64 * 1024):  # 64KB chunks
         received += len(chunk)
         if received > MAX_FILE_SIZE:
             raise HTTPException(
@@ -193,11 +203,15 @@ async def upload_attachment(
         chunks.append(chunk)
     content = b"".join(chunks)
 
-    # Validate MIME type prefix
-    if not any(file.content_type.startswith(prefix) for prefix in ALLOWED_MIME_PREFIXES):
+    # Validate file extension and MIME type (Task 2)
+    file_ext = Path(file.filename or "").suffix.lower()
+    if (
+        file_ext not in ALLOWED_EXTENSIONS
+        or not any(file.content_type.startswith(prefix) for prefix in ALLOWED_MIME_PREFIXES)
+    ):
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="نوع فایل مجاز نیست. فقط تصاویر، اسناد PDF، فایل‌های اکسل و متنی پشتیبانی می‌شوند.",
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="فرمت فایل ارسالی مجاز نیست. فرمت‌های مجاز: PDF، تصاویر (PNG, JPG, WebP) و CSV.",
         )
 
     # Content must match its declared family (audit SEC-08 part 2)

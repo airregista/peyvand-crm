@@ -2,6 +2,7 @@ import uuid
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.orm import joinedload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_role
@@ -17,6 +18,22 @@ from app.schemas.automation import (
 router = APIRouter(prefix="/automations", tags=["Automation Builder"])
 
 
+async def require_automation_mutator(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    role_str = (
+        current_user.role.value
+        if isinstance(current_user.role, UserRole)
+        else str(current_user.role)
+    )
+    if role_str not in ("admin", "sales_manager"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="دسترسی غیرمجاز. تنها مدیران سیستم مجاز به تغییر اتوماسیون‌ها هستند.",
+        )
+    return current_user
+
+
 @router.get("", response_model=List[AutomationRuleResponse])
 async def list_automations(
     db: AsyncSession = Depends(get_db),
@@ -24,6 +41,7 @@ async def list_automations(
 ):
     res = await db.execute(
         select(AutomationRule)
+        .options(joinedload(AutomationRule.author))
         .where(AutomationRule.deleted_at.is_(None))
         .order_by(AutomationRule.created_at.desc())
     )
@@ -31,11 +49,28 @@ async def list_automations(
     return [AutomationRuleResponse.model_validate(r) for r in rules]
 
 
+@router.get("/{rule_id}", response_model=AutomationRuleResponse)
+async def get_automation(
+    rule_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.SALES_MANAGER])),
+):
+    res = await db.execute(
+        select(AutomationRule)
+        .options(joinedload(AutomationRule.author))
+        .where(AutomationRule.id == rule_id, AutomationRule.deleted_at.is_(None))
+    )
+    rule = res.scalar_one_or_none()
+    if not rule:
+        raise HTTPException(status_code=404, detail="قانون اتومیشن یافت نشد.")
+    return AutomationRuleResponse.model_validate(rule)
+
+
 @router.post("", response_model=AutomationRuleResponse, status_code=status.HTTP_201_CREATED)
 async def create_automation(
     payload: AutomationRuleCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.SALES_MANAGER])),
+    current_user: User = Depends(require_automation_mutator),
 ):
     rule = AutomationRule(
         name=payload.name,
@@ -56,7 +91,7 @@ async def update_automation(
     rule_id: uuid.UUID,
     payload: AutomationRuleUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.SALES_MANAGER])),
+    current_user: User = Depends(require_automation_mutator),
 ):
     res = await db.execute(
         select(AutomationRule).where(
@@ -80,7 +115,7 @@ async def update_automation(
 async def delete_automation(
     rule_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.SALES_MANAGER])),
+    current_user: User = Depends(require_automation_mutator),
 ):
     res = await db.execute(
         select(AutomationRule).where(

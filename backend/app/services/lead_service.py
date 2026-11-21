@@ -1,3 +1,4 @@
+import logging
 import uuid
 from typing import Optional
 from fastapi import HTTPException, status

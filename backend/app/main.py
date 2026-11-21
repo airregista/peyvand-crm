@@ -78,6 +78,17 @@ CSRF_MUTATING_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 AUTH_COOKIE_NAMES = ("peyvand_access", "peyvand_refresh")
 
 
+def _cors_headers(request: Request) -> dict:
+    origin = request.headers.get("origin")
+    headers = {}
+    if origin and (origin in settings.CORS_ORIGINS or "*" in settings.CORS_ORIGINS):
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+        headers["Access-Control-Allow-Methods"] = "*"
+        headers["Access-Control-Allow-Headers"] = "*"
+    return headers
+
+
 @app.middleware("http")
 async def csrf_cookie_guard(request: Request, call_next):
     content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
@@ -90,6 +101,7 @@ async def csrf_cookie_guard(request: Request, call_next):
         return JSONResponse(
             status_code=status.HTTP_403_FORBIDDEN,
             content={"detail": "درخواست از نوع نامعتبر است (CSRF)."},
+            headers=_cors_headers(request),
         )
     return await call_next(request)
 
@@ -156,6 +168,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         content={"detail": errors},
+        headers=_cors_headers(request),
     )
 
 
@@ -169,4 +182,5 @@ async def global_exception_handler(request: Request, exc: Exception):
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={"detail": "خطای داخلی سرور رخ داده است. لطفاً با پشتیبانی تماس بگیرید."},
+        headers=_cors_headers(request),
     )

@@ -27,24 +27,26 @@ class AutomationRuleBase(BaseModel):
             raise ValueError(f"رویداد ناشناخته است؛ مقادیر مجاز: {', '.join(ALLOWED_AUTOMATION_EVENTS)}")
         return v
 
+    @field_validator("conditions")
+    @classmethod
+    def op_must_be_known(cls, v: Dict[str, Any] | None) -> Dict[str, Any] | None:
+        # عملگر نامعتبر در موتور بی‌صدا همیشه‌درست ارزیابی می‌شود — اینجا رد می‌کنیم (FR-005)
+        if v is not None and v.get("op") not in (None, "==", "!=", ">", "<", "contains"):
+            raise ValueError("عملگر شرط نامعتبر است؛ مقادیر مجاز: == != > < contains")
+        return v
+
 
 class AutomationRuleCreate(AutomationRuleBase):
     pass
 
 
-class AutomationRuleUpdate(BaseModel):
-    name: Optional[str] = None
+class AutomationRuleUpdate(AutomationRuleBase):
+    # فیلدهای اختیاری برای PATCH؛ validatorهای trigger/op از Base به ارث می‌رسند (FR-005)
+    name: Optional[str] = Field(default=None, max_length=150)
     event_trigger: Optional[str] = None
     conditions: Optional[Dict[str, Any]] = None
     actions: Optional[List[Dict[str, Any]]] = None
     is_active: Optional[bool] = None
-
-    @field_validator("event_trigger")
-    @classmethod
-    def trigger_must_be_known(cls, v: str | None) -> str | None:
-        if v is not None and v not in ALLOWED_AUTOMATION_EVENTS:
-            raise ValueError(f"رویداد ناشناخته است؛ مقادیر مجاز: {', '.join(ALLOWED_AUTOMATION_EVENTS)}")
-        return v
 
 
 class AutomationRuleResponse(AutomationRuleBase):
@@ -53,5 +55,7 @@ class AutomationRuleResponse(AutomationRuleBase):
     id: uuid.UUID
     execution_count: int
     author_id: uuid.UUID
+    # نمایش نام سازنده در شیت جزئیات؛ None یعنی نویسنده حذف شده است
+    author_name: Optional[str] = None
     created_at: datetime
     updated_at: datetime

@@ -8,6 +8,8 @@ per-row savepoints measured 6.1s/1000 rows — never reintroduce them.
 """
 import csv
 import io
+import uuid
+from typing import Any, Optional
 
 from fastapi import HTTPException, Response
 from sqlalchemy.exc import IntegrityError
@@ -16,6 +18,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.utils.normalize import normalize_phone
 
 MAX_IMPORT_BYTES = 5 * 1024 * 1024  # 5MB CSV cap (audit SEC-07)
+
+
+def ensure_company_id_uuid(val: Any) -> Optional[uuid.UUID]:
+    """Ensure company_id is a valid UUID or None (Task 3)."""
+    if not val:
+        return None
+    if isinstance(val, uuid.UUID):
+        return val
+    try:
+        return uuid.UUID(str(val).strip())
+    except (ValueError, TypeError, AttributeError):
+        return None
 
 
 class ImportSpec:
@@ -94,7 +108,7 @@ async def run_csv_import(file_bytes: bytes, db: AsyncSession, spec: ImportSpec, 
     # First pass: normalize + in-batch dedup; entity completes its row dict
     valid_rows = []
     for row_idx, row in enumerate(rows[1:], start=2):
-        if not row or not any(row):
+        if not row or not any(cell.strip() for cell in row if isinstance(cell, str)):
             continue
 
         name = row[header_map[spec.name_column]].strip() if len(row) > header_map[spec.name_column] else ""
@@ -143,6 +157,7 @@ async def run_csv_import(file_bytes: bytes, db: AsyncSession, spec: ImportSpec, 
     imported_count = finalize_counters["imported"]
     skipped_count += finalize_counters["skipped"]
     attempted_rows = finalize_counters["attempted"]
+    extra = finalize_counters.get("extra", {})
 
     try:
         await db.commit()
@@ -153,6 +168,12 @@ async def run_csv_import(file_bytes: bytes, db: AsyncSession, spec: ImportSpec, 
             status_code=409,
             detail="ورود گروهی به دلیل هم‌زمانی با عملیات دیگری متوقف شد. لطفاً فایل را دوباره بارگذاری کنید؛ ردیف‌های تکراری گزارش خواهند شد.",
         )
+    except Exception as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="خطای غیرمنتظره در ثبت نهایی اطلاعات رخ داد. لطفاً مجدداً تلاش کنید.",
+        ) from exc
 
     # reconcile: phones that raced with a concurrent import are reported as skipped
     if attempted_rows:
@@ -169,6 +190,7 @@ async def run_csv_import(file_bytes: bytes, db: AsyncSession, spec: ImportSpec, 
         "imported_count": imported_count,
         "skipped_count": skipped_count,
         "errors": errors,
+        **extra,
     }
 
 

@@ -1,6 +1,6 @@
 import uuid
 from typing import Optional
-from fastapi import APIRouter, Depends, File, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -18,7 +18,7 @@ from app.schemas.lead import (
     LeadResponse,
     LeadUpdate,
 )
-from app.services.csv_import import run_csv_import, round_robin_iter, write_export_csv, ImportSpec
+from app.services.csv_import import MAX_IMPORT_BYTES, run_csv_import, round_robin_iter, write_export_csv, ImportSpec
 from app.services.lead_service import LeadService
 
 router = APIRouter(prefix="/leads", tags=["Leads"])
@@ -99,7 +99,18 @@ async def import_leads_csv(
     service: LeadService = Depends(get_lead_service),
 ):
     """Bulk import leads from CSV with deduplication and phone format checks."""
-    content = await file.read()
+    chunks = []
+    total_bytes = 0
+    chunk_size = 64 * 1024
+    while chunk := await file.read(chunk_size):
+        total_bytes += len(chunk)
+        if total_bytes > MAX_IMPORT_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail="حجم فایل CSV بیش از حد مجاز (۵ مگابایت) است.",
+            )
+        chunks.append(chunk)
+    content = b"".join(chunks)
     spec = await _leads_spec(service, current_user)
     return await run_csv_import(content, db, spec, current_user)
 

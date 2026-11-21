@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.deal import CurrencyCode, DealStatus
 from app.schemas.auth import UserResponse
-from app.schemas.customer import CustomerBriefResponse, CustomerResponse
+from app.schemas.customer import CustomerBriefResponse
 
 
 class PipelineStageResponse(BaseModel):
@@ -69,7 +69,8 @@ class DealResponse(DealBase):
     created_at: datetime
     updated_at: datetime
     is_rotten: bool = False
-    customer: Optional[CustomerResponse] = None
+    customer: Optional[CustomerBriefResponse] = None
+    stage: Optional[PipelineStageResponse] = None
     owner: Optional[UserResponse] = None
 
 

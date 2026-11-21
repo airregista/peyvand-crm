@@ -133,11 +133,12 @@ export function ShamsiDatePicker({
       )}
 
       {/* Trigger Button */}
-      <button
+      <Button
         type="button"
+        variant="ghost"
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "w-full h-11 rounded-2xl border border-input bg-muted/40 px-3.5 py-2 text-xs font-bold text-foreground flex items-center justify-between gap-2 transition-all focus:outline-none focus:ring-2 focus:ring-ring select-none",
+          "w-full h-11 rounded-2xl border border-input bg-muted/40 px-3.5 py-2 text-xs font-bold text-foreground flex items-center justify-between gap-2 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring select-none",
           isOpen && "ring-2 ring-ring border-transparent"
         )}
       >
@@ -158,32 +159,36 @@ export function ShamsiDatePicker({
             امروز
           </span>
         )}
-      </button>
+      </Button>
 
       {/* Popover Dropdown Grid */}
       {isOpen && (
         <div className="absolute top-full start-0 mt-2 z-50 w-72 p-4 rounded-3xl border border-border bg-card shadow-2xl space-y-3 animate-in fade-in-0 zoom-in-95 duration-150">
           {/* Month Header Navigation */}
           <div className="flex items-center justify-between">
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               type="button"
               onClick={handlePrevMonth}
-              className="p-1.5 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+              className="p-1.5 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground"
               title="ماه قبل"
             >
               <ChevronRight className="h-4 w-4" />
-            </button>
+            </Button>
             <span className="text-xs font-black text-foreground">
               {monthTitle}
             </span>
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               type="button"
               onClick={handleNextMonth}
-              className="p-1.5 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+              className="p-1.5 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground"
               title="ماه بعد"
             >
               <ChevronLeft className="h-4 w-4" />
-            </button>
+            </Button>
           </div>
 
           {/* Weekday Labels */}
@@ -222,12 +227,14 @@ export function ShamsiDatePicker({
                 todayInfo.day === dInfo.day;
 
               return (
-                <button
+                <Button
                   key={d.toISOString()}
+                  variant="ghost"
+                  size="icon"
                   type="button"
                   onClick={() => handleSelectDay(d)}
                   className={cn(
-                    "h-8 w-8 rounded-xl text-xs font-bold flex items-center justify-center transition-all select-none",
+                    "h-8 w-8 rounded-xl text-xs font-bold select-none",
                     isSelected
                       ? "bg-primary text-primary-foreground font-black shadow-sm"
                       : isToday
@@ -236,7 +243,7 @@ export function ShamsiDatePicker({
                   )}
                 >
                   {toPersianDigits(dInfo.day)}
-                </button>
+                </Button>
               );
             })}
           </div>

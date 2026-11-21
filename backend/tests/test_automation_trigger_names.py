@@ -15,6 +15,15 @@ def test_engine_style_trigger_accepted():
     assert rule.event_trigger == "on_lead_created"
 
 
+def test_create_rejects_unknown_condition_op():
+    # T046: اعتبارسنجی op باید روی مسیر create هم اعمال شود، نه فقط PATCH (FR-005)
+    with pytest.raises(ValidationError):
+        AutomationRuleCreate(
+            name="r", event_trigger="on_lead_created",
+            conditions={"field": "source", "op": "starts_with", "value": "web"},
+        )
+
+
 def test_all_allowed_events_have_fire_sites():
     # Each allowed event must actually be fired somewhere in services/api routers
     src = ""

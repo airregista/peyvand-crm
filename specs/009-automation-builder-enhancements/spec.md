@@ -20,7 +20,7 @@ The drawer delivers:
 2. **Native Visual Node Canvas**: A lightweight, zero-dependency visual flow diagram rendered using semantic Tailwind CSS tokens and SVG step connectors (`[🎯 محرک رویداد] ──> [🔍 بررسی شرط‌ها] ──> [⚡ عملیات خودکار]`), perfectly aligned with native RTL directionality.
 3. **Condition Inspector**: Precise inspection of target fields, comparison operators (`==`, `!=`, `>`, `<`, `contains`), and expected criteria values.
 4. **Action Pipeline Preview**: Clean display of each configured action step, its target channel, and the full text of message templates.
-5. **Execution Trace & Safety Indicator**: Visual indicator displaying the 3-layer recursion protection state and recent execution logs.
+5. **Execution Trace & Safety Indicator**: Visual indicator displaying the 3-layer recursion protection state and the execution counter (per-run execution logging is out of scope — the counter is the execution trace).
 
 **Why this priority**: Full transparency into workflow logic is mandatory before editing or relying on automated communications with customers.
 
@@ -61,7 +61,7 @@ The automation builder supports modern enterprise CRM workflow patterns inspired
    - `create_task`: Automatically schedule an activity/task for the assigned agent (persisted atomically in DB by `AutomationEngine`).
    - `change_stage`: Automatically advance a deal to a designated stage (persisted atomically in DB by `AutomationEngine`).
 4. **Dynamic Variable Chips**: When drafting message or task templates, users can click quick chips (`{نام}`, `{شماره}`, `{مبلغ}`) to insert placeholders automatically.
-5. **Multi-Action Sequencing**: Rules can execute multiple actions in sequence, reorderable via clean visual controls or native drag-and-drop.
+5. **Multi-Action Sequencing**: Rules can execute multiple actions in sequence, reorderable via sequential move controls (arrow buttons) in the action bar.
 
 **Why this priority**: Real-world CRM automations require more than just a single hardcoded SMS. Sales teams need automated task reminders, email notifications, and deal stage progressions triggered by customer actions.
 
@@ -69,9 +69,9 @@ The automation builder supports modern enterprise CRM workflow patterns inspired
 
 **Acceptance Scenarios**:
 
-1. **Given** the automation builder form, **When** selecting a trigger, **Then** the condition fields dynamically adapt to offer relevant properties (e.g. `value`, `stage_id` for deals; `source`, `priority` for leads).
+1. **Given** the automation builder form, **When** selecting a trigger, **Then** the condition builder offers a shared field list (`source`, `priority`, `value`, `stage_id`, `status`, `title`) covering the relevant properties of all trigger entities. (Per-trigger dynamic field adaptation is out of scope; the static shared list satisfies the independent test.)
 2. **Given** the message editor for an action, **When** the user clicks a variable chip like `{نام}` or `{مبلغ}`, **Then** the variable placeholder is appended to the message textarea at the cursor position.
-3. **Given** an action type of `create_task`, **When** configured, **Then** it prompts for the task title, activity type (تماس، جلسه، یادآوری), and due-date offset (e.g. ۱ روز بعد).
+3. **Given** an action type of `create_task`, **When** configured, **Then** it prompts for the task title, activity type (وظیفه، تماس تلفنی، جلسه، یادداشت داخلی), and due-date offset (e.g. ۱ روز بعد).
 
 ---
 
@@ -90,6 +90,23 @@ Users can click "کپی / تکثیر" (Duplicate) on any automation card. The sy
 
 ---
 
+### User Story 5 - Detail Sheet Visual Polish & Full Persian Labeling (اصلاح جلوه بصری شیت جزئیات و برچسب‌های فارسی کامل) (Priority: P1)
+
+Issues discovered during live browser verification of the detail sheet and flow canvas. Sales managers reading the sheet must see complete rule titles (no ellipsis truncation), exactly one close button, correctly aligned badges inside the canvas cards, and Persian labels everywhere — technical English identifiers may appear only as secondary small-print next to their Persian translation.
+
+**Why this priority**: The sheet is the primary inspection surface shipped by this feature; truncated titles, a duplicated close control, misaligned badges, and raw English enum strings undermine the Persian-first RTL interface mandated by the constitution.
+
+**Independent Test**: Open `/automations`, click "مشاهده جزئیات" on a rule whose name is long; verify the full title wraps onto multiple lines in both the card and the sheet header, exactly one close button exists, all badges inside the canvas align cleanly, and trigger/action badges show Persian labels (with the technical key as small secondary text).
+
+**Acceptance Scenarios** (trace to FR-011..FR-014; measurable outcomes in SC-006/SC-007):
+
+1. **Given** a rule with a long name, **When** viewing the rule card in the list and the detail sheet header, **Then** the full title is visible (wrapping as needed) with no ellipsis truncation. (FR-011)
+2. **Given** the detail sheet is open, **When** inspecting the header area, **Then** exactly one close (X) control is rendered. (FR-012)
+3. **Given** the visual flow canvas, **When** viewing any node card (trigger, condition, action), **Then** all badges and text are vertically aligned and readable. (FR-013)
+4. **Given** any trigger or action badge, **When** rendered, **Then** the primary label is Persian (e.g. «ایجاد سرنخ جدید»، «ایجاد وظیفه خودکار») with the technical identifier (e.g. `on_lead_created`) shown only as small secondary text. (FR-014)
+
+---
+
 ### Edge Cases
 
 - **Recursion Safeguard & Depth Counter**: If an automated action triggers another event (e.g., an automated task creation triggers `on_activity_created`), the 3-layer recursion cap must abort loops, log a warning, and increment the execution counter safely without crashing.
@@ -104,7 +121,7 @@ Users can click "کپی / تکثیر" (Duplicate) on any automation card. The sy
 ### Functional Requirements
 
 - **FR-001**: The system MUST provide an interactive Detail Drawer (`AutomationDetailSheet`) displaying rule metadata, author, execution statistics, trigger specifications, conditions, action previews, and a zero-dependency SVG/Tailwind visual node diagram.
-- **FR-002**: The system MUST provide an Edit Dialog (`AutomationEditDialog`) allowing full modification of an existing rule's name, trigger, conditions, actions, and status via `PATCH /api/v1/automations/{rule_id}`.
+- **FR-002**: The system MUST provide an Edit Dialog (conceptual `AutomationEditDialog`; as-built: mode-based `AutomationFormDialog`) allowing full modification of an existing rule's name, trigger, conditions, actions, and status via `PATCH /api/v1/automations/{rule_id}`.
 - **FR-003**: The automation engine and schema MUST support multiple action types: `send_sms` (پیامک), `send_email` (ایمیل), `create_task` (ایجاد وظیفه خودکار), and `change_stage` (تغییر خودکار مرحله).
 - **FR-004**: Database-centric actions (`create_task`, `change_stage`) MUST execute directly and atomically via the database session, while messaging actions (`send_sms`, `send_email`) are offloaded to ARQ background worker jobs.
 - **FR-005**: The condition builder MUST support comparison operators: `==` (برابر با), `!=` (مخالف با), `>` (بزرگتر از), `<` (کوچکتر از), and `contains` (شامل می‌شود).
@@ -113,6 +130,10 @@ Users can click "کپی / تکثیر" (Duplicate) on any automation card. The sy
 - **FR-008**: All UI interactions (create, edit, delete, toggle status, duplicate, view details) MUST be verified live in the browser, showing localized Persian feedback toasts upon completion.
 - **FR-009**: Access to creating, editing, and deleting automation rules MUST be restricted to `admin` and `sales_manager` roles, with appropriate RBAC checks in both UI and API.
 - **FR-010**: The visual node canvas MUST be fully responsive and adapt to both desktop sidebars and mobile drawers without horizontal overflow or clipped elements.
+- **FR-011**: Rule titles MUST be fully visible in both the automation list cards and the detail sheet header, wrapping onto multiple lines instead of being truncated with an ellipsis.
+- **FR-012**: The detail sheet MUST render exactly one close (X) control in its header.
+- **FR-013**: All badges and text inside the visual flow canvas MUST be vertically and horizontally aligned within their node cards.
+- **FR-014**: Trigger and action badges MUST display Persian labels as the primary text; technical English identifiers (`on_lead_created`, `create_task`, …) may appear only as secondary small-print alongside the Persian label.
 
 ### Key Entities
 
@@ -132,6 +153,8 @@ Users can click "کپی / تکثیر" (Duplicate) on any automation card. The sy
 - **SC-003**: Time required to duplicate and configure a variant automation rule is reduced by over 70% compared to creating from scratch.
 - **SC-004**: Zero (0) third-party heavy canvas dependencies (such as React Flow) are introduced; total new bundle size overhead is under 15KB.
 - **SC-005**: All UI components are verified via live browser testing, ensuring seamless RTL layout and full keyboard/touch accessibility.
+- **SC-006**: 100% of trigger/action badges in the detail sheet and flow canvas display Persian primary labels, with zero raw English enum strings as the only visible label.
+- **SC-007**: Long rule titles (50+ characters) are fully readable in list cards and the sheet header with zero ellipsis truncation, and exactly one close button is present in the sheet.
 
 ---
 

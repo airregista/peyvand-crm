@@ -70,7 +70,7 @@ export function LeadConvertDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <div className="mx-auto h-12 w-12 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-2">
+          <div className="mx-auto h-12 w-12 rounded-2xl bg-success/10 text-success flex items-center justify-center mb-2">
             <UserCheck className="h-6 w-6" />
           </div>
           <DialogTitle className="text-center">
@@ -103,6 +103,7 @@ export function LeadConvertDialog({
                 همزمان با تشکیل پرونده مشتری، یک کارت معامله ایجاد شود.
               </p>
             </div>
+            {/* shortcut: no ui/checkbox primitive exists; native checkbox, migrate when a house Checkbox lands */}
             <input
               type="checkbox"
               checked={createDeal}

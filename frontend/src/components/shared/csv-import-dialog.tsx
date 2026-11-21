@@ -1,9 +1,16 @@
 "use client";
 
 import React, { useState } from "react";
-import { Download, Upload, FileSpreadsheet, CheckCircle2, AlertCircle, FileDown } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Upload, FileSpreadsheet, CheckCircle2, AlertCircle, FileDown } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { toPersianDigits } from "@/lib/formatters";
 import { apiFetch, downloadBlob } from "@/lib/api";
 import { useToast } from "@/lib/use-toast";
@@ -88,6 +95,9 @@ export function CsvImportDialog({
             <FileSpreadsheet className="h-5 w-5 text-accent-foreground" />
             <span>{title}</span>
           </DialogTitle>
+          <DialogDescription className="text-xs text-muted-foreground">
+            بارگذاری گروهی اطلاعات با استفاده از فایل اکسل یا CSV استاندارد
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 pt-2">
@@ -118,6 +128,7 @@ export function CsvImportDialog({
             <label className="text-xs font-bold text-foreground block">
               ۲. انتخاب فایل CSV برای بارگذاری:
             </label>
+            {/* shortcut: native file input is the platform feature; abstract only if styling diverges */}
             <input
               type="file"
               accept=".csv"
@@ -134,21 +145,26 @@ export function CsvImportDialog({
           )}
 
           {result && (
-            <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-emerald-600">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>ورود اطلاعات با موفقیت انجام شد:</span>
+            <div className="p-3.5 rounded-2xl bg-success/10 border border-success/20 space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-bold text-success">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>ورود اطلاعات انجام شد</span>
+                </div>
+                <Badge variant="success" className="text-[10px]">
+                  موفق
+                </Badge>
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs text-foreground pt-1">
-                <div className="p-2 rounded-xl bg-card border border-border">
+                <div className="p-2.5 rounded-xl bg-card border border-border">
                   <span className="text-[10px] text-muted-foreground block">تعداد رکوردهای ثبت شده</span>
-                  <span className="font-extrabold text-sm text-emerald-600">
+                  <span className="font-extrabold text-sm text-success">
                     {toPersianDigits(result.imported_count)}
                   </span>
                 </div>
-                <div className="p-2 rounded-xl bg-card border border-border">
+                <div className="p-2.5 rounded-xl bg-card border border-border">
                   <span className="text-[10px] text-muted-foreground block">رد شده یا تکراری</span>
-                  <span className="font-extrabold text-sm text-amber-600">
+                  <span className="font-extrabold text-sm text-warning">
                     {toPersianDigits(result.skipped_count)}
                   </span>
                 </div>
@@ -157,7 +173,7 @@ export function CsvImportDialog({
               {result.errors && result.errors.length > 0 && (
                 <div className="mt-2 text-[11px] text-muted-foreground max-h-24 overflow-y-auto space-y-1 pe-1">
                   {result.errors.map((e: any, idx: number) => (
-                    <div key={idx} className="text-amber-700 dark:text-amber-400">
+                    <div key={idx} className="text-warning">
                       ردیف {toPersianDigits(e.row)} ({toPersianDigits(e.phone)}): {e.reason}
                     </div>
                   ))}

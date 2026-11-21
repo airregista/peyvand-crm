@@ -17,6 +17,40 @@ class _RecorderPool:
 
 
 @pytest.mark.asyncio
+async def test_get_automation_rule_detail(client, db_session_commit, seeded_users, cleanup):
+    """GET /automations/{id} returns the rule with author_name; unknown id → 404 (contract §1)."""
+    from app.models.automation import AutomationRule
+
+    rule = AutomationRule(
+        name="جزئیات قانون " + uuid_mod.uuid4().hex[:8],
+        event_trigger="on_lead_created",
+        conditions={"field": "source", "op": "==", "value": "وب‌سایت"},
+        actions=[{"type": "send_sms", "message": "سلام {نام}"}],
+        is_active=True,
+        execution_count=3,
+        author_id=seeded_users["manager"].id,
+    )
+    db_session_commit.add(rule)
+    await db_session_commit.commit()
+    cleanup(rule)
+
+    from app.core.security import create_access_token
+
+    headers = {"Authorization": "Bearer " + create_access_token(
+        data={"sub": str(seeded_users["manager"].id), "role": "sales_manager"})}
+
+    res = await client.get(f"/api/v1/automations/{rule.id}", headers=headers)
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["id"] == str(rule.id)
+    assert body["event_trigger"] == "on_lead_created"
+    assert body["author_name"] == seeded_users["manager"].full_name
+
+    missing = await client.get(f"/api/v1/automations/{uuid_mod.uuid4()}", headers=headers)
+    assert missing.status_code == 404
+
+
+@pytest.mark.asyncio
 async def test_customer_created_fires_rule(db_session_commit, seeded_users, cleanup, monkeypatch):
     """Active rule on on_customer_created → creating a customer bumps
     execution_count and enqueues the send_sms job (recorder-patched pool)."""

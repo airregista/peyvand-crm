@@ -1,0 +1,618 @@
+"use client";
+
+import React, { useState, useEffect, useRef } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/lib/use-toast";
+import { apiFetch } from "@/lib/api";
+import { toPersianDigits } from "@/lib/formatters";
+import { Zap, Sparkles } from "lucide-react";
+import { AutomationRuleData } from "./automation-flow-canvas";
+
+const ACTION_LABELS: Record<string, string> = {
+  send_sms: "پیامک",
+  send_email: "ایمیل",
+  create_task: "وظیفه",
+  change_stage: "مرحله",
+};
+
+interface AutomationFormDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+  initialRule?: AutomationRuleData | null;
+  mode: "create" | "edit" | "duplicate";
+}
+
+export function AutomationFormDialog({
+  isOpen,
+  onClose,
+  onSuccess,
+  initialRule,
+  mode,
+}: AutomationFormDialogProps) {
+  const { toast } = useToast();
+
+  const [name, setName] = useState("");
+  const [trigger, setTrigger] = useState("on_lead_created");
+  const [hasCondition, setHasCondition] = useState(true);
+  const [condField, setCondField] = useState("source");
+  const [condOp, setCondOp] = useState("==");
+  const [condValue, setCondValue] = useState("وب‌سایت");
+  const [actionType, setActionType] = useState("send_sms");
+
+  // Multi-action list (T028: full sequence preserved on edit)
+  const [actions, setActions] = useState<Array<Record<string, any>>>([]);
+  // Active action index being edited in the form
+  const [actionIndex, setActionIndex] = useState(0);
+
+  // Action fields
+  const [message, setMessage] = useState("");
+  const [emailSubject, setEmailSubject] = useState("");
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskActivityType, setTaskActivityType] = useState("task");
+  const [taskOffsetDays, setTaskOffsetDays] = useState(1);
+  const [targetStageId, setTargetStageId] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  // Refs for cursor-position chip insertion (T027)
+  const messageRef = useRef<HTMLTextAreaElement>(null);
+  const taskTitleRef = useRef<HTMLInputElement>(null);
+
+  // Sync per-action editor state from the active slot of the actions list
+  useEffect(() => {
+    const act = actions[actionIndex];
+    if (!act) return;
+    setActionType(act.type || "send_sms");
+    setMessage(act.message || "");
+    setEmailSubject(act.subject || "");
+    setTaskTitle(act.title || act.task_title || "");
+    setTaskActivityType(act.activity_type || "task");
+    setTaskOffsetDays(Number(act.offset_days || act.due_days || 1));
+    setTargetStageId(act.stage_id || act.target_stage_id || "");
+  }, [actionIndex, actions]);
+
+  useEffect(() => {
+    if (initialRule && (mode === "edit" || mode === "duplicate")) {
+      const suffix = mode === "duplicate" ? " (کپی)" : "";
+      setName(`${initialRule.name || ""}${suffix}`);
+      setTrigger(initialRule.event_trigger || "on_lead_created");
+
+      if (initialRule.conditions && initialRule.conditions.field) {
+        setHasCondition(true);
+        setCondField(initialRule.conditions.field);
+        setCondOp(initialRule.conditions.op || "==");
+        setCondValue(String(initialRule.conditions.value ?? ""));
+      } else {
+        setHasCondition(false);
+        setCondField("source");
+        setCondOp("==");
+        setCondValue("");
+      }
+
+      // Load the FULL action sequence (T028) instead of only actions[0]
+      const loaded = initialRule.actions?.length
+        ? initialRule.actions
+        : [{ type: "send_sms", message: "" }];
+      setActions([...loaded]);
+      setActionIndex(0);
+    } else {
+      // Default reset
+      setName("");
+      setTrigger("on_lead_created");
+      setHasCondition(true);
+      setCondField("source");
+      setCondOp("==");
+      setCondValue("وب‌سایت");
+      setActions([{ type: "send_sms", message: "سلام {نام} عزیز، درخواست شما دریافت گردید و کارشناسان ما به زودی با شما تماس خواهند گرفت." }]);
+      setActionIndex(0);
+      setMessage("سلام {نام} عزیز، درخواست شما دریافت گردید و کارشناسان ما به زودی با شما تماس خواهند گرفت.");
+      setEmailSubject("خوش‌آمدگویی و تایید درخواست شما");
+      setTaskTitle("تماس پیگیری اولیه با {نام}");
+      setTaskActivityType("task");
+      setTaskOffsetDays(1);
+      setTargetStageId("");
+    }
+  }, [initialRule, mode, isOpen]);
+
+  const insertVariableChip = (chip: string) => {
+    // T027: درج در محل مکان‌نما به‌جای الحاق به انتهای متن
+    const isTask = actionType === "create_task";
+    const current = isTask ? taskTitle : message;
+    const ref = isTask ? taskTitleRef : messageRef;
+    const el = ref?.current;
+
+    if (!el) {
+      const fallback = `${current} ${chip}`.trim();
+      if (isTask) setTaskTitle(fallback);
+      else setMessage(fallback);
+      return;
+    }
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? start;
+    const next = el.value.slice(0, start) + chip + el.value.slice(end);
+    if (isTask) setTaskTitle(next);
+    else setMessage(next);
+    // بازگرداندن مکان‌نما بعد از چیپ درج‌شده
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = start + chip.length;
+      el.setSelectionRange(pos, pos);
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      toast({
+        title: "خطا در اعتبارسنجی",
+        description: "لطفاً نام قانون اتومیشن را وارد کنید.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const conditions = hasCondition && condField
+        ? { field: condField, op: condOp, value: condValue.trim() }
+        : {};
+
+      // Snapshot of the active action editor into its slot
+      const editedAction: Record<string, any> = { type: actionType };
+      if (actionType === "send_sms") {
+        editedAction.message = message.trim();
+      } else if (actionType === "send_email") {
+        editedAction.subject = emailSubject.trim();
+        editedAction.message = message.trim();
+      } else if (actionType === "create_task") {
+        editedAction.title = taskTitle.trim() || "وظیفه جدید";
+        editedAction.activity_type = taskActivityType;
+        editedAction.offset_days = taskOffsetDays;
+      } else if (actionType === "change_stage") {
+        editedAction.stage_id = targetStageId.trim();
+      }
+
+      const finalActions = actions.map((act, i) =>
+        i === actionIndex ? editedAction : act
+      );
+
+      if (mode === "edit" && initialRule?.id) {
+        await apiFetch(`/automations/${initialRule.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            name: name.trim(),
+            event_trigger: trigger,
+            conditions,
+            actions: finalActions,
+          }),
+        });
+        toast({
+          title: "قانون اتومیشن به‌روزرسانی شد",
+          description: `قانون «${name}» با موفقیت ذخیره گردید.`,
+          variant: "success",
+        });
+      } else {
+        await apiFetch("/automations", {
+          method: "POST",
+          body: JSON.stringify({
+            name: name.trim(),
+            event_trigger: trigger,
+            conditions,
+            actions: finalActions,
+            is_active: true,
+          }),
+        });
+        toast({
+          title: mode === "duplicate" ? "قانون با موفقیت تکثیر شد" : "قانون اتومیشن با موفقیت ثبت شد",
+          description: `قانون «${name}» فعال گردید.`,
+          variant: "success",
+        });
+      }
+
+      onSuccess();
+      onClose();
+    } catch (err: any) {
+      toast({
+        title: "خطا در ذخیره قانون",
+        description: err.detail || "مشکلی در ذخیره قانون پیش آمد.",
+        variant: "destructive",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const titleText =
+    mode === "edit"
+      ? "ویرایش قانون اتومیشن"
+      : mode === "duplicate"
+      ? "کپی و تکثیر قانون اتومیشن"
+      : "تعریف قانون اتومیشن جدید (Trigger-Action)";
+
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto font-vazirmatn">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <Zap className="h-4 w-4 text-primary" />
+            <span>{titleText}</span>
+          </DialogTitle>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+          {/* Rule Name */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-foreground">نام قانون</label>
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="مثال: ارسال پیامک خودکار پس از ثبت سرنخ سایت"
+              required
+            />
+          </div>
+
+          {/* Trigger Event */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-foreground">رویداد محرک (Trigger)</label>
+            <Select value={trigger} onValueChange={setTrigger}>
+              <SelectTrigger className="h-11 rounded-xl md:h-10">
+                <SelectValue placeholder="انتخاب محرک" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="on_lead_created">ایجاد سرنخ جدید (on_lead_created)</SelectItem>
+                  <SelectItem value="on_deal_created">ایجاد معامله جدید (on_deal_created)</SelectItem>
+                  <SelectItem value="on_deal_stage_changed">تغییر مرحله معامله (on_deal_stage_changed)</SelectItem>
+                  <SelectItem value="on_customer_created">ثبت مشتری جدید (on_customer_created)</SelectItem>
+                  <SelectItem value="on_activity_created">ایجاد فعالیت جدید (on_activity_created)</SelectItem>
+                  <SelectItem value="on_activity_completed">انجام و بستن فعالیت (on_activity_completed)</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Conditions Section */}
+          <div className="p-3.5 rounded-2xl border border-border bg-muted/20 space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-black text-foreground">شرط اجرای قانون (Condition)</label>
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                onClick={() => setHasCondition(!hasCondition)}
+                className="h-auto px-0 text-[11px] font-bold text-primary hover:underline"
+              >
+                {hasCondition ? "حذف شرط (همیشه اجرا)" : "+ افزودن شرط"}
+              </Button>
+            </div>
+
+            {hasCondition ? (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="space-y-1">
+                  <span className="text-[10px] text-muted-foreground">فیلد مورد ارزیابی</span>
+                  <Select value={condField} onValueChange={setCondField}>
+                    <SelectTrigger className="h-11 text-xs rounded-lg md:h-9">
+                      <SelectValue placeholder="فیلد" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="source">منبع (source)</SelectItem>
+                        <SelectItem value="priority">اولویت (priority)</SelectItem>
+                        <SelectItem value="value">مبلغ (value)</SelectItem>
+                        <SelectItem value="stage_id">مرحله (stage_id)</SelectItem>
+                        <SelectItem value="status">وضعیت (status)</SelectItem>
+                        <SelectItem value="title">عنوان (title)</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-[10px] text-muted-foreground">عملگر مقایسه</span>
+                  <Select value={condOp} onValueChange={setCondOp}>
+                    <SelectTrigger className="h-11 text-xs rounded-lg md:h-9">
+                      <SelectValue placeholder="عملگر" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="==">برابر با (==)</SelectItem>
+                        <SelectItem value="!=">مخالف با (!=)</SelectItem>
+                        <SelectItem value=">">بزرگتر از (&gt;)</SelectItem>
+                        <SelectItem value="<">کوچکتر از (&lt;)</SelectItem>
+                        <SelectItem value="contains">شامل می‌شود (contains)</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-[10px] text-muted-foreground">مقدار مورد انتظار</span>
+                  <Input
+                    className="h-11 text-xs rounded-lg md:h-9"
+                    value={condValue}
+                    onChange={(e) => setCondValue(e.target.value)}
+                    placeholder="مثال: وب‌سایت یا ۵۰۰۰۰"
+                    required={hasCondition}
+                  />
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] text-muted-foreground">
+                این قانون بدون پیش‌شرط برای تمامی رویدادها اجرا خواهد شد.
+              </p>
+            )}
+          </div>
+
+          {/* Action Section */}
+          <div className="p-3.5 rounded-2xl border border-border bg-muted/20 space-y-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-black text-foreground">اقدام خودکار (Action)</label>
+
+              {/* Multi-action sequence bar (T028) */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {actions.map((act, idx) => (
+                  <Button
+                    key={idx}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setActionIndex(idx)}
+                    className={cn(
+                      "h-11 px-3 md:h-7 md:px-2 rounded-lg text-[10px] font-bold",
+                      idx === actionIndex
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-muted text-muted-foreground border-border hover:bg-accent"
+                    )}
+                  >
+                    {toPersianDigits(idx + 1)}. {ACTION_LABELS[act.type] || act.type}
+                  </Button>
+                ))}
+                {actions.length > 1 && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label="جابجایی به عقب"
+                      disabled={actionIndex === 0}
+                      onClick={() => {
+                        const next = [...actions];
+                        [next[actionIndex - 1], next[actionIndex]] = [next[actionIndex], next[actionIndex - 1]];
+                        setActions(next);
+                        setActionIndex(actionIndex - 1);
+                      }}
+                      className="h-11 w-11 md:h-7 md:w-7 rounded-lg border border-border text-muted-foreground hover:bg-accent disabled:opacity-30"
+                    >
+                      ←
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label="جابجایی به جلو"
+                      disabled={actionIndex === actions.length - 1}
+                      onClick={() => {
+                        const next = [...actions];
+                        [next[actionIndex + 1], next[actionIndex]] = [next[actionIndex], next[actionIndex + 1]];
+                        setActions(next);
+                        setActionIndex(actionIndex + 1);
+                      }}
+                      className="h-11 w-11 md:h-7 md:w-7 rounded-lg border border-border text-muted-foreground hover:bg-accent disabled:opacity-30"
+                    >
+                      →
+                    </Button>
+                  </>
+                )}
+                {actions.length < 5 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setActions([...actions, { type: "send_sms", message: "" }]);
+                      setActionIndex(actions.length);
+                    }}
+                    className="h-11 px-3 md:h-7 md:px-2 rounded-lg text-[10px] font-bold border border-dashed border-primary/50 text-primary hover:bg-primary/10"
+                  >
+                    + اقدام
+                  </Button>
+                )}
+                {actions.length > 1 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setActions(actions.filter((_, i) => i !== actionIndex));
+                      setActionIndex(0);
+                    }}
+                    className="h-11 px-3 md:h-7 md:px-2 rounded-lg text-[10px] font-bold border border-destructive/30 text-destructive hover:bg-destructive/10"
+                  >
+                    حذف این اقدام
+                  </Button>
+                )}
+              </div>
+
+              <Select
+                value={actionType}
+                onValueChange={(v) => {
+                  setActionType(v);
+                  // تغییر نوع، پارامترهای ویرایش‌شده‌ی اسلات جاری را نیز عوض می‌کند
+                  setActions((prev) =>
+                    prev.map((act, i) => (i === actionIndex ? { ...act, type: v } : act))
+                  );
+                }}
+              >
+                <SelectTrigger className="h-11 rounded-xl md:h-10">
+                  <SelectValue placeholder="نوع اقدام" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="send_sms">ارسال خودکار پیامک (send_sms)</SelectItem>
+                    <SelectItem value="send_email">ارسال خودکار ایمیل (send_email)</SelectItem>
+                    <SelectItem value="create_task">ایجاد خودکار وظیفه / کار (create_task)</SelectItem>
+                    <SelectItem value="change_stage">تغییر خودکار مرحله معامله (change_stage)</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Variable Chips Helper for Templates */}
+            {(actionType === "send_sms" || actionType === "send_email" || actionType === "create_task") && (
+              <div className="space-y-1">
+                <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                  <Sparkles className="h-3 w-3 text-warning" />
+                  <span>متغیرهای پویا (برای درج در متن کلیک کنید):</span>
+                </span>
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {["{نام}", "{تلفن}", "{شرکت}", "{مبلغ}"].map((chip) => (
+                    <Button
+                      key={chip}
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      onClick={() => insertVariableChip(chip)}
+                      className="h-11 px-3 md:h-auto md:px-2 md:py-0.5 rounded-md text-[10px] font-bold bg-accent hover:bg-primary hover:text-primary-foreground text-accent-foreground border border-border"
+                    >
+                      {chip}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Dynamic fields based on action type */}
+            {actionType === "send_sms" && (
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold text-foreground">متن پیامک</label>
+                <Textarea
+                  ref={messageRef}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="متن پیامک خوش‌آمدگویی یا اطلاع‌رسانی..."
+                  rows={3}
+                  className="text-xs rounded-xl"
+                  required
+                />
+              </div>
+            )}
+
+            {actionType === "send_email" && (
+              <div className="space-y-2">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-foreground">موضوع ایمیل</label>
+                  <Input
+                    className="h-11 text-xs rounded-lg md:h-9"
+                    value={emailSubject}
+                    onChange={(e) => setEmailSubject(e.target.value)}
+                    placeholder="موضوع ایمیل ارسالی..."
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-foreground">متن پیام ایمیل</label>
+                  <Textarea
+                    ref={messageRef}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder="محتوای ایمیل خودکار..."
+                    rows={3}
+                    className="text-xs rounded-xl"
+                    required
+                  />
+                </div>
+              </div>
+            )}
+
+            {actionType === "create_task" && (
+              <div className="space-y-2">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-foreground">عنوان وظیفه</label>
+                  <Input
+                    ref={taskTitleRef}
+                    className="h-11 text-xs rounded-lg md:h-9"
+                    value={taskTitle}
+                    onChange={(e) => setTaskTitle(e.target.value)}
+                    placeholder="مثال: تماس پیگیری اولیه با {نام}"
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <span className="text-[10px] text-muted-foreground">نوع فعالیت</span>
+                    <Select value={taskActivityType} onValueChange={setTaskActivityType}>
+                      <SelectTrigger className="h-11 text-xs rounded-lg md:h-9">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="task">وظیفه / پیگیری</SelectItem>
+                        <SelectItem value="call">تماس تلفنی</SelectItem>
+                        <SelectItem value="meeting">جلسه حضوری یا آنلاین</SelectItem>
+                        <SelectItem value="note">یادداشت داخلی</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-[10px] text-muted-foreground">سررسید (چند روز بعد)</span>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={taskOffsetDays}
+                      onChange={(e) => setTaskOffsetDays(Number(e.target.value) || 1)}
+                      className="h-11 text-xs rounded-lg md:h-9"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {actionType === "change_stage" && (
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold text-foreground">شناسه یا مرحله مقصد (Stage ID)</label>
+                <Input
+                  className="h-11 text-xs rounded-lg md:h-9"
+                  value={targetStageId}
+                  onChange={(e) => setTargetStageId(e.target.value)}
+                  placeholder="شناسه UUID مرحله مقصد معامله"
+                  required
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="pt-2 flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={submitting}
+            >
+              انصراف
+            </Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting ? "در حال ذخیره..." : "ذخیره و فعال‌سازی قانون"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

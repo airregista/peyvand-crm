@@ -68,7 +68,8 @@ async def test_upload_content_type_none_pinned(
     client, db_session_commit, seeded_users, manager_headers, cleanup
 ):
     """Pinned CURRENT behavior: httpx sends no explicit type → multipart defaults to
-    application/octet-stream, which the allowlist rejects → 400 (audit SEC-08)."""
+    application/octet-stream, which the allowlist rejects → 415 with allowed-formats
+    message (spec 005 FR-007; audit SEC-08)."""
     from app.models.customer import Customer
 
     suffix = uuid_mod.uuid4().hex[:8]
@@ -88,7 +89,8 @@ async def test_upload_content_type_none_pinned(
         data={"entity_type": "customer", "entity_id": str(cust.id)},
         files={"file": ("t.bin", io.BytesIO(b"xy"), None)},
     )
-    assert res.status_code == 400
+    assert res.status_code == 415
+    assert "فرمت فایل ارسالی مجاز نیست" in res.json()["detail"]
 
 
 @pytest.mark.asyncio
@@ -192,4 +194,5 @@ async def test_upload_rejects_disallowed_mime(
         data={"entity_type": "customer", "entity_id": str(cust.id)},
         files={"file": ("evil.sh", io.BytesIO(b"#!/bin/sh\n"), "application/x-sh")},
     )
-    assert res.status_code == 400
+    assert res.status_code == 415
+    assert "فرمت فایل ارسالی مجاز نیست" in res.json()["detail"]

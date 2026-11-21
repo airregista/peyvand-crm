@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <title>CRM Logo - Full Color Dark Mode</title>
+  <g stroke="#94A3B8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 52 92 C 66 96 76 96 90 110" />
+    <path d="M 204 164 C 190 160 180 160 166 146" />
+  </g>
+  <g stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#F8FAFC" d="M 59 48 H 78 C 94 48 98 58 98 72 C 98 82 104 86 109 92 C 116 100 112 112 98 112 H 80 C 62 112 48 96 48 78 V 59" />
+    <path stroke="#F8FAFC" d="M 197 208 H 178 C 162 208 158 198 158 184 C 158 174 152 170 147 164 C 140 156 144 144 158 144 H 176 C 194 144 208 160 208 178 V 197" />
+    <path stroke="#94A3B8" d="M 197 48 H 178 C 162 48 158 58 158 72 C 158 82 152 86 147 92 C 141 99 143 108 149 111" />
+    <path stroke="#94A3B8" d="M 191 96 H 182 C 172 96 168 112 156 112 C 151 112 147 110 145 107" />
+    <path stroke="#F8FAFC" d="M 59 208 H 78 C 94 208 98 198 98 184 C 98 174 104 170 109 164 C 115 157 113 148 107 145" />
+    <path stroke="#F8FAFC" d="M 65 160 H 74 C 84 160 88 144 100 144 C 105 144 109 146 111 149" />
+  </g>
+  <g stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#94A3B8" d="M 128 57 V 102" />
+    <path stroke="#94A3B8" d="M 128 86 Q 124 73 112 72 V 91" />
+    <path fill="#94A3B8" d="M 118 97 L 128 111 L 138 97 Z" />
+    <path stroke="#94A3B8" d="M 197 128 H 154" />
+    <path stroke="#94A3B8" d="M 168 128 Q 186 128 188 108" />
+    <path fill="#94A3B8" d="M 159 118 L 145 128 L 159 138 Z" />
+    <path stroke="#94A3B8" d="M 128 199 V 156" />
+    <path stroke="#94A3B8" d="M 128 170 Q 132 183 144 184 V 165" />
+    <path stroke="#F8FAFC" d="M 110 184 Q 128 182 128 156" />
+    <path fill="#F8FAFC" d="M 118 159 L 128 145 L 138 159 Z" />
+    <path stroke="#F8FAFC" d="M 59 128 H 102" />
+    <path stroke="#F8FAFC" d="M 88 128 Q 70 128 68 148" />
+    <path fill="#F8FAFC" d="M 97 118 L 111 128 L 97 138 Z" />
+  </g>
+  <g stroke-width="8" stroke-linecap="round">
+    <line x1="83" y1="83" x2="117" y2="117" stroke="#C4F91A" />
+    <line x1="172" y1="84" x2="139" y2="117" stroke="#F8FAFC" />
+    <line x1="173" y1="173" x2="139" y2="139" stroke="#94A3B8" />
+    <line x1="84" y1="172" x2="117" y2="139" stroke="#C4F91A" />
+  </g>
+  <g>
+    <circle cx="48" cy="48" r="8.5" fill="#94A3B8" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="208" cy="48" r="8.5" fill="#C4F91A" stroke="#94A3B8" stroke-width="6.5" />
+    <circle cx="208" cy="208" r="8.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="48" cy="208" r="8.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="128" cy="48" r="10.5" fill="#94A3B8" />
+    <circle cx="208" cy="128" r="8.5" fill="#F8FAFC" stroke="#94A3B8" stroke-width="6.5" />
+    <circle cx="128" cy="208" r="10.5" fill="#94A3B8" />
+    <circle cx="48" cy="128" r="8.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="200" cy="96" r="9.5" fill="#94A3B8" />
+    <circle cx="56" cy="160" r="9.5" fill="#F8FAFC" />
+    <circle cx="76" cy="76" r="10" fill="#C4F91A" />
+    <circle cx="180" cy="76" r="8.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="6.5" />
+    <circle cx="180" cy="180" r="10" fill="#94A3B8" />
+    <circle cx="76" cy="180" r="8.5" fill="#C4F91A" stroke="#F8FAFC" stroke-width="6.5" />
+  </g>
+  <circle cx="128" cy="128" r="11" fill="#0F172A" stroke="#F8FAFC" stroke-width="8" />
+</svg>

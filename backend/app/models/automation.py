@@ -1,9 +1,14 @@
 import uuid
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Boolean, ForeignKey, Integer, String
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, SoftDeleteMixin, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.user import User
 
 
 class AutomationRule(Base, TimestampMixin, SoftDeleteMixin):
@@ -48,3 +53,8 @@ class AutomationRule(Base, TimestampMixin, SoftDeleteMixin):
         ForeignKey("users.id", ondelete="RESTRICT"),
         nullable=False,
     )
+    author: Mapped["User"] = relationship(lazy="joined")
+
+    @property
+    def author_name(self) -> str | None:
+        return self.author.full_name if self.author else None

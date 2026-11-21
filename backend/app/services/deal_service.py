@@ -44,6 +44,17 @@ class DealService:
                 "automation event %s failed for deal payload keys=%s", event_trigger, list(deal_data.keys()),
             )
 
+    def _require_lost_reason(self, payload, deal) -> None:
+        # FR-005: closing a deal as lost without a reason category is rejected
+        going_lost = payload.status is not None and (
+            payload.status == DealStatus.LOST or str(payload.status).lower() == "lost"
+        )
+        if going_lost and not payload.lost_reason_category and not deal.lost_reason_category:
+            raise HTTPException(
+                status_code=422,
+                detail="انتخاب دستهٔ علت از دست رفتن معامله الزامی است.",
+            )
+
     async def get_or_create_default_pipeline(self) -> Pipeline:
         # FR-006a: prefer explicit default; multiple defaults → deterministic (lowest id)
         res = await self.db.execute(
@@ -194,15 +205,29 @@ class DealService:
             stages=board_stages,
         )
 
+    async def _resolve_stage(self, payload_stage_id, pipeline_id: uuid.UUID):
+        """Validate the requested stage; fall back to the pipeline's first stage.
+
+        A stale/deleted stage_id from the client must never reach the DB as an
+        FK violation (spec 007 edge case: deals on inactive/deleted stages)."""
+        stages_res = await self.db.execute(
+            select(PipelineStage)
+            .where(PipelineStage.pipeline_id == pipeline_id)
+            .order_by(PipelineStage.order_index)
+        )
+        stages = stages_res.scalars().all()
+        if not stages:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="مرحله‌ای برای این پایپ‌لاین ثبت نشده است. ابتدا یک مرحله ایجاد کنید.",
+            )
+        if payload_stage_id and any(s.id == payload_stage_id for s in stages):
+            return payload_stage_id
+        return stages[0].id  # graceful fallback: first active stage
+
     async def create_deal(self, payload: DealCreate, current_user: User) -> DealResponse:
         pipeline = await self.get_or_create_default_pipeline()
         pipeline_id = payload.pipeline_id or pipeline.id
-
-        # If no stage, assign first stage
-        stage_id = payload.stage_id
-        if not stage_id:
-            sorted_stages = sorted(pipeline.stages, key=lambda s: s.order_index)
-            stage_id = sorted_stages[0].id if sorted_stages else None
 
         owner_id = (
             payload.owner_id
@@ -213,7 +238,7 @@ class DealService:
         deal = Deal(
             title=payload.title,
             pipeline_id=pipeline_id,
-            stage_id=stage_id,
+            stage_id=await self._resolve_stage(payload.stage_id, pipeline_id),
             customer_id=payload.customer_id,
             owner_id=owner_id,
             value=payload.value,
@@ -236,12 +261,23 @@ class DealService:
             "owner_id": str(deal.owner_id),
         })
 
+        from app.services.reporting_service import invalidate_reporting_cache
+        await invalidate_reporting_cache()
+
         res = await self.db.execute(
             select(Deal)
             .where(Deal.id == deal.id)
-            .options(selectinload(Deal.customer), selectinload(Deal.owner))
+            .options(
+                selectinload(Deal.customer).selectinload(Customer.company),
+                selectinload(Deal.stage),
+                selectinload(Deal.owner),
+            )
         )
-        return DealResponse.model_validate(res.scalar_one())
+        deal_obj = res.scalar_one()
+        resp = DealResponse.model_validate(deal_obj)
+        if deal_obj.customer is not None and deal_obj.customer.company is not None and resp.customer is not None:
+            resp.customer.company_name = deal_obj.customer.company.name
+        return resp
 
     async def transition_deal_stage(
         self, deal_id: uuid.UUID, payload: DealStageTransition, current_user: User
@@ -256,7 +292,30 @@ class DealService:
         if current_user.role == UserRole.SALES_AGENT and deal.owner_id != current_user.id:
             raise HTTPException(status_code=403, detail="شما مجوز تغییر مرحله این معامله را ندارید.")
 
-        deal.stage_id = payload.stage_id
+        # RBAC check on deal reopening (Task 6)
+        user_role_str = (
+            current_user.role.value
+            if isinstance(current_user.role, UserRole)
+            else str(current_user.role)
+        )
+        is_terminal = deal.status in (DealStatus.WON, DealStatus.LOST) or str(deal.status).lower() in ("won", "lost")
+        reopening = payload.status is not None and (
+            payload.status == DealStatus.OPEN or str(payload.status).lower() == "open"
+        )
+        if is_terminal and user_role_str not in ("admin", "sales_manager"):
+            if reopening:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="تنها مدیر سیستم یا مدیر فروش مجاز به بازگشایی مجدد معامله هستند.",
+                )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="تنها مدیر سیستم یا مدیر فروش مجاز به ویرایش معامله نهایی‌شده هستند.",
+            )
+
+        self._require_lost_reason(payload, deal)
+
+        deal.stage_id = await self._resolve_stage(payload.stage_id, deal.pipeline_id)
         if payload.status:
             deal.status = payload.status
         if payload.lost_reason_category:
@@ -284,9 +343,17 @@ class DealService:
         loaded_res = await self.db.execute(
             select(Deal)
             .where(Deal.id == deal.id)
-            .options(selectinload(Deal.customer), selectinload(Deal.owner))
+            .options(
+                selectinload(Deal.customer).selectinload(Customer.company),
+                selectinload(Deal.stage),
+                selectinload(Deal.owner),
+            )
         )
-        return DealResponse.model_validate(loaded_res.scalar_one())
+        deal_obj = loaded_res.scalar_one()
+        resp = DealResponse.model_validate(deal_obj)
+        if deal_obj.customer is not None and deal_obj.customer.company is not None and resp.customer is not None:
+            resp.customer.company_name = deal_obj.customer.company.name
+        return resp
 
     async def update_deal(
         self, deal_id: uuid.UUID, payload: DealUpdate, current_user: User
@@ -301,12 +368,47 @@ class DealService:
         if current_user.role == UserRole.SALES_AGENT and deal.owner_id != current_user.id:
             raise HTTPException(status_code=403, detail="شما مجوز ویرایش این معامله را ندارید.")
 
+        # RBAC check on deal reopening (Task 6)
+        user_role_str = (
+            current_user.role.value
+            if isinstance(current_user.role, UserRole)
+            else str(current_user.role)
+        )
+        is_terminal = deal.status in (DealStatus.WON, DealStatus.LOST) or str(deal.status).lower() in ("won", "lost")
+        reopening = payload.status is not None and (
+            payload.status == DealStatus.OPEN or str(payload.status).lower() == "open"
+        )
+        if is_terminal and user_role_str not in ("admin", "sales_manager"):
+            if reopening:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="تنها مدیر سیستم یا مدیر فروش مجاز به بازگشایی مجدد معامله هستند.",
+                )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="تنها مدیر سیستم یا مدیر فروش مجاز به ویرایش معامله نهایی‌شده هستند.",
+            )
+
+        self._require_lost_reason(payload, deal)
+
+        status_changed = payload.status is not None and payload.status != deal.status
+
         update_data = payload.model_dump(exclude_unset=True)
         for field, value in update_data.items():
             setattr(deal, field, value)
 
+        if "stage_id" in update_data and update_data["stage_id"] is not None:
+            # never trust a stale client stage_id (spec 007 edge case)
+            deal.stage_id = await self._resolve_stage(
+                update_data["stage_id"], deal.pipeline_id
+            )
+
         deal.last_activity_at = datetime.now(timezone.utc)
         await self.db.commit()
+
+        if status_changed:
+            from app.services.reporting_service import invalidate_reporting_cache
+            await invalidate_reporting_cache()
 
         await self._fire_deal_event("on_deal_stage_changed", {
             "id": str(deal.id),
@@ -321,6 +423,14 @@ class DealService:
         loaded_res = await self.db.execute(
             select(Deal)
             .where(Deal.id == deal.id)
-            .options(selectinload(Deal.customer), selectinload(Deal.owner))
+            .options(
+                selectinload(Deal.customer).selectinload(Customer.company),
+                selectinload(Deal.stage),
+                selectinload(Deal.owner),
+            )
         )
-        return DealResponse.model_validate(loaded_res.scalar_one())
+        deal_obj = loaded_res.scalar_one()
+        resp = DealResponse.model_validate(deal_obj)
+        if deal_obj.customer is not None and deal_obj.customer.company is not None and resp.customer is not None:
+            resp.customer.company_name = deal_obj.customer.company.name
+        return resp

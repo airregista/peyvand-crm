@@ -20,7 +20,7 @@ from app.schemas.customer import (
     CustomerTimelineResponse,
     CustomerUpdate,
 )
-from app.services.csv_import import run_csv_import, write_export_csv, ImportSpec
+from app.services.csv_import import MAX_IMPORT_BYTES, run_csv_import, write_export_csv, ImportSpec, ensure_company_id_uuid
 from app.services.customer_service import CustomerService
 from app.services.pagination import paginate
 
@@ -85,7 +85,18 @@ async def import_customers_csv(
     current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.SALES_MANAGER])),
 ):
     """Bulk import customers from CSV with deduplication and company linkage."""
-    content = await file.read()
+    chunks = []
+    total_bytes = 0
+    chunk_size = 64 * 1024
+    while chunk := await file.read(chunk_size):
+        total_bytes += len(chunk)
+        if total_bytes > MAX_IMPORT_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail="حجم فایل CSV بیش از حد مجاز (۵ مگابایت) است.",
+            )
+        chunks.append(chunk)
+    content = b"".join(chunks)
     return await run_csv_import(content, db, _customers_spec(), current_user)
 
 
@@ -110,6 +121,8 @@ def _customers_spec() -> ImportSpec:
         imported = 0
         skipped = 0
         attempted = []
+        companies_created = 0
+        linked = 0
 
         company_names = {r["company"] for r in valid_rows if r["company"]}
         company_map = {}
@@ -130,15 +143,25 @@ def _customers_spec() -> ImportSpec:
             if r["company"]:
                 company = company_map.get(r["company"])
                 if not company:
-                    company = Company(name=r["company"], owner_id=current_user.id)
+                    new_company_id = uuid.uuid4()
+                    company = Company(
+                        id=new_company_id,
+                        name=r["company"],
+                        owner_id=current_user.id,
+                    )
                     db.add(company)
                     company_map[r["company"]] = company
+                    companies_created += 1
+
+            company_id = ensure_company_id_uuid(company.id if company else None)
+            if company_id:
+                linked += 1
 
             customer = Customer(
                 name=r["name"],
                 phone=r["phone"],
                 email=r["email"],
-                company_id=company.id if company else None,
+                company_id=company_id,
                 source=r["source"],
                 owner_id=current_user.id,
             )
@@ -161,7 +184,12 @@ def _customers_spec() -> ImportSpec:
             )
             for c in customers_to_add
         ])
-        return {"imported": imported, "skipped": skipped, "attempted": attempted}
+        return {
+            "imported": imported,
+            "skipped": skipped,
+            "attempted": attempted,
+            "extra": {"companies_created": companies_created, "customers_linked_to_companies": linked},
+        }
 
     async def reconcile_query(db, phones):
         res = await db.execute(

@@ -54,6 +54,10 @@ backend/uploads/*
 postgres_data/
 redis_data/
 
+# Tooling artifacts
+.chrome-didar/
+.playwright-cli/
+
 # IDE & OS
 .vscode/
 .idea/

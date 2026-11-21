@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useRouter } from "next/navigation";
 import {
   UserCheck,
   TrendingUp,
@@ -16,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 export function GenerativeLeadCardList({ data }: { data: any }) {
+  const router = useRouter();
   const leads = data?.leads || [];
 
   if (leads.length === 0) {
@@ -48,7 +50,7 @@ export function GenerativeLeadCardList({ data }: { data: any }) {
                   {lead.source}
                 </Badge>
               </div>
-              <p className="text-[11px] text-muted-foreground font-mono" dir="ltr">
+              <p className="text-[11px] text-muted-foreground" dir="ltr">
                 {toPersianDigits(lead.phone)}
               </p>
             </div>
@@ -57,7 +59,7 @@ export function GenerativeLeadCardList({ data }: { data: any }) {
               size="sm"
               variant="accent"
               onClick={() => {
-                window.location.href = "/leads";
+                router.push("/leads");
               }}
               className="h-7 px-2.5 text-[10px] gap-1"
             >
@@ -75,7 +77,7 @@ export function GenerativeMetricWidget({ data }: { data: any }) {
   return (
     <div className="p-4 rounded-2xl bg-card border border-border space-y-3 w-full font-vazirmatn text-right shadow-sm">
       <div className="flex items-center gap-2 text-xs font-black text-foreground">
-        <TrendingUp className="h-4 w-4 text-emerald-600" />
+        <TrendingUp className="h-4 w-4 text-success" />
         <span>شاخص‌های زنده پایپ‌لاین (Generative UI):</span>
       </div>
 
@@ -104,8 +106,8 @@ export function GenerativeMetricWidget({ data }: { data: any }) {
 
 export function GenerativeActionCard({ data }: { data: any }) {
   return (
-    <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-2 w-full font-vazirmatn text-right">
-      <div className="flex items-center gap-1.5 text-xs font-black text-emerald-700 dark:text-emerald-400">
+    <div className="p-3.5 rounded-2xl bg-success/10 border border-success/20 space-y-2 w-full font-vazirmatn text-right">
+      <div className="flex items-center gap-1.5 text-xs font-black text-success">
         <CheckCircle2 className="h-4 w-4" />
         <span>وظیفه کاری با موفقیت ثبت شد</span>
       </div>

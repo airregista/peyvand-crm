@@ -38,14 +38,14 @@ function ToastCard({
       className={cn(
         "pointer-events-auto flex items-start justify-between gap-3 p-4 rounded-2xl border shadow-lg backdrop-blur-sm transition-all duration-300 animate-in fade-in-0 slide-in-from-bottom-3",
         variant === "default" && "bg-card/95 border-border text-foreground",
-        variant === "success" && "bg-card/95 border-emerald-500/40 text-foreground",
+        variant === "success" && "bg-card/95 border-success/40 text-foreground",
         variant === "destructive" && "bg-card/95 border-destructive/40 text-foreground"
       )}
     >
       <div className="flex items-start gap-3 flex-1 min-w-0">
         <div className="mt-0.5 shrink-0">
           {variant === "success" && (
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+            <CheckCircle2 className="h-4 w-4 text-success" />
           )}
           {variant === "destructive" && (
             <AlertCircle className="h-4 w-4 text-destructive" />
