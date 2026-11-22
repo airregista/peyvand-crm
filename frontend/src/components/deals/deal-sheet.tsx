@@ -14,9 +14,10 @@ import {
   Tag,
   RotateCcw,
   Trophy,
+  Trash2,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getApiErrorMessage } from "@/lib/api";
 import { formatMoney, toPersianDigits, parsePersianDigits } from "@/lib/formatters";
 import { useToast } from "@/lib/use-toast";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,16 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { MoneyField } from "@/components/shared/money-field";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Sheet,
   SheetContent,
@@ -68,6 +79,9 @@ export function DealDetailSheet({
   const [value, setValue] = useState<number>(Number(deal.value) || 0);
   const [stageId, setStageId] = useState(deal.stage_id);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmWonOpen, setConfirmWonOpen] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const isTerminal = deal.status === "won" || deal.status === "lost";
   const canReopen = user?.role === "admin" || user?.role === "sales_manager";
@@ -122,6 +136,33 @@ export function DealDetailSheet({
         description: err.detail || "مشکلی رخ داده است",
         variant: "destructive",
       });
+    } finally {
+      setConfirmWonOpen(false);
+    }
+  };
+
+  const handleDeleteDeal = async () => {
+    setDeleting(true);
+    try {
+      await apiFetch(`/deals/${deal.id}`, {
+        method: "DELETE",
+      });
+      onUpdated();
+      onClose();
+      toast({
+        title: "معامله با موفقیت حذف شد",
+        description: `معامله «${deal.title}» به سطل بازیافت منتقل گردید`,
+        variant: "success",
+      });
+    } catch (err: any) {
+      toast({
+        title: "خطا در حذف معامله",
+        description: getApiErrorMessage(err, "خطایی در حذف معامله رخ داد."),
+        variant: "destructive",
+      });
+    } finally {
+      setDeleting(false);
+      setConfirmDeleteOpen(false);
     }
   };
 
@@ -227,7 +268,7 @@ export function DealDetailSheet({
                     type="button"
                     size="sm"
                     variant="accent"
-                    onClick={handleMarkWon}
+                    onClick={() => setConfirmWonOpen(true)}
                     className="gap-1 text-[11px] h-9"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
@@ -300,15 +341,69 @@ export function DealDetailSheet({
             </div>
           )}
 
-          {!isLocked && (
-            <div className="pt-4 flex justify-end">
-              <Button type="submit" disabled={submitting}>
+          <div className="pt-4 flex items-center justify-between border-t border-border/50">
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => setConfirmDeleteOpen(true)}
+              className="gap-1.5 text-xs h-10 px-3 rounded-2xl"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>حذف معامله</span>
+            </Button>
+
+            {!isLocked && (
+              <Button type="submit" disabled={submitting} className="h-10 px-4 rounded-2xl">
                 <Save className="h-4 w-4 ms-1.5" />
                 <span>ذخیره تغییرات</span>
               </Button>
-            </div>
-          )}
+            )}
+          </div>
         </form>
+
+        {/* Won Confirmation Alert Dialog */}
+        <AlertDialog open={confirmWonOpen} onOpenChange={setConfirmWonOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>تایید معامله موفق (Won)</AlertDialogTitle>
+              <AlertDialogDescription>
+                آیا از ثبت معامله «{deal.title}» به عنوان معامله موفق (Won) اطمینان دارید؟ با ثبت برد، این معامله نهایی شده و از جریان کاریز فعال خارج می‌گردد.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>انصراف</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleMarkWon}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                تایید و ثبت برد
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {/* Delete Confirmation Alert Dialog */}
+        <AlertDialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>حذف معامله</AlertDialogTitle>
+              <AlertDialogDescription>
+                آیا از حذف معامله «{deal.title}» و انتقال آن به سطل بازیافت اطمینان دارید؟ در صورت وجود فعالیت باز روی این معامله، ابتدا باید آن را تکمیل نمایید.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>انصراف</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDeleteDeal}
+                disabled={deleting}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {deleting ? "در حال حذف..." : "حذف معامله"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </SheetContent>
     </Sheet>
   );

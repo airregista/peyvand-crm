@@ -128,4 +128,70 @@ describe("apiFetch 401 → refresh → retry", () => {
     const { formatMoney } = await import("../formatters");
     expect(formatMoney(NaN)).toBe(formatMoney(0));
   });
+
+  it("handles HTTP 409 Conflict properly with ApiError and handle409Conflict helper", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        return new Response(
+          JSON.stringify({
+            detail: {
+              code: "PHONE_EXISTS_AS_CUSTOMER",
+              message: "مشتری با این شماره تلفن از قبل در سیستم موجود است.",
+            },
+          }),
+          {
+            status: 409,
+            headers: { "content-type": "application/json" },
+          }
+        );
+      })
+    );
+
+    const { apiFetch, isConflictError, handle409Conflict, getApiErrorMessage } =
+      await import("../api");
+
+    let caughtError: any = null;
+    try {
+      await apiFetch("/customers");
+    } catch (err) {
+      caughtError = err;
+    }
+
+    expect(caughtError).toBeTruthy();
+    expect(caughtError.status).toBe(409);
+    expect(caughtError.isConflict).toBe(true);
+    expect(isConflictError(caughtError)).toBe(true);
+
+    const conflictDetails: any[] = [];
+    const handled = handle409Conflict(caughtError, (details) => {
+      conflictDetails.push(details);
+    });
+
+    expect(handled).toBe(true);
+    expect(conflictDetails.length).toBe(1);
+    expect(conflictDetails[0].code).toBe("PHONE_EXISTS_AS_CUSTOMER");
+    expect(conflictDetails[0].message).toBe("مشتری با این شماره تلفن از قبل در سیستم موجود است.");
+    expect(getApiErrorMessage(caughtError)).toBe("مشتری با این شماره تلفن از قبل در سیستم موجود است.");
+  });
+
+  it("formatters: formatThousands and formatCurrency handle Persian formatting correctly", async () => {
+    const { formatThousands, formatNumber, formatCurrency, formatMoney, formatJalaliDate } =
+      await import("../formatters");
+
+    expect(formatThousands(1500000)).toBe("۱,۵۰۰,۰۰۰");
+    expect(formatNumber("2500000")).toBe("۲,۵۰۰,۰۰۰");
+    expect(formatThousands(0)).toBe("۰");
+    expect(formatThousands("")).toBe("");
+    expect(formatThousands(null)).toBe("");
+
+    expect(formatCurrency(1000000, "TOMAN")).toBe("۱,۰۰۰,۰۰۰ تومان");
+    expect(formatCurrency(1000000, "IRT")).toBe("۱,۰۰۰,۰۰۰ تومان");
+    expect(formatMoney(1000000)).toBe("۱,۰۰۰,۰۰۰ تومان");
+    expect(formatCurrency(600000, "USD")).toContain("دلار");
+    expect(formatCurrency(650000, "EUR")).toContain("یورو");
+
+    const jalali = formatJalaliDate(new Date(2026, 2, 21)); // 2026-03-21 -> 1405/01/01
+    expect(jalali).toBeTruthy();
+  });
 });

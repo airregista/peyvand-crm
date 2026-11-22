@@ -20,11 +20,11 @@ class CompanyCreate(CompanyBase):
 
 
 class CompanyUpdate(BaseModel):
-    name: Optional[str] = None
-    industry: Optional[str] = None
-    phone: Optional[str] = None
-    website: Optional[str] = None
-    address: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=150, description="نام شرکت یا سازمان")
+    industry: Optional[str] = Field(None, max_length=100, description="صنعت / حوزه فعالیت")
+    phone: Optional[str] = Field(None, max_length=20, description="تلفن ثابت یا همراه شرکت")
+    website: Optional[str] = Field(None, max_length=255, description="آدرس وب‌سایت")
+    address: Optional[str] = Field(None, description="آدرس پستی")
 
 
 class CompanyResponse(CompanyBase):

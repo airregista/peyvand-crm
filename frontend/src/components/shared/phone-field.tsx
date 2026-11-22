@@ -69,7 +69,9 @@ export function PhoneField({
         )}
       />
       {displayError && (
-        <p className="text-xs text-destructive">{displayError}</p>
+        <p role="alert" aria-live="assertive" className="text-xs text-destructive">
+          {displayError}
+        </p>
       )}
     </div>
   );

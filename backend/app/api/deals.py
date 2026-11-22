@@ -88,19 +88,33 @@ async def export_deals_csv(
 @router.get("/board", response_model=PipelineBoardResponse)
 async def get_default_board(
     pipeline_id: Optional[uuid.UUID] = Query(None),
+    status: Optional[str] = Query("open", description="وضعیت فیلتر: open, won, lost, all"),
+    owner_id: Optional[uuid.UUID] = Query(None, description="فیلتر بر اساس کارشناس مسئول"),
     current_user: User = Depends(get_current_user),
     service: DealService = Depends(get_deal_service),
 ):
-    return await service.get_pipeline_board(pipeline_id=pipeline_id, current_user=current_user)
+    return await service.get_pipeline_board(
+        pipeline_id=pipeline_id,
+        current_user=current_user,
+        status_filter=status,
+        owner_id=owner_id,
+    )
 
 
 @router.get("/pipeline/{pipeline_id}", response_model=PipelineBoardResponse)
 async def get_pipeline_board(
     pipeline_id: uuid.UUID,
+    status: Optional[str] = Query("open", description="وضعیت فیلتر: open, won, lost, all"),
+    owner_id: Optional[uuid.UUID] = Query(None, description="فیلتر بر اساس کارشناس مسئول"),
     current_user: User = Depends(get_current_user),
     service: DealService = Depends(get_deal_service),
 ):
-    return await service.get_pipeline_board(pipeline_id=pipeline_id, current_user=current_user)
+    return await service.get_pipeline_board(
+        pipeline_id=pipeline_id,
+        current_user=current_user,
+        status_filter=status,
+        owner_id=owner_id,
+    )
 
 
 @router.post("", response_model=DealResponse, status_code=status.HTTP_201_CREATED)
@@ -135,3 +149,14 @@ async def update_deal(
     return await service.update_deal(
         deal_id=deal_id, payload=payload, current_user=current_user
     )
+
+
+@router.delete("/{deal_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_deal(
+    deal_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    service: DealService = Depends(get_deal_service),
+):
+    await service.delete_deal(deal_id=deal_id, current_user=current_user)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+

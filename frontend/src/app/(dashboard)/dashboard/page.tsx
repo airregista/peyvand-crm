@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api";
-import { formatMoney, toPersianDigits } from "@/lib/formatters";
+import { formatMoney, toPersianDigits, formatThousands } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { statusLabelMap, roleLabelMap } from "@/lib/label-maps";
@@ -102,7 +102,7 @@ export default function DashboardPage() {
               {formatMoney(boardData?.total_pipeline_value || 0)}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              {toPersianDigits(boardData?.total_deal_count || 0)} فرصت فروش در جریان
+              {formatThousands(boardData?.total_deal_count || 0)} فرصت فروش در جریان
             </p>
           </div>
 
@@ -114,7 +114,7 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="text-xl font-black text-foreground">
-              {toPersianDigits(leadsData?.total || 0)}
+              {formatThousands(leadsData?.total || 0)}
             </div>
             <p className="text-[11px] text-muted-foreground">
               در انتظار پیگیری و واجد شرایط‌سازی
@@ -129,7 +129,7 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="text-xl font-black text-foreground">
-              {toPersianDigits(activities.length || 0)}
+              {formatThousands(activities.length || 0)}
             </div>
             <p className="text-[11px] text-muted-foreground">
               تماس‌ها و جلسات تقویم کاری

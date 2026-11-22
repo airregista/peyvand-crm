@@ -81,13 +81,15 @@ class BoardDealResponse(BaseModel):
     id: uuid.UUID
     title: str
     value: float
-    currency: CurrencyCode
+    currency: CurrencyCode = CurrencyCode.TOMAN
     status: DealStatus
     stage_id: Optional[uuid.UUID] = None
     customer_id: uuid.UUID
     customer: Optional[CustomerBriefResponse] = None
     owner_id: uuid.UUID
-    last_activity_at: datetime
+    owner: Optional[UserResponse] = None
+    expected_close_date: Optional[datetime] = None
+    last_activity_at: Optional[datetime] = None
     is_rotten: bool = False
 
 
@@ -104,3 +106,19 @@ class PipelineBoardResponse(BaseModel):
     total_pipeline_value: float
     total_deal_count: int
     stages: List[PipelineBoardStage]
+
+
+__all__ = [
+    "DealStatus",
+    "CurrencyCode",
+    "PipelineStageResponse",
+    "DealBase",
+    "DealCreate",
+    "DealUpdate",
+    "DealStageTransition",
+    "DealResponse",
+    "BoardDealResponse",
+    "PipelineBoardStage",
+    "PipelineBoardResponse",
+]
+

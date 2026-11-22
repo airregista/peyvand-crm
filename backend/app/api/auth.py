@@ -1,6 +1,6 @@
 import uuid
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,8 +19,10 @@ from app.schemas.auth import (
     TokenResponse,
     UserApprovalRequest,
     UserResponse,
+    UserUpdateRequest,
 )
 from app.services.otp_service import OtpService
+from app.services.user_service import UserService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -181,7 +183,7 @@ async def refresh_access_token(
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="حساب کاربری غیرفعال است.",
+            detail="حساب کاربری شما غیرفعال یا در انتظار تایید مدیر سیستم است.",
         )
 
     new_access_token = create_access_token(
@@ -300,3 +302,25 @@ async def approve_user(
         role=user.role.value if isinstance(user.role, UserRole) else str(user.role),
         is_active=user.is_active,
     )
+
+
+@router.get("/users", response_model=List[UserResponse])
+async def list_users_admin(
+    role: Optional[UserRole] = Query(None, description="فیلتر نقش کاربر"),
+    is_active: Optional[bool] = Query(None, description="فیلتر وضعیت فعال بودن"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
+):
+    service = UserService(db)
+    return await service.get_all_users(role=role, is_active=is_active)
+
+
+@router.patch("/users/{user_id}", response_model=UserResponse)
+async def update_user_admin(
+    user_id: uuid.UUID,
+    payload: UserUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
+):
+    service = UserService(db)
+    return await service.update_user_role_and_status(user_id, payload, current_user=current_user)

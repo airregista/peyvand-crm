@@ -51,12 +51,13 @@ data: {"id": "cmp1a2b3-...", "status": "completed", "sent_count": 13523, "failed
 
 ---
 
-## 4. Delete Campaign (حذف نرم به سطل بازیافت)
+## 4. Delete Campaign (حذف نرم کمپین - Soft Delete)
 
 - **Endpoint**: `DELETE /api/v1/campaigns/{campaign_id}`
 - **Auth**: `admin`, `sales_manager`.
+- **Note**: حذف نرم با تنظیم `deleted_at` انجام شده و رکورد از لیست‌های فعال فیلتر می‌شود؛ طبق فرضیات `spec.md` بازیابی کمپین از تب‌های `/trash` در اسکوپ فعلی نیست.
 - **Responses**:
-  - **204 No Content**: حذف نرم موفق.
+  - **204 No Content**: حذف نرم موفق (`deleted_at` ست شد).
   - **409 Conflict**: اگر کمپین در حال ارسال (`sending` یا `queued`) باشد:
     ```json
     {

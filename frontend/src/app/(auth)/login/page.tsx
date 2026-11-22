@@ -38,7 +38,13 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
 
-    const validation = validateIranianPhone(phone);
+    const trimmedPhone = phone.trim();
+    if (!trimmedPhone) {
+      setError("لطفاً شماره تلفن همراه خود را وارد نمایید.");
+      return;
+    }
+
+    const validation = validateIranianPhone(trimmedPhone);
     if (!validation.isValid || validation.type !== "mobile") {
       setError(validation.error || "شماره همراه باید ۱۱ رقم بوده و با ۰۹ شروع شود (مثال: ۰۹۱۲۳۴۵۶۷۸۹)");
       return;
@@ -65,7 +71,13 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
 
-    if (code.length !== 5) {
+    const trimmedCode = code.trim();
+    if (!trimmedCode) {
+      setError("لطفاً کد تایید ۵ رقمی را وارد فرمایید.");
+      return;
+    }
+
+    if (trimmedCode.length !== 5) {
       setError("لطفاً کد تایید ۵ رقمی را کامل وارد فرمایید.");
       return;
     }
@@ -138,7 +150,11 @@ export default function LoginPage() {
         {/* Form Body */}
         <div className="p-6 sm:p-8 space-y-6">
           {error && (
-            <div className="p-3.5 rounded-2xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-bold flex items-center gap-2">
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="p-3.5 rounded-2xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-bold flex items-center gap-2"
+            >
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -170,7 +186,7 @@ export default function LoginPage() {
               </Button>
             </div>
           ) : step === "phone" ? (
-            <form onSubmit={handleRequestOtp} className="space-y-4">
+            <form onSubmit={handleRequestOtp} noValidate className="space-y-4">
               <div className="space-y-1.5 text-right">
                 <label className="text-xs font-bold text-foreground block">
                   شماره تلفن همراه
@@ -179,6 +195,9 @@ export default function LoginPage() {
                   <Input
                     type="tel"
                     dir="ltr"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    autoComplete="tel"
                     value={phone}
                     onChange={(e) => setPhone(normalizePhone(e.target.value))}
                     onPaste={(e) => {
@@ -186,7 +205,7 @@ export default function LoginPage() {
                       const text = e.clipboardData.getData("text");
                       setPhone(normalizePhone(text));
                     }}
-                    placeholder="09xx xxx xxx"
+                    placeholder="۰۹۱۲۳۴۵۶۷۸۹"
                     maxLength={11}
                     className="h-12 w-full rounded-2xl ps-10 pe-4 text-center text-base font-bold tracking-wider"
                     required
@@ -225,7 +244,7 @@ export default function LoginPage() {
               </Button>
             </form>
           ) : (
-            <form onSubmit={handleVerifyOtp} className="space-y-5">
+            <form onSubmit={handleVerifyOtp} noValidate className="space-y-5">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">
                   ارسال شده به:{" "}
@@ -249,9 +268,12 @@ export default function LoginPage() {
                 <Input
                   type="text"
                   dir="ltr"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="one-time-code"
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                  placeholder="12345"
+                  placeholder="۱۲۳۴۵"
                   maxLength={5}
                   className="h-14 w-full rounded-2xl text-center text-2xl font-black tracking-widest bg-muted/50"
                   required
@@ -282,7 +304,7 @@ export default function LoginPage() {
 
               <Button
                 type="submit"
-                disabled={loading || code.length !== 5}
+                disabled={loading}
                 className="w-full min-h-[48px] rounded-full text-sm font-bold"
               >
                 {loading ? (

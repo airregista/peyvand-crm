@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { toPersianDigits } from "@/lib/formatters";
 import { apiFetch, downloadBlob } from "@/lib/api";
 import { useToast } from "@/lib/use-toast";
@@ -35,6 +36,7 @@ export function CsvImportDialog({
   onSuccess,
 }: CsvImportDialogProps) {
   const { toast } = useToast();
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
@@ -123,22 +125,47 @@ export function CsvImportDialog({
             </p>
           </div>
 
-          {/* Step 2: Upload File */}
+          {/* Step 2: Upload File (T083) */}
           <div className="space-y-2">
             <label className="text-xs font-bold text-foreground block">
               ۲. انتخاب فایل CSV برای بارگذاری:
             </label>
-            {/* shortcut: native file input is the platform feature; abstract only if styling diverges */}
-            <input
+            <div className="flex items-center gap-3 p-3 rounded-2xl border border-dashed border-border bg-muted/20 hover:border-primary/50 transition-colors">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                className="gap-2 text-xs font-bold shrink-0"
+              >
+                <Upload className="h-4 w-4 text-primary" />
+                <span>انتخاب فایل</span>
+              </Button>
+              <span className="text-xs text-muted-foreground truncate flex-1">
+                {file ? file.name : "هیچ فایلی انتخاب نشده است (.csv)"}
+              </span>
+              {file && (
+                <Badge variant="accent" className="text-[10px] shrink-0 font-bold">
+                  آماده بارگذاری
+                </Badge>
+              )}
+            </div>
+            <Input
+              ref={fileInputRef}
               type="file"
               accept=".csv"
               onChange={(e) => setFile(e.target.files?.[0] || null)}
-              className="w-full text-xs text-muted-foreground file:ms-0 file:me-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-primary file:text-primary-foreground hover:file:opacity-90 cursor-pointer"
+              className="hidden"
+              aria-label="انتخاب فایل CSV"
             />
           </div>
 
           {error && (
-            <div className="p-3 rounded-2xl bg-destructive/10 border border-destructive/20 flex items-center gap-2 text-xs font-bold text-destructive">
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="p-3 rounded-2xl bg-destructive/10 border border-destructive/20 flex items-center gap-2 text-xs font-bold text-destructive"
+            >
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>

@@ -20,11 +20,17 @@ async def get_auth_token(
     request: Request,
     token: str | None = Depends(oauth2_scheme),
 ) -> str | None:
-    """Token source resolution (plan 024): Authorization Bearer first (API/script
-    clients), then the HttpOnly access cookie (browser sessions)."""
+    """Token source resolution: Authorization Bearer first (API/script clients),
+    then HttpOnly access cookie (browser sessions), and query param ?token= (SSE / EventSource)."""
     if token:
         return token
-    return request.cookies.get("peyvand_access")
+    cookie_token = request.cookies.get("peyvand_access")
+    if cookie_token:
+        return cookie_token
+    query_token = request.query_params.get("token")
+    if query_token:
+        return query_token
+    return None
 
 
 async def get_otp_service(redis: Redis = Depends(get_redis)) -> OtpService:
@@ -129,3 +135,8 @@ def check_record_access(current_user: User, record_owner_id: uuid.UUID) -> bool:
             detail="دسترسی غیرمجاز: کارشناسان فروش فقط به داده‌های اختصاص داده شده به خود دسترسی دارند.",
         )
     return True
+
+
+require_admin = require_role([UserRole.ADMIN])
+require_manager = require_role([UserRole.ADMIN, UserRole.SALES_MANAGER])
+

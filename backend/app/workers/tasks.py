@@ -19,6 +19,23 @@ async def send_email_task(ctx: Dict[str, Any], email: str, subject: str, message
             "provider_message_id": result.provider_message_id, "error": result.error}
 
 
+async def _publish_campaign_event(ctx: Dict[str, Any], campaign_id, status, sent_count, failed_count, total_recipients):
+    import json
+    try:
+        redis_client = ctx.get("redis")
+        payload = json.dumps({
+            "id": str(campaign_id),
+            "status": status.value if hasattr(status, "value") else str(status),
+            "sent_count": sent_count,
+            "failed_count": failed_count,
+            "total_recipients": total_recipients,
+        })
+        if redis_client:
+            await redis_client.publish("campaign:stream", payload)
+    except Exception as e:
+        logger.warning("Failed to publish campaign event to Redis: %s", e)
+
+
 async def dispatch_campaign_batch(ctx: Dict[str, Any], campaign_id_str: str) -> Dict[str, Any]:
     logger.info("ARQ Worker: processing campaign dispatch batch for ID: %s", campaign_id_str)
     import uuid as uuid_mod
@@ -39,6 +56,7 @@ async def dispatch_campaign_batch(ctx: Dict[str, Any], campaign_id_str: str) -> 
 
         campaign.status = CampaignStatus.SENDING
         await db.commit()
+        await _publish_campaign_event(ctx, campaign.id, CampaignStatus.SENDING, campaign.sent_count, campaign.failed_count, campaign.total_recipients)
 
         try:
             # Recipients by target_filter (mirror preview-count logic)
@@ -89,6 +107,7 @@ async def dispatch_campaign_batch(ctx: Dict[str, Any], campaign_id_str: str) -> 
                     campaign.sent_count = sent
                     campaign.failed_count = failed
                     await db.commit()
+                    await _publish_campaign_event(ctx, campaign.id, CampaignStatus.SENDING, sent, failed, campaign.total_recipients)
 
             # Partial success is normal for SMS: some failures still COMPLETES;
             # failed_count carries the truth (FAILED-when->X%-fail is a policy follow-up)
@@ -96,6 +115,7 @@ async def dispatch_campaign_batch(ctx: Dict[str, Any], campaign_id_str: str) -> 
             campaign.failed_count = failed
             campaign.status = CampaignStatus.COMPLETED
             await db.commit()
+            await _publish_campaign_event(ctx, campaign.id, CampaignStatus.COMPLETED, sent, failed, campaign.total_recipients)
         except Exception as exc:
             await db.rollback()
             # Re-read inside a fresh transaction; set FAILED so ops can see it
@@ -106,6 +126,7 @@ async def dispatch_campaign_batch(ctx: Dict[str, Any], campaign_id_str: str) -> 
             if c2:
                 c2.status = CampaignStatus.FAILED
                 await db.commit()
+                await _publish_campaign_event(ctx, c2.id, CampaignStatus.FAILED, c2.sent_count, c2.failed_count, c2.total_recipients)
             logger.error("ARQ Worker: campaign %s dispatch FAILED: %s", campaign_id_str, exc)
             return {"status": "failed", "campaign_id": campaign_id_str}
 

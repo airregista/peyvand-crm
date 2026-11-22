@@ -45,8 +45,8 @@
 | Principle | Requirement | Plan Alignment & Status | Gate |
 |---|---|---|---|
 | **I. Spec-Driven & Docs-First** | All features specified and planned before code | Spec, Research, Data Model, Contracts, and Quickstart completely generated in `specs/012-audit-remediation-features/`. | **PASS** |
-| **II. Frontend Architectural Purity & Design System** | shadcn/ui reusability, zero hardcoded styling, Vazirmatn font exclusive, RTL native, Full Desktop & Mobile parity | All new dialogs, sheets, cards and forms use shadcn/ui primitives (`@/components/ui`), semantic design tokens, `font-vazirmatn`, native RTL classes (`start`, `end`, `ms-`, `me-`), and tested at 390px mobile and desktop. | **PASS** |
-| **III. Backend Architecture & Strict RBAC** | FastAPI Clean Architecture (Routers → Services → Models), JWT/OTP, Strict 3-Tier RBAC (`admin`, `sales_manager`, `sales_agent`) | Enforced lead convert ownership check in service layer; UI navigation items filtered strictly by role; admin user management endpoint protected by `require_role([UserRole.ADMIN])`. Inactive user login blocked at OTP verify and refresh token. | **PASS** |
+| **II. Frontend Architectural Purity & Design System** | shadcn/ui reusability, zero hardcoded styling, Vazirmatn font exclusive, RTL native, Full Desktop & Mobile parity | All new dialogs, sheets, cards, tables, and forms strictly use shadcn/ui primitives (`@/components/ui/table`, `@/components/ui/button`, `@/components/ui/switch`, etc.); zero raw HTML elements (`<table>`, `<button>`, `<input>`); semantic design tokens, `font-vazirmatn`, native RTL classes (`start`, `end`, `ms-`, `me-`), and tested at 390px mobile and desktop. | **PASS** |
+| **III. Backend Architecture & Strict RBAC** | FastAPI Clean Architecture (Routers → Services → Models), JWT/OTP, Strict 3-Tier RBAC (`admin`, `sales_manager`, `sales_agent`) | Enforced lead convert ownership check in service layer; routers delegate 100% of relational guards (`delete_deal` active activities check in `deal_service.py`, `delete_company` contacts check in `customer_service.py`) to domain services; `GET /deals/board` strictly scopes `sales_agent` queries to `current_user.id` preventing company financial leaks; admin user management endpoint protected by `require_role([UserRole.ADMIN])`. Inactive user login blocked at OTP verify and refresh token; admin self-deactivation/demotion prohibited. | **PASS** |
 | **IV. Mandatory Asynchronous Queueing** | Bulk campaigns & automations offloaded to Redis/ARQ queue | Campaign dispatch retained on ARQ worker; live status updates delivered via lightweight SSE stream (`EventSource`). | **PASS** |
 | **V. Agentic AI & Generative UI** | LangGraph & Generative UI widgets | Core CRM entities remain fully compatible with LangGraph tools and generative widgets. | **PASS** |
 | **VI. Ponytail Implementation Philosophy** | Minimal code, standard library first, shortest working solution, no speculative abstractions | Native SSE endpoint without socket bloat; reusing existing `SoftDeleteMixin` and trash architecture; reusing existing `Customer` and `Company` relationships; zero new external libraries added. | **PASS** |
@@ -80,35 +80,43 @@ specs/012-audit-remediation-features/
 backend/
 ├── app/
 │   ├── api/
+│   │   ├── deps.py              # Extended: get_auth_token supports query param ?token= for SSE
 │   │   ├── auth.py              # Extended: GET /users, PATCH /users/{id} delegating to user_service
-│   │   ├── deals.py             # Extended: DELETE /{deal_id}, board status/owner filters
+│   │   ├── deals.py             # Extended: DELETE /{deal_id}, board status/owner filters (delegates to deal_service)
 │   │   ├── leads.py             # Extended: convert ownership check, reject with reason
-│   │   ├── customers.py         # Extended: PATCH/DELETE /companies, dependency checks
+│   │   ├── customers.py         # Extended: PATCH/DELETE /companies with search query param (delegates to customer_service)
 │   │   ├── campaigns.py         # Extended: SSE stream, draft edit/dup/del, recipient logs
 │   │   ├── activities.py        # Verified: full PATCH/DELETE, entity links, time format
 │   │   ├── reporting.py         # Extended: date range query params, CSV export
 │   │   └── trash.py             # Extended: deal & company slicing and restore
+│   ├── schemas/
+│   │   ├── lead.py              # Extended: LeadConvertRequest validation alias for deal_value/deal_amount
+│   │   ├── auth.py              # Extended: UserUpdateRequest(role, is_active)
+│   │   ├── activity.py          # Unified: ActivityType enum, ActivityResponse
+│   │   └── customer.py          # CompanyCreate, CompanyUpdate, CompanyResponse
 │   ├── models/
 │   │   ├── deal.py              # Deal status, rotting, soft-delete
 │   │   ├── customer.py          # Company, Customer relationships
 │   │   ├── campaign.py          # Campaign, CampaignLog, failed_count
+│   │   ├── activity.py          # Activity model & ActivityType enum
 │   │   └── user.py              # User roles and active state
 │   └── services/
-│       ├── user_service.py      # Admin user listing, role assignment & active toggle (Principle III)
+│       ├── user_service.py      # Admin user listing, role assignment & active toggle (prohibits self-lockout)
 │       ├── lead_service.py      # Lead convert RBAC guard
-│       ├── deal_service.py      # Soft-delete deal, active activity guard, board metrics
-│       ├── customer_service.py  # Company CRUD, contact dependency guard
-│       └── reporting_service.py # Unified pipeline calculation, date range filtering
+│       ├── deal_service.py      # Soft-delete deal, active activity guard (CN1), board metrics & sales_agent scoping (CN3)
+│       ├── customer_service.py  # Company CRUD & search (IN3), contact dependency guard (CN1)
+│       └── reporting_service.py # Unified pipeline calculation, date range filtering & dynamic Redis cache key (IN4)
 └── tests/
-    ├── test_leads.py            # RBAC convert tests
-    ├── test_deals.py            # Deal delete & won/lost board tests
-    ├── test_companies.py        # Company CRUD & contact guard tests
+    ├── test_leads.py            # RBAC convert & deal_value alias tests
+    ├── test_deals.py            # Deal delete active guard, sales_agent scoping, won/lost board tests
+    ├── test_companies.py        # Company CRUD, search & contact guard tests
     ├── test_campaigns.py        # Campaign SSE & draft CRUD tests
-    └── test_admin_users.py      # Admin user management & inactive block tests
+    └── test_admin_users.py      # Admin user management, inactive block & self-lockout tests
 
 frontend/
 ├── src/
 │   ├── app/
+│   │   ├── globals.css          # RTL board smooth touch-pan and scroll styling
 │   │   ├── (dashboard)/
 │   │   │   ├── dashboard/page.tsx   # Unified pipeline value display
 │   │   │   ├── pipeline/page.tsx    # Kanban won/lost filter, drag guards, delete dialog
@@ -116,25 +124,33 @@ frontend/
 │   │   │   ├── customers/page.tsx   # Mounted CompanyDialog, company CRUD & selector
 │   │   │   ├── calendar/page.tsx    # Activity edit/delete, time display, entity picker
 │   │   │   ├── campaigns/page.tsx   # SSE live status, error count, draft CRUD, log sheet
-│   │   │   ├── reporting/page.tsx   # Date range filter, CSV export, print, chart
+│   │   │   ├── reporting/page.tsx   # Date range presets, CSV export, print, native SVG chart
 │   │   │   ├── trash/page.tsx       # Entity filter tabs (Customer, Company, Deal)
-│   │   │   └── admin/users/page.tsx # Admin user management table and toggle
+│   │   │   └── admin/users/page.tsx # Admin user management table (shadcn Table) and toggle (shadcn Switch)
 │   │   └── (auth)/login/page.tsx    # Numeric OTP inputmode, autocomplete, noValidate
 │   ├── components/
 │   │   ├── layout/
-│   │   │   └── app-sidebar.tsx      # Role-based navigation filtering
+│   │   │   └── shell.tsx            # Role-based navigation filtering & aria-current="page"
 │   │   ├── deals/
-│   │   │   ├── deal-card.tsx        # Rotting badge, owner, close date, won/lost style
-│   │   │   └── deal-detail-sheet.tsx# Delete deal action & confirm dialog
+│   │   │   ├── deal-card.tsx        # Deal card with rotting badge & contract date fallback
+│   │   │   └── deal-sheet.tsx       # Deal detail sheet, delete deal action & confirm dialog
 │   │   ├── customers/
-│   │   │   ├── company-dialog.tsx   # Mounted create/edit company dialog
-│   │   │   └── customer-dialog.tsx  # Form reset, noValidate, company selector
+│   │   │   ├── customer-dialog.tsx  # Customer dialog with company selector & form reset
+│   │   │   └── company-dialog.tsx   # Mounted create/edit company dialog
+│   │   ├── activities/
+│   │   │   └── activity-dialog.tsx  # Activity edit dialog with time input & entity linkers
+│   │   ├── campaigns/
+│   │   │   └── campaign-log-sheet.tsx # Campaign recipient logs sheet & live counter
 │   │   ├── leads/
-│   │   │   └── lead-detail-sheet.tsx# Lead notes editor & reject dialog
-│   │   └── ui/                      # shadcn/ui accessible components with aria-live
+│   │   │   ├── lead-detail-sheet.tsx# Lead notes editor & activity timeline
+│   │   │   └── lead-reject-dialog.tsx
+│   │   ├── shared/
+│   │   │   ├── access-restricted-view.tsx # Unified 403 access restricted fallback
+│   │   │   └── csv-import-dialog.tsx# Localized file picker & shadcn styling per Principle II
+│   │   └── ui/                      # shadcn/ui accessible components (table, switch, button, dialog, alert)
 │   └── lib/
-│       ├── api.ts                   # Unified 409 conflict handling & SSE helper
-│       └── formatters.ts            # Persian digits, currency, and date formatters
+│       ├── api.ts                   # Unified 409 conflict handling & SSE helper with token auth
+│       └── formatters.ts            # Persian digits, currency separator, and ISO-to-Jalali date formatters
 ```
 
 **Structure Decision**:

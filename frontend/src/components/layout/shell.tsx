@@ -19,6 +19,7 @@ import {
   Moon,
   Trash2,
   Workflow,
+  UserCog,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NotificationBell } from "./notification-bell";
@@ -37,16 +38,24 @@ interface ShellProps {
   onOpenAiAssistant?: () => void;
 }
 
-const navItems = [
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  roles?: string[];
+}
+
+const navItems: NavItem[] = [
   { href: "/dashboard", label: "داشبورد", icon: LayoutDashboard },
   { href: "/leads", label: "سرنخ‌ها (Leads)", icon: UserPlus },
   { href: "/customers", label: "مشتریان و شرکت‌ها", icon: Users },
   { href: "/pipeline", label: "پایپ‌لاین معاملات", icon: Kanban },
   { href: "/calendar", label: "تقویم و وظایف", icon: CalendarIcon },
-  { href: "/campaigns", label: "کمپین‌های پیامکی", icon: Send },
-  { href: "/automations", label: "اتومیشن‌ساز", icon: Workflow },
-  { href: "/reporting", label: "گزارشات و عملکرد", icon: BarChart3 },
-  { href: "/trash", label: "سطل بازیافت", icon: Trash2 },
+  { href: "/campaigns", label: "کمپین‌های پیامکی", icon: Send, roles: ["admin", "sales_manager"] },
+  { href: "/automations", label: "اتومیشن‌ساز", icon: Workflow, roles: ["admin", "sales_manager"] },
+  { href: "/reporting", label: "گزارشات و عملکرد", icon: BarChart3, roles: ["admin", "sales_manager"] },
+  { href: "/trash", label: "سطل بازیافت", icon: Trash2, roles: ["admin", "sales_manager"] },
+  { href: "/admin/users", label: "مدیریت کاربران", icon: UserCog, roles: ["admin"] },
 ];
 
 export function Shell({
@@ -58,6 +67,12 @@ export function Shell({
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
+
+  const visibleNavItems = navItems.filter((item) => {
+    if (!item.roles) return true;
+    if (!user?.role) return false;
+    return item.roles.includes(user.role);
+  });
 
   const toggleDarkMode = () => {
     setIsDark(!isDark);
@@ -88,13 +103,14 @@ export function Shell({
 
           {/* Nav Items */}
           <nav className="space-y-1">
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname?.startsWith(item.href));
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs font-bold transition-all",
                     isActive
@@ -217,13 +233,14 @@ export function Shell({
           </div>
 
           <nav className="space-y-1">
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={isActive ? "page" : undefined}
                   onClick={() => setMobileMenuOpen(false)}
                   className={cn(
                     "w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-bold transition-all",

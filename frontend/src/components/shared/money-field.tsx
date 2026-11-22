@@ -73,7 +73,11 @@ export function MoneyField({
           معادل: {toPersianDigits(value.toLocaleString("en-US"))} {currencyLabel}
         </p>
       )}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" aria-live="assertive" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

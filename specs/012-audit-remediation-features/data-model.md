@@ -213,7 +213,7 @@ stateDiagram-v2
 |---|---|---|---|
 | `id` | UUID | Primary Key, default `uuid4` | شناسه یکتا |
 | `title` | String(200) | Not Null | عنوان وظیفه یا فعالیت |
-| `type` | Enum (`call`, `meeting`, `task`, `email`, `note`) | Not Null, default `call` | نوع فعالیت |
+| `type` | Enum (`call`, `meeting`, `task`, `note`) | Not Null, default `call` | نوع فعالیت |
 | `due_date` | DateTime(timezone=True) | Not Null | تاریخ و ساعت سررسید |
 | `is_done` | Boolean | Not Null, default `False` | وضعیت انجام |
 | `assigned_to_id` | UUID | Foreign Key (`users.id`), Not Null | کارشناس پیگیری‌کننده |

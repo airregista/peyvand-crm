@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Send,
@@ -13,9 +13,13 @@ import {
   Clock,
   AlertTriangle,
   Sparkles,
+  Pencil,
+  Copy,
+  Trash2,
+  FileText,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getApiErrorMessage } from "@/lib/api";
 import { toPersianDigits } from "@/lib/formatters";
 import { campaignStatusMap } from "@/lib/label-maps";
 import { Button } from "@/components/ui/button";
@@ -48,11 +52,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { CampaignLogSheet } from "@/components/campaigns/campaign-log-sheet";
+import { AccessRestrictedView } from "@/components/shared/access-restricted-view";
 
 export default function CampaignsPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
+  const isManagerOrAdmin =
+    user?.role === "admin" || user?.role === "sales_manager";
 
   const [createOpen, setCreateOpen] = useState(false);
   const [launchConfirmCampaignId, setLaunchConfirmCampaignId] = useState<string | null>(null);
@@ -60,28 +69,105 @@ export default function CampaignsPage() {
   const [channel, setChannel] = useState("sms");
   const [templateContent, setTemplateContent] = useState("");
   const [targetType, setTargetType] = useState("customers");
+  const [createTitleError, setCreateTitleError] = useState<string | null>(null);
+  const [createTemplateError, setCreateTemplateError] = useState<string | null>(null);
+
+  // Draft Edit states
+  const [editingCampaign, setEditingCampaign] = useState<any | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editTemplateContent, setEditTemplateContent] = useState("");
+  const [editTitleError, setEditTitleError] = useState<string | null>(null);
+  const [editTemplateError, setEditTemplateError] = useState<string | null>(null);
+  const [editFormError, setEditFormError] = useState<string | null>(null);
+  const [editSubmitting, setEditSubmitting] = useState(false);
+
+  // Delete & Logs states
+  const [campaignToDelete, setCampaignToDelete] = useState<any | null>(null);
+  const [deletingCampaign, setDeletingCampaign] = useState(false);
+  const [selectedCampaignForLogs, setSelectedCampaignForLogs] = useState<any | null>(null);
 
   // Query campaigns
   const { data: campaigns, isLoading, refetch } = useQuery({
     queryKey: ["campaigns"],
     queryFn: () => apiFetch<any[]>("/campaigns"),
+    enabled: isManagerOrAdmin,
   });
 
   // Query live preview count
   const { data: previewData } = useQuery({
     queryKey: ["campaign-preview-count", targetType],
     queryFn: () => apiFetch<any>(`/campaigns/preview-count?target_type=${targetType}`),
+    enabled: isManagerOrAdmin,
   });
+
+  // SSE Listener for real-time campaign status (T038)
+  useEffect(() => {
+    if (!isManagerOrAdmin) return;
+    if (typeof window === "undefined" || typeof EventSource === "undefined") return;
+
+    const sseUrl = `${
+      process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"
+    }/campaigns/stream`;
+
+    let es: EventSource | null = null;
+    try {
+      es = new EventSource(sseUrl, { withCredentials: true });
+
+      es.addEventListener("campaign_status", (event: MessageEvent) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload && payload.id) {
+            queryClient.setQueryData(["campaigns"], (old: any[] | undefined) => {
+              if (!old) return old;
+              return old.map((camp) =>
+                camp.id === payload.id
+                  ? {
+                      ...camp,
+                      status: payload.status ?? camp.status,
+                      sent_count: payload.sent_count ?? camp.sent_count,
+                      failed_count: payload.failed_count ?? camp.failed_count,
+                      total_recipients: payload.total_recipients ?? camp.total_recipients,
+                    }
+                  : camp
+              );
+            });
+          }
+        } catch {
+          // ignore parsing error
+        }
+      });
+    } catch {
+      // EventSource connection error fallback
+    }
+
+    return () => {
+      if (es) es.close();
+    };
+  }, [queryClient, isManagerOrAdmin]);
 
   const handleCreateCampaign = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCreateTitleError(null);
+    setCreateTemplateError(null);
+
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) {
+      setCreateTitleError("لطفاً عنوان کمپین را وارد نمایید.");
+      return;
+    }
+    const trimmedTemplate = templateContent.trim();
+    if (!trimmedTemplate) {
+      setCreateTemplateError("لطفاً متن پیام کمپین را وارد فرمایید.");
+      return;
+    }
+
     try {
       await apiFetch("/campaigns", {
         method: "POST",
         body: JSON.stringify({
-          title: title.trim(),
+          title: trimmedTitle,
           channel,
-          template_content: templateContent.trim(),
+          template_content: trimmedTemplate,
           target_filter: { target_type: targetType },
         }),
       });
@@ -91,15 +177,108 @@ export default function CampaignsPage() {
       refetch();
       toast({
         title: "کمپین با موفقیت ایجاد شد",
-        description: `کمپین «${title}» به صورت پیش‌نویس ذخیره گردید`,
+        description: `کمپین «${trimmedTitle}» به صورت پیش‌نویس ذخیره گردید`,
         variant: "success",
       });
     } catch (err: any) {
       toast({
         title: "خطا در ایجاد کمپین",
-        description: err.detail || "مشکلی رخ داده است",
+        description: getApiErrorMessage(err, "مشکلی در ایجاد کمپین رخ داد"),
         variant: "destructive",
       });
+    }
+  };
+
+  const handleOpenEdit = (camp: any) => {
+    setEditingCampaign(camp);
+    setEditTitle(camp.title || "");
+    setEditTemplateContent(camp.template_content || "");
+    setEditTitleError(null);
+    setEditTemplateError(null);
+    setEditFormError(null);
+  };
+
+  const handleSaveDraft = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCampaign) return;
+    setEditTitleError(null);
+    setEditTemplateError(null);
+    setEditFormError(null);
+
+    const trimmedTitle = editTitle.trim();
+    if (!trimmedTitle) {
+      setEditTitleError("لطفاً عنوان کمپین را وارد نمایید.");
+      return;
+    }
+    const trimmedTemplate = editTemplateContent.trim();
+    if (!trimmedTemplate) {
+      setEditTemplateError("لطفاً متن پیام کمپین را وارد نمایید.");
+      return;
+    }
+
+    setEditSubmitting(true);
+    try {
+      await apiFetch(`/campaigns/${editingCampaign.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          title: trimmedTitle,
+          template_content: trimmedTemplate,
+        }),
+      });
+      setEditingCampaign(null);
+      refetch();
+      toast({
+        title: "پیش‌نویس کمپین به‌روزرسانی شد",
+        variant: "success",
+      });
+    } catch (err: any) {
+      setEditFormError(getApiErrorMessage(err, "خطا در به‌روزرسانی کمپین"));
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
+  const handleDuplicate = async (campaignId: string) => {
+    try {
+      await apiFetch(`/campaigns/${campaignId}/duplicate`, {
+        method: "POST",
+      });
+      refetch();
+      toast({
+        title: "کمپین با موفقیت تکثیر شد",
+        description: "نسخه کپی به عنوان پیش‌نویس جدید ایجاد گردید",
+        variant: "success",
+      });
+    } catch (err: any) {
+      toast({
+        title: "خطا در تکثیر کمپین",
+        description: getApiErrorMessage(err, "امکان تکثیر کمپین وجود ندارد"),
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!campaignToDelete) return;
+    setDeletingCampaign(true);
+    try {
+      await apiFetch(`/campaigns/${campaignToDelete.id}`, {
+        method: "DELETE",
+      });
+      setCampaignToDelete(null);
+      refetch();
+      toast({
+        title: "کمپین با موفقیت حذف شد",
+        variant: "success",
+      });
+    } catch (err: any) {
+      toast({
+        title: "خطا در حذف کمپین",
+        description: getApiErrorMessage(err, "امکان حذف کمپین وجود ندارد"),
+        variant: "destructive",
+      });
+    } finally {
+      setDeletingCampaign(false);
     }
   };
 
@@ -118,11 +297,17 @@ export default function CampaignsPage() {
     } catch (err: any) {
       toast({
         title: "خطا در ارسال کمپین",
-        description: err.detail || "امکان ارسال کمپین وجود ندارد",
+        description: getApiErrorMessage(err, "امکان ارسال کمپین وجود ندارد"),
         variant: "destructive",
       });
     }
   };
+
+  if (!isManagerOrAdmin) {
+    return (
+      <AccessRestrictedView description="دسترسی به بخش کمپین‌های پیامکی منحصراً در اختیار مدیران سیستم و فروش است." />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -183,7 +368,7 @@ export default function CampaignsPage() {
                   key={camp.id}
                   className="p-5 space-y-4 hover:shadow-md transition-all select-none"
                 >
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5">
                       <div className="h-9 w-9 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center">
                         {camp.channel === "sms" ? (
@@ -202,45 +387,120 @@ export default function CampaignsPage() {
                       </div>
                     </div>
 
-                    <Badge variant={meta.variant as any}>{meta.label}</Badge>
+                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                      {camp.status === "completed" && camp.failed_count > 0 ? (
+                        <Badge variant="secondary" className="gap-1 text-[10px] bg-warning/15 text-warning border-warning/30">
+                          <AlertTriangle className="h-3 w-3" />
+                          <span>پایان با خطای جزئی</span>
+                        </Badge>
+                      ) : (
+                        <Badge variant={meta.variant as any}>{meta.label}</Badge>
+                      )}
+
+                      {camp.failed_count > 0 && (
+                        <Badge variant="destructive" className="gap-1 text-[10px]">
+                          <span>ناموفق: {toPersianDigits(camp.failed_count)}</span>
+                        </Badge>
+                      )}
+
+                      {camp.status === "draft" && (
+                        <div className="flex items-center gap-0.5 me-[-4px]">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleOpenEdit(camp)}
+                            className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted"
+                            title="ویرایش پیش‌نویس"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDuplicate(camp.id)}
+                            className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted"
+                            title="تکثیر کمپین"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setCampaignToDelete(camp)}
+                            className="h-8 w-8 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                            title="حذف پیش‌نویس"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   <p className="text-xs text-muted-foreground bg-muted/40 p-3 rounded-2xl line-clamp-3 leading-relaxed">
                     {camp.template_content}
                   </p>
 
-                  <div className="pt-2 border-t border-border/50 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-1.5 text-muted-foreground text-[11px]">
-                      <Users className="h-3.5 w-3.5" />
-                      <span>
-                        مخاطبان:{" "}
-                        <strong className="text-foreground">
-                          {toPersianDigits(camp.total_recipients)} نفر
-                        </strong>
-                      </span>
+                  <div className="pt-2 border-t border-border/50 flex flex-col gap-2 text-xs">
+                    <div className="flex items-center justify-between text-muted-foreground text-[11px]">
+                      <div className="flex items-center gap-1.5">
+                        <Users className="h-3.5 w-3.5" />
+                        <span>
+                          مخاطبان:{" "}
+                          <strong className="text-foreground">
+                            {toPersianDigits(camp.total_recipients)} نفر
+                          </strong>
+                        </span>
+                      </div>
+                      {camp.sent_count > 0 && (
+                        <span className="text-success font-bold text-[11px]">
+                          ارسال‌شده: {toPersianDigits(camp.sent_count)}
+                        </span>
+                      )}
                     </div>
 
-                    {camp.status === "draft" ? (
-                      <Button
-                        size="sm"
-                        variant="accent"
-                        onClick={() => setLaunchConfirmCampaignId(camp.id)}
-                        className="gap-1.5 text-[11px] h-8"
-                      >
-                        <Play className="h-3.5 w-3.5" />
-                        <span>ارسال گروهی</span>
-                      </Button>
-                    ) : (
-                      <span className={`text-[11px] font-bold inline-flex items-center gap-1 ${badge.className}`}>
-                        {camp.status === "completed" && (
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                        )}
-                        {camp.status === "failed" && (
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                        )}
-                        {badge.label}
-                      </span>
-                    )}
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      {camp.status === "draft" ? (
+                        <Button
+                          size="sm"
+                          variant="accent"
+                          disabled={!camp.total_recipients || camp.total_recipients === 0}
+                          onClick={() => setLaunchConfirmCampaignId(camp.id)}
+                          className="gap-1.5 text-[11px] h-8 rounded-xl w-full justify-center"
+                        >
+                          <Play className="h-3.5 w-3.5" />
+                          <span>
+                            {!camp.total_recipients || camp.total_recipients === 0
+                              ? "فاقد مخاطب هدف"
+                              : "ارسال گروهی"}
+                          </span>
+                        </Button>
+                      ) : (
+                        <>
+                          <span
+                            className={`text-[11px] font-bold inline-flex items-center gap-1 ${badge.className}`}
+                          >
+                            {camp.status === "completed" && (
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            )}
+                            {camp.status === "failed" && (
+                              <AlertTriangle className="h-3.5 w-3.5" />
+                            )}
+                            {badge.label}
+                          </span>
+
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setSelectedCampaignForLogs(camp)}
+                            className="gap-1 text-[11px] h-8 rounded-xl"
+                          >
+                            <FileText className="h-3.5 w-3.5" />
+                            <span>مشاهده لاگ ارسال</span>
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </Card>
               );
@@ -278,21 +538,40 @@ export default function CampaignsPage() {
         </AlertDialog>
 
         {/* Create Campaign Modal */}
-        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <Dialog
+          open={createOpen}
+          onOpenChange={(open) => {
+            setCreateOpen(open);
+            if (!open) {
+              setTitle("");
+              setTemplateContent("");
+              setCreateTitleError(null);
+              setCreateTemplateError(null);
+            }
+          }}
+        >
           <DialogContent>
             <DialogHeader>
               <DialogTitle>تعریف کمپین پیامکی / ایمیلی جدید</DialogTitle>
             </DialogHeader>
 
-            <form onSubmit={handleCreateCampaign} className="space-y-4">
+            <form onSubmit={handleCreateCampaign} noValidate className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">عنوان کمپین</label>
+                <label className="text-xs font-bold text-foreground">
+                  عنوان کمپین <span className="text-destructive">*</span>
+                </label>
                 <Input
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    if (createTitleError) setCreateTitleError(null);
+                  }}
                   placeholder="مثال: جشنواره پاییزه تخفیف ۳۰ درصدی"
-                  required
+                  className={createTitleError ? "border-destructive focus-visible:ring-destructive" : ""}
                 />
+                {createTitleError && (
+                  <p className="text-[11px] font-bold text-destructive">{createTitleError}</p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -337,18 +616,24 @@ export default function CampaignsPage() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-foreground">
-                  متن پیام (Template)
+                  متن پیام (Template) <span className="text-destructive">*</span>
                 </label>
                 <Textarea
                   value={templateContent}
-                  onChange={(e) => setTemplateContent(e.target.value)}
+                  onChange={(e) => {
+                    setTemplateContent(e.target.value);
+                    if (createTemplateError) setCreateTemplateError(null);
+                  }}
                   placeholder="سلام و درود، پیشنهاد ویژه جشنواره پاییزه پیوند برای شما آماده است..."
                   rows={4}
-                  required
+                  className={createTemplateError ? "border-destructive focus-visible:ring-destructive" : ""}
                 />
+                {createTemplateError && (
+                  <p className="text-[11px] font-bold text-destructive">{createTemplateError}</p>
+                )}
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-2 flex justify-end gap-2 border-t border-border/50">
                 <Button
                   type="button"
                   variant="outline"
@@ -361,6 +646,120 @@ export default function CampaignsPage() {
             </form>
           </DialogContent>
         </Dialog>
+
+        {/* Edit Draft Campaign Modal */}
+        <Dialog
+          open={Boolean(editingCampaign)}
+          onOpenChange={(open) => {
+            if (!open) setEditingCampaign(null);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>ویرایش پیش‌نویس کمپین</DialogTitle>
+            </DialogHeader>
+
+            {editFormError && (
+              <div
+                role="alert"
+                aria-live="polite"
+                className="p-3 rounded-2xl bg-destructive/10 text-destructive text-xs font-bold"
+              >
+                {editFormError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveDraft} noValidate className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-foreground">
+                  عنوان کمپین <span className="text-destructive">*</span>
+                </label>
+                <Input
+                  value={editTitle}
+                  onChange={(e) => {
+                    setEditTitle(e.target.value);
+                    if (editTitleError) setEditTitleError(null);
+                  }}
+                  placeholder="عنوان کمپین..."
+                  className={editTitleError ? "border-destructive focus-visible:ring-destructive" : ""}
+                />
+                {editTitleError && (
+                  <p className="text-[11px] font-bold text-destructive">{editTitleError}</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-foreground">
+                  متن پیام (Template) <span className="text-destructive">*</span>
+                </label>
+                <Textarea
+                  value={editTemplateContent}
+                  onChange={(e) => {
+                    setEditTemplateContent(e.target.value);
+                    if (editTemplateError) setEditTemplateError(null);
+                  }}
+                  rows={4}
+                  className={editTemplateError ? "border-destructive focus-visible:ring-destructive" : ""}
+                />
+                {editTemplateError && (
+                  <p className="text-[11px] font-bold text-destructive">{editTemplateError}</p>
+                )}
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2 border-t border-border/50">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditingCampaign(null)}
+                  disabled={editSubmitting}
+                >
+                  انصراف
+                </Button>
+                <Button type="submit" disabled={editSubmitting}>
+                  {editSubmitting ? "در حال ذخیره..." : "ذخیره تغییرات"}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Campaign Confirmation Alert Dialog */}
+        <AlertDialog
+          open={Boolean(campaignToDelete)}
+          onOpenChange={(open) => {
+            if (!open) setCampaignToDelete(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>حذف کمپین</AlertDialogTitle>
+              <AlertDialogDescription>
+                آیا از حذف کمپین «{campaignToDelete?.title}» اطمینان دارید؟ این عملیات رکورد کمپین را حذف می‌کند.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>انصراف</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDelete}
+                disabled={deletingCampaign}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {deletingCampaign ? "در حال حذف..." : "حذف کمپین"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {/* Campaign Log Sheet */}
+        {selectedCampaignForLogs && (
+          <CampaignLogSheet
+            campaign={selectedCampaignForLogs}
+            open={Boolean(selectedCampaignForLogs)}
+            onOpenChange={(open) => {
+              if (!open) setSelectedCampaignForLogs(null);
+            }}
+          />
+        )}
       </div>
   );
 }

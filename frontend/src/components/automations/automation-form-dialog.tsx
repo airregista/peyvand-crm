@@ -70,6 +70,7 @@ export function AutomationFormDialog({
   const [taskOffsetDays, setTaskOffsetDays] = useState(1);
   const [targetStageId, setTargetStageId] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
 
   // Refs for cursor-position chip insertion (T027)
   const messageRef = useRef<HTMLTextAreaElement>(null);
@@ -159,12 +160,9 @@ export function AutomationFormDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setNameError(null);
     if (!name.trim()) {
-      toast({
-        title: "خطا در اعتبارسنجی",
-        description: "لطفاً نام قانون اتومیشن را وارد کنید.",
-        variant: "destructive",
-      });
+      setNameError("لطفاً نام قانون اتومیشن را وارد نمایید.");
       return;
     }
 
@@ -256,16 +254,24 @@ export function AutomationFormDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-1">
           {/* Rule Name */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">نام قانون</label>
+            <label className="text-xs font-bold text-foreground">
+              نام قانون <span className="text-destructive">*</span>
+            </label>
             <Input
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (nameError) setNameError(null);
+              }}
               placeholder="مثال: ارسال پیامک خودکار پس از ثبت سرنخ سایت"
-              required
+              className={nameError ? "border-destructive focus-visible:ring-destructive" : ""}
             />
+            {nameError && (
+              <p className="text-[11px] font-bold text-destructive">{nameError}</p>
+            )}
           </div>
 
           {/* Trigger Event */}

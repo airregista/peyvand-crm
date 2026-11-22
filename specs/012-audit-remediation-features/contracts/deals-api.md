@@ -40,6 +40,9 @@
   - `status` (optional, string): وضعیت فیلتر: `open` (پیش‌فرض), `won`, `lost`, `all`.
   - `owner_id` (optional, UUID): فیلتر بر اساس کارشناس مسئول (ویژه مدیران).
 
+> **قاعده کنترل دسترسی RBAC (اصل ۳ قانون اساسی)**:
+> برای نقش `sales_agent`، فیلتر `owner_id` ارسالی از کلاینت نادیده گرفته شده و سرور همواره مقدار `owner_id = current_user.id` را اعمال می‌کند. همچنین `total_pipeline_value` و `total_deal_count` و مجموع ارزش ستون‌ها منحصراً بر مبنای معاملات اختصاص‌یافته به خود کارشناس محاسبه می‌گردد تا از نشت اطلاعات مالی کل شرکت جلوگیری شود.
+
 ### Response (`PipelineBoardResponse`):
 ```json
 {
@@ -49,14 +52,17 @@
   "total_pipeline_value": 736000000.0,
   "stages": [
     {
-      "id": "s1a2b3c4-...",
-      "title": "تماس و کشف نیاز",
-      "order_index": 0,
-      "win_probability": 10,
-      "rotten_days": 7,
-      "color_token": "emerald",
+      "stage": {
+        "id": "s1a2b3c4-...",
+        "pipeline_id": "p1a2b3c4-...",
+        "title": "تماس و کشف نیاز",
+        "order_index": 0,
+        "win_probability": 10,
+        "rotten_days": 7,
+        "color_token": "emerald"
+      },
       "total_value": 401000000.0,
-      "deals_count": 8,
+      "deal_count": 8,
       "deals": [
         {
           "id": "d1a2b3c4-...",
@@ -64,17 +70,24 @@
           "value": 150000000.0,
           "currency": "TOMAN",
           "status": "open",
+          "stage_id": "s1a2b3c4-...",
+          "customer_id": "c1a2b3c4-...",
           "customer": {
             "id": "c1a2b3c4-...",
-            "name": "شرکت فناوری نوین"
+            "name": "شرکت فناوری نوین",
+            "company_name": "فناوری نوین"
           },
+          "owner_id": "u1a2b3c4-...",
           "owner": {
             "id": "u1a2b3c4-...",
-            "full_name": "امیرحسین رضایی"
+            "full_name": "امیرحسین رضایی",
+            "email": "rezaei@example.com",
+            "role": "sales_agent",
+            "is_active": true
           },
           "expected_close_date": "2026-12-01T00:00:00Z",
-          "is_rotten": false,
-          "last_activity_at": "2026-11-20T14:30:00Z"
+          "last_activity_at": "2026-11-20T14:30:00Z",
+          "is_rotten": false
         }
       ]
     }
@@ -104,5 +117,12 @@
       ```json
       {
         "detail": "معامله بسته شده است؛ تغییر مرحله امکان‌پذیر نیست مگر اینکه معامله ابتدا بازگشایی شود."
+      }
+      ```
+  - اگر کاربر با نقش `sales_agent` قصد بازگشایی معامله نهایی‌شده (`lost` یا `won`) با تنظیم `status: "open"` را داشته باشد:
+    - **403 Forbidden**:
+      ```json
+      {
+        "detail": "شما مجوز بازگشایی معامله بسته شده را ندارید. فقط مدیران مجاز به بازگشایی هستند."
       }
       ```

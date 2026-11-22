@@ -14,6 +14,7 @@ from app.schemas.common import PaginatedResponse
 from app.schemas.lead import (
     LeadConvertRequest,
     LeadCreate,
+    LeadRejectRequest,
     LeadResponse,
     LeadUpdate,
 )
@@ -157,7 +158,7 @@ class LeadService:
         )
         if lead_check.scalar_one_or_none():
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
+                status_code=status.HTTP_409_CONFLICT,
                 detail=f"سرنخ دیگری با شماره تماس {payload.phone} از قبل در چرخه پیگیری قرار دارد.",
             )
 
@@ -211,7 +212,11 @@ class LeadService:
         res = await self.db.execute(
             select(Lead).where(Lead.id == lead.id).options(selectinload(Lead.assigned_to))
         )
-        return LeadResponse.model_validate(res.scalar_one())
+        loaded = res.scalar_one()
+        resp = LeadResponse.model_validate(loaded)
+        if loaded.assigned_to:
+            resp.assigned_to_name = loaded.assigned_to.full_name
+        return resp
 
     async def update_lead(
         self, lead_id: uuid.UUID, payload: LeadUpdate, current_user: User
@@ -258,6 +263,12 @@ class LeadService:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="سرنخ مورد نظر یافت نشد.",
+            )
+
+        if current_user.role == UserRole.SALES_AGENT and lead.assigned_to_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="شما مجوز تبدیل این سرنخ را ندارید.",
             )
 
         if lead.status == LeadStatus.CONVERTED:
@@ -325,9 +336,62 @@ class LeadService:
         from app.services.reporting_service import invalidate_reporting_cache
         await invalidate_reporting_cache()
 
+        assigned_name = current_user.full_name
+        if customer.owner_id:
+            user_res = await self.db.execute(select(User).where(User.id == customer.owner_id))
+            owner_user = user_res.scalar_one_or_none()
+            if owner_user:
+                assigned_name = owner_user.full_name
+
         return {
             "status": "success",
             "message": "سرنخ با موفقیت به مشتری تبدیل شد.",
             "customer_id": str(customer.id),
+            "customer": {
+                "id": str(customer.id),
+                "name": customer.name,
+                "phone": customer.phone,
+                "owner_id": str(customer.owner_id),
+            },
             "deal": deal_data,
+            "assigned_to_name": assigned_name,
         }
+
+    async def reject_lead(
+        self, lead_id: uuid.UUID, payload: LeadRejectRequest, current_user: User
+    ) -> LeadResponse:
+        res = await self.db.execute(
+            select(Lead).where(Lead.id == lead_id, Lead.deleted_at.is_(None))
+        )
+        lead = res.scalar_one_or_none()
+        if not lead:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="سرنخ مورد نظر یافت نشد.",
+            )
+
+        if current_user.role == UserRole.SALES_AGENT and lead.assigned_to_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="شما مجوز رد این سرنخ را ندارید.",
+            )
+
+        if lead.status == LeadStatus.CONVERTED:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="امکان رد سرنخ تبدیل‌شده وجود ندارد.",
+            )
+
+        lead.status = LeadStatus.LOST
+        lead.lost_reason = payload.lost_reason
+        if payload.notes:
+            lead.notes = (lead.notes + "\n" + payload.notes) if lead.notes else payload.notes
+
+        await self.db.commit()
+        await self.db.refresh(lead)
+
+        loaded_res = await self.db.execute(
+            select(Lead).where(Lead.id == lead.id).options(selectinload(Lead.assigned_to))
+        )
+        return LeadResponse.model_validate(loaded_res.scalar_one())
+

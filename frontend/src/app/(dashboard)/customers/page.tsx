@@ -13,9 +13,11 @@ import {
   UserCheck,
   Download,
   Upload,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { apiFetch, downloadBlob } from "@/lib/api";
+import { apiFetch, downloadBlob, getApiErrorMessage } from "@/lib/api";
 import { toPersianDigits } from "@/lib/formatters";
 import { CustomerResponse, CompanyResponse, Paginated } from "@/lib/types";
 import { useListQuery } from "@/lib/use-list-query";
@@ -30,12 +32,31 @@ import { EmailField } from "@/components/shared/email-field";
 import { useToast } from "@/lib/use-toast";
 import { validateIranianPhone, normalizePhone, validateEmail } from "@/lib/validations";
 import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { CustomerProfileSheet } from "@/components/customers/customer-profile-sheet";
+import { CompanyDialog } from "@/components/customers/company-dialog";
 import { CsvImportDialog } from "@/components/shared/csv-import-dialog";
 
 export default function CustomersPage() {
@@ -57,6 +78,9 @@ export default function CustomersPage() {
   const [createCustomerOpen, setCreateCustomerOpen] = useState(false);
   const [createCompanyOpen, setCreateCompanyOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [editingCompany, setEditingCompany] = useState<any | null>(null);
+  const [companyToDelete, setCompanyToDelete] = useState<any | null>(null);
+  const [deletingCompany, setDeletingCompany] = useState(false);
 
   const handleExportCsv = async () => {
     try {
@@ -77,9 +101,22 @@ export default function CustomersPage() {
   const [custEmail, setCustEmail] = useState("");
   const [custRole, setCustRole] = useState("");
   const [custCompanyId, setCustCompanyId] = useState("");
+  const [nameError, setNameError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const resetCustomerForm = () => {
+    setCustName("");
+    setCustPhone("");
+    setCustEmail("");
+    setCustRole("");
+    setCustCompanyId("");
+    setNameError(null);
+    setPhoneError(null);
+    setEmailError(null);
+    setFormError(null);
+  };
 
   // Fetch companies
   const { data: companiesData, isLoading: loadingCompanies, refetch: refetchCompanies } = useQuery({
@@ -92,15 +129,30 @@ export default function CustomersPage() {
   const handleCreateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+    setNameError(null);
+    setPhoneError(null);
+    setEmailError(null);
 
-    const phoneRes = validateIranianPhone(custPhone);
+    const trimmedName = custName.trim();
+    if (!trimmedName) {
+      setNameError("لطفاً نام و نام خانوادگی مخاطب را وارد نمایید.");
+      return;
+    }
+
+    const trimmedPhone = custPhone.trim();
+    if (!trimmedPhone) {
+      setPhoneError("لطفاً شماره تلفن همراه را وارد نمایید.");
+      return;
+    }
+
+    const phoneRes = validateIranianPhone(trimmedPhone);
     if (!phoneRes.isValid) {
       setPhoneError(phoneRes.error || "شماره تلفن معتبر نیست");
       return;
     }
 
-    if (custEmail) {
-      const emailRes = validateEmail(custEmail);
+    if (custEmail.trim()) {
+      const emailRes = validateEmail(custEmail.trim());
       if (!emailRes.isValid) {
         setEmailError(emailRes.error || "ایمیل معتبر نیست");
         return;
@@ -111,35 +163,51 @@ export default function CustomersPage() {
       await apiFetch("/customers", {
         method: "POST",
         body: JSON.stringify({
-          name: custName.trim(),
+          name: trimmedName,
           phone: phoneRes.normalized,
           email: custEmail.trim() || null,
           role_title: custRole.trim() || null,
-          company_id: custCompanyId || null,
+          company_id: custCompanyId && custCompanyId !== "none" ? custCompanyId : null,
         }),
       });
       setCreateCustomerOpen(false);
-      setCustName("");
-      setCustPhone("");
-      setCustEmail("");
-      setCustRole("");
-      setCustCompanyId("");
-      setPhoneError(null);
-      setEmailError(null);
+      resetCustomerForm();
       queryClient.invalidateQueries({ queryKey: ["customers"] });
       toast({
         title: "مخاطب جدید با موفقیت ثبت شد",
-        description: `پرونده «${custName}» در سیستم ایجاد گردید`,
+        description: `پرونده «${trimmedName}» در سیستم ایجاد گردید`,
         variant: "success",
       });
     } catch (err: any) {
-      const msg = err.detail || "خطا در ایجاد مشتری جدید.";
+      // Single-channel error display: banner inside dialog (T037)
+      const msg = getApiErrorMessage(err, "خطا در ایجاد مشتری جدید.");
       setFormError(msg);
+    }
+  };
+
+  const handleDeleteCompany = async () => {
+    if (!companyToDelete) return;
+    setDeletingCompany(true);
+    try {
+      await apiFetch(`/customers/companies/${companyToDelete.id}`, {
+        method: "DELETE",
+      });
+      refetchCompanies();
+      queryClient.invalidateQueries({ queryKey: ["companies"] });
       toast({
-        title: "خطا در ایجاد مشتری",
-        description: msg,
+        title: "شرکت با موفقیت حذف شد",
+        description: `شرکت «${companyToDelete.name}» به سطل بازیافت منتقل گردید`,
+        variant: "success",
+      });
+      setCompanyToDelete(null);
+    } catch (err: any) {
+      toast({
+        title: "خطا در حذف شرکت",
+        description: getApiErrorMessage(err, "امکان حذف شرکت وجود ندارد."),
         variant: "destructive",
       });
+    } finally {
+      setDeletingCompany(false);
     }
   };
 
@@ -314,38 +382,78 @@ export default function CustomersPage() {
           )
         ) : (
           /* Companies Grid */
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {companies.map((comp: any) => (
-              <div
-                key={comp.id}
-                className="p-5 rounded-3xl border border-border bg-card space-y-3"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-2xl bg-secondary text-secondary-foreground flex items-center justify-center">
-                    <Building2 className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-extrabold text-foreground">{comp.name}</h3>
-                    <p className="text-[11px] text-muted-foreground">{comp.industry || "سازمان"}</p>
-                  </div>
-                </div>
+          companies.length === 0 ? (
+            <div className="text-center py-16 rounded-3xl border border-dashed border-border bg-card/40 space-y-3">
+              <Building2 className="mx-auto h-10 w-10 text-muted-foreground opacity-40" />
+              <p className="text-xs font-bold text-muted-foreground">
+                هیچ شرکت یا سازمانی ثبت نشده است.
+              </p>
+              <Button size="sm" onClick={() => setCreateCompanyOpen(true)}>
+                افزودن اولین شرکت
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {companies.map((comp: any) => (
+                <Card
+                  key={comp.id}
+                  className="p-5 rounded-3xl border border-border bg-card space-y-3"
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 rounded-2xl bg-secondary text-secondary-foreground flex items-center justify-center">
+                        <Building2 className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-extrabold text-foreground">{comp.name}</h3>
+                        <p className="text-[11px] text-muted-foreground">{comp.industry || "سازمان"}</p>
+                      </div>
+                    </div>
 
-                <div className="space-y-1 text-xs text-muted-foreground pt-2 border-t border-border/50">
-                  {comp.phone && (
-                    <div className="flex items-center gap-2">
-                      <Phone className="h-3.5 w-3.5" />
-                      <span dir="ltr">{toPersianDigits(comp.phone)}</span>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setEditingCompany(comp)}
+                        className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted"
+                        title="ویرایش شرکت"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setCompanyToDelete(comp)}
+                        className="h-8 w-8 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        title="حذف شرکت"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
-                  )}
-                  {comp.website && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-primary truncate">{comp.website}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+                  </div>
+
+                  <div className="space-y-1 text-xs text-muted-foreground pt-2 border-t border-border/50">
+                    {comp.phone && (
+                      <div className="flex items-center gap-2">
+                        <Phone className="h-3.5 w-3.5" />
+                        <span dir="ltr">{toPersianDigits(comp.phone)}</span>
+                      </div>
+                    )}
+                    {comp.website && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] text-primary truncate">{comp.website}</span>
+                      </div>
+                    )}
+                    {comp.address && (
+                      <div className="text-[11px] text-muted-foreground line-clamp-1 pt-1">
+                        {comp.address}
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )
         )}
 
         {/* Selected Customer Profile Sheet */}
@@ -361,27 +469,45 @@ export default function CustomersPage() {
         )}
 
         {/* Create Customer Dialog */}
-        <Dialog open={createCustomerOpen} onOpenChange={setCreateCustomerOpen}>
+        <Dialog
+          open={createCustomerOpen}
+          onOpenChange={(open) => {
+            setCreateCustomerOpen(open);
+            if (!open) resetCustomerForm();
+          }}
+        >
           <DialogContent>
             <DialogHeader>
               <DialogTitle>افزودن مخاطب جدید</DialogTitle>
             </DialogHeader>
 
             {formError && (
-              <div className="p-3 rounded-2xl bg-destructive/10 text-destructive text-xs font-bold">
+              <div
+                role="alert"
+                aria-live="polite"
+                className="p-3 rounded-2xl bg-destructive/10 text-destructive text-xs font-bold"
+              >
                 {formError}
               </div>
             )}
 
-            <form onSubmit={handleCreateCustomer} className="space-y-4">
+            <form onSubmit={handleCreateCustomer} noValidate className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">نام و نام خانوادگی</label>
+                <label className="text-xs font-bold text-foreground">
+                  نام و نام خانوادگی <span className="text-destructive">*</span>
+                </label>
                 <Input
                   value={custName}
-                  onChange={(e) => setCustName(e.target.value)}
+                  onChange={(e) => {
+                    setCustName(e.target.value);
+                    if (nameError) setNameError(null);
+                  }}
                   placeholder="مثال: رضا محمدی"
-                  required
+                  className={nameError ? "border-destructive focus-visible:ring-destructive" : ""}
                 />
+                {nameError && (
+                  <p className="text-[11px] font-bold text-destructive">{nameError}</p>
+                )}
               </div>
 
               <PhoneField
@@ -406,7 +532,29 @@ export default function CustomersPage() {
                 />
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-foreground">شرکت یا سازمان مرتبط</label>
+                <Select
+                  value={custCompanyId || "none"}
+                  onValueChange={(val) => setCustCompanyId(val === "none" ? "" : val)}
+                >
+                  <SelectTrigger className="h-10 rounded-2xl text-xs font-bold">
+                    <SelectValue placeholder="انتخاب شرکت (اختیاری)..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="none">بدون شرکت (مخاطب حقیقی)</SelectItem>
+                      {companies.map((comp: any) => (
+                        <SelectItem key={comp.id} value={comp.id}>
+                          {comp.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2 border-t border-border/50">
                 <Button
                   type="button"
                   variant="outline"
@@ -419,6 +567,49 @@ export default function CustomersPage() {
             </form>
           </DialogContent>
         </Dialog>
+
+        {/* Company Create / Edit Dialog */}
+        <CompanyDialog
+          open={createCompanyOpen || Boolean(editingCompany)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setCreateCompanyOpen(false);
+              setEditingCompany(null);
+            }
+          }}
+          company={editingCompany}
+          onSuccess={() => {
+            refetchCompanies();
+            queryClient.invalidateQueries({ queryKey: ["companies"] });
+          }}
+        />
+
+        {/* Delete Company Confirmation Alert Dialog */}
+        <AlertDialog
+          open={Boolean(companyToDelete)}
+          onOpenChange={(open) => {
+            if (!open) setCompanyToDelete(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>حذف شرکت یا سازمان</AlertDialogTitle>
+              <AlertDialogDescription>
+                آیا از حذف شرکت «{companyToDelete?.name}» اطمینان دارید؟ در صورت وجود مخاطب فعال در این شرکت، ابتدا باید مخاطبین را منتقل یا حذف نمایید.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>انصراف</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDeleteCompany}
+                disabled={deletingCompany}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {deletingCompany ? "در حال حذف..." : "حذف شرکت"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {/* CSV Bulk Import Dialog */}
         <CsvImportDialog

@@ -12,6 +12,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -24,7 +25,7 @@ interface LeadConvertDialogProps {
   lead: any;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess: (data?: any) => void;
 }
 
 export function LeadConvertDialog({
@@ -48,7 +49,7 @@ export function LeadConvertDialog({
     setSubmitting(true);
 
     try {
-      await apiFetch(`/leads/${lead.id}/convert`, {
+      const res = await apiFetch(`/leads/${lead.id}/convert`, {
         method: "POST",
         body: JSON.stringify({
           create_deal: createDeal,
@@ -57,7 +58,7 @@ export function LeadConvertDialog({
         }),
       });
 
-      onSuccess();
+      onSuccess(res);
       onOpenChange(false);
     } catch (err: any) {
       setError(err.detail || "خطا در تبدیل سرنخ.");
@@ -103,12 +104,10 @@ export function LeadConvertDialog({
                 همزمان با تشکیل پرونده مشتری، یک کارت معامله ایجاد شود.
               </p>
             </div>
-            {/* shortcut: no ui/checkbox primitive exists; native checkbox, migrate when a house Checkbox lands */}
-            <input
-              type="checkbox"
+            <Switch
               checked={createDeal}
-              onChange={(e) => setCreateDeal(e.target.checked)}
-              className="h-5 w-5 rounded-lg border-input text-primary focus:ring-ring"
+              onCheckedChange={setCreateDeal}
+              aria-label="ایجاد معامله اولیه در پایپ‌لاین"
             />
           </div>
 

@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import pytest
 from sqlalchemy import select
-from app.models.deal import Deal, DealStatus
+from app.models.deal import CurrencyCode, Deal, DealStatus
 from app.models.user import User, UserRole
 from app.schemas.deal import DealStageTransition, DealUpdate, DealResponse, CustomerBriefResponse
 from app.services.deal_service import DealService
@@ -393,3 +393,236 @@ async def test_reopen_deal_manager_succeeds(
     )
     assert reopened.status_code == 200, reopened.text
     assert reopened.json()["status"] == "open"
+
+
+# ---------------------------------------------------------------------------
+# User Story 1 Unit Tests: Soft delete, active activity guard, and board filtering
+# ---------------------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_delete_deal_active_activity_guard_409():
+    """T009: Deleting a deal with active activities must raise 409 Conflict."""
+    from fastapi import HTTPException
+
+    manager = User(
+        id=uuid.uuid4(),
+        phone="09120000002",
+        full_name="مدیر فروش",
+        role=UserRole.SALES_MANAGER,
+    )
+    deal_id = uuid.uuid4()
+    deal = Deal(
+        id=deal_id,
+        title="معامله دارای فعالیت",
+        owner_id=manager.id,
+        status=DealStatus.OPEN,
+    )
+
+    class MockDB:
+        async def execute(self, q):
+            class MockRes:
+                def scalar_one_or_none(self):
+                    return deal
+                def scalar(self):
+                    # count of active activities > 0
+                    return 2
+            return MockRes()
+
+    svc = DealService(MockDB())
+    with pytest.raises(HTTPException) as exc:
+        await svc.delete_deal(deal_id, current_user=manager)
+
+    assert exc.value.status_code == 409
+    assert "فعالیت‌های در جریان" in exc.value.detail
+
+
+@pytest.mark.asyncio
+async def test_delete_deal_happy_path_success():
+    """T009: Deleting a deal with no active activities sets deleted_at."""
+    manager = User(
+        id=uuid.uuid4(),
+        phone="09120000002",
+        full_name="مدیر فروش",
+        role=UserRole.SALES_MANAGER,
+    )
+    deal_id = uuid.uuid4()
+    deal = Deal(
+        id=deal_id,
+        title="معامله بدون فعالیت",
+        owner_id=manager.id,
+        status=DealStatus.OPEN,
+    )
+
+    class MockDB:
+        def __init__(self):
+            self.committed = False
+
+        async def execute(self, q):
+            class MockRes:
+                def scalar_one_or_none(self):
+                    return deal
+                def scalar(self):
+                    return 0
+            return MockRes()
+
+        async def commit(self):
+            self.committed = True
+
+    mock_db = MockDB()
+    svc = DealService(mock_db)
+    await svc.delete_deal(deal_id, current_user=manager)
+
+    assert deal.deleted_at is not None
+    assert mock_db.committed is True
+
+
+@pytest.mark.asyncio
+async def test_delete_deal_agent_ownership_403():
+    """T009: sales_agent cannot delete someone else's deal."""
+    from fastapi import HTTPException
+
+    agent1 = User(
+        id=uuid.uuid4(),
+        phone="09120000001",
+        full_name="کارشناس ۱",
+        role=UserRole.SALES_AGENT,
+    )
+    deal = Deal(
+        id=uuid.uuid4(),
+        title="معامله کارشناس دیگر",
+        owner_id=uuid.uuid4(),
+        status=DealStatus.OPEN,
+    )
+
+    class MockDB:
+        async def execute(self, q):
+            class MockRes:
+                def scalar_one_or_none(self):
+                    return deal
+            return MockRes()
+
+    svc = DealService(MockDB())
+    with pytest.raises(HTTPException) as exc:
+        await svc.delete_deal(deal.id, current_user=agent1)
+
+    assert exc.value.status_code == 403
+    assert "شما مجوز حذف این معامله را ندارید" in exc.value.detail
+
+
+@pytest.mark.asyncio
+async def test_stage_transition_guard_terminal_deal_400():
+    """T014: Moving a won/lost deal to another stage without reopening raises 400 Bad Request."""
+    from fastapi import HTTPException
+
+    manager = User(
+        id=uuid.uuid4(),
+        phone="09120000002",
+        full_name="مدیر فروش",
+        role=UserRole.SALES_MANAGER,
+    )
+    stage_id = uuid.uuid4()
+    deal = Deal(
+        id=uuid.uuid4(),
+        title="معامله برنده",
+        owner_id=manager.id,
+        status=DealStatus.WON,
+        stage_id=stage_id,
+        pipeline_id=uuid.uuid4(),
+    )
+
+    class MockDB:
+        async def execute(self, q):
+            class MockRes:
+                def scalar_one_or_none(self):
+                    return deal
+            return MockRes()
+
+    svc = DealService(MockDB())
+    new_stage = uuid.uuid4()
+    # Moving stage without setting status=open
+    with pytest.raises(HTTPException) as exc:
+        await svc.transition_deal_stage(
+            deal.id,
+            DealStageTransition(stage_id=new_stage),
+            current_user=manager,
+        )
+
+    assert exc.value.status_code == 400
+    assert "امکان تغییر مرحله معامله نهایی‌شده" in exc.value.detail
+
+
+@pytest.mark.asyncio
+async def test_board_filtering_and_total_value_alignment():
+    """T010: Board filtering aligns with status: open board excludes won/lost values."""
+    from app.models.deal import Pipeline, PipelineStage
+
+    manager = User(
+        id=uuid.uuid4(),
+        phone="09120000002",
+        full_name="مدیر فروش",
+        role=UserRole.SALES_MANAGER,
+    )
+    pipeline_id = uuid.uuid4()
+    stage_id = uuid.uuid4()
+    stage = PipelineStage(
+        id=stage_id,
+        pipeline_id=pipeline_id,
+        title="مرحله تست",
+        order_index=0,
+        win_probability=50,
+        rotten_days=7,
+        color_token="emerald",
+    )
+    pipeline = Pipeline(
+        id=pipeline_id,
+        title="کاریز تست",
+        stages=[stage],
+    )
+
+    open_deal = Deal(
+        id=uuid.uuid4(),
+        title="معامله باز",
+        value=1000000.0,
+        currency=CurrencyCode.TOMAN,
+        status=DealStatus.OPEN,
+        stage_id=stage_id,
+        pipeline_id=pipeline_id,
+        customer_id=uuid.uuid4(),
+        owner_id=manager.id,
+        last_activity_at=datetime.now(timezone.utc),
+        created_at=datetime.now(timezone.utc),
+    )
+
+    class MockDB:
+        async def execute(self, q):
+            class MockRes:
+                def __init__(self, items):
+                    self._items = items
+                def scalar_one_or_none(self):
+                    return self._items[0] if self._items else None
+                def scalars(self):
+                    class ScalRes:
+                        def __init__(self, it):
+                            self._it = it
+                        def all(self):
+                            return self._it
+                    return ScalRes(self._items)
+            # Inspect query to differentiate pipeline vs deals
+            q_str = str(q)
+            if "pipelines" in q_str.lower():
+                return MockRes([pipeline])
+            return MockRes([open_deal])
+
+    svc = DealService(MockDB())
+    board = await svc.get_pipeline_board(
+        pipeline_id=pipeline_id,
+        current_user=manager,
+        status_filter="open",
+    )
+
+    assert board.total_deal_count == 1
+    assert board.total_pipeline_value == 1000000.0
+    assert len(board.stages[0].deals) == 1
+    assert board.stages[0].deals[0].title == "معامله باز"
+    assert board.stages[0].deals[0].is_rotten is False
+
+

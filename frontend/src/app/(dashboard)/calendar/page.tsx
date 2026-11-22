@@ -36,12 +36,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/lib/use-toast";
 import { ShamsiDatePicker } from "@/components/calendar/shamsi-date-picker";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { ActivityDialog } from "@/components/calendar/activity-dialog";
 
 export default function CalendarPage() {
   const { user } = useAuth();
@@ -51,14 +46,20 @@ export default function CalendarPage() {
   const [filterType, setFilterType] = useState<string>("");
   const [filterDone, setFilterDone] = useState<string>("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [selectedActivity, setSelectedActivity] = useState<any | null>(null);
+  const [activityDialogOpen, setActivityDialogOpen] = useState(false);
 
-  // Form states
-  const [title, setTitle] = useState("");
-  const [type, setType] = useState("task");
-  const [dueHours, setDueHours] = useState(24);
-  const [customDueDate, setCustomDueDate] = useState<Date | null>(null);
-  const [note, setNote] = useState("");
+  const formatPersianTime = (isoString?: string) => {
+    if (!isoString) return "";
+    try {
+      const d = new Date(isoString);
+      const hh = d.getHours().toString().padStart(2, "0");
+      const mm = d.getMinutes().toString().padStart(2, "0");
+      return toPersianDigits(`${hh}:${mm}`);
+    } catch {
+      return "";
+    }
+  };
 
   const currentJalaliMonthYear = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
     month: "long",
@@ -147,41 +148,6 @@ export default function CalendarPage() {
     }
   };
 
-  const handleCreateActivity = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const dueDate = customDueDate
-      ? customDueDate.toISOString()
-      : new Date(Date.now() + dueHours * 3600 * 1000).toISOString();
-
-    try {
-      await apiFetch("/activities", {
-        method: "POST",
-        body: JSON.stringify({
-          title: title.trim(),
-          type,
-          due_date: dueDate,
-          note: note.trim() || null,
-        }),
-      });
-      setCreateModalOpen(false);
-      setTitle("");
-      setNote("");
-      setCustomDueDate(null);
-      refetch();
-      toast({
-        title: "فعالیت با موفقیت ثبت شد",
-        description: `وظیفه «${title}» به تقویم کاری افزوده شد`,
-        variant: "success",
-      });
-    } catch (err: any) {
-      toast({
-        title: "خطا در ثبت فعالیت",
-        description: err.detail || "مشکلی در ذخیره رخ داد",
-        variant: "destructive",
-      });
-    }
-  };
-
   const activityTypeMeta: Record<string, { label: string; icon: any; color: string }> = {
     task: { label: "وظیفه / کار", icon: CheckSquare, color: "text-info bg-info/10" },
     call: { label: "تماس تلفنی", icon: PhoneCall, color: "text-success bg-success/10" },
@@ -202,7 +168,13 @@ export default function CalendarPage() {
             </p>
           </div>
 
-          <Button onClick={() => setCreateModalOpen(true)} className="gap-2">
+          <Button
+            onClick={() => {
+              setSelectedActivity(null);
+              setActivityDialogOpen(true);
+            }}
+            className="gap-2"
+          >
             <Plus className="h-4 w-4" />
             <span>ثبت وظیفه جدید</span>
           </Button>
@@ -288,7 +260,13 @@ export default function CalendarPage() {
             <p className="text-xs font-bold text-muted-foreground">
               هیچ وظیفه یا فعالیتی برای نمایش وجود ندارد.
             </p>
-            <Button size="sm" onClick={() => setCreateModalOpen(true)}>
+            <Button
+              size="sm"
+              onClick={() => {
+                setSelectedActivity(null);
+                setActivityDialogOpen(true);
+              }}
+            >
               ثبت اولین وظیفه
             </Button>
           </div>
@@ -348,15 +326,21 @@ export default function CalendarPage() {
                         return (
                           <div
                             key={act.id}
-                            onClick={() => handleToggleDone(act)}
-                            className={`p-1.5 rounded-lg text-[10px] flex items-center gap-1.5 cursor-pointer truncate transition-colors ${
+                            onClick={() => {
+                              setSelectedActivity(act);
+                              setActivityDialogOpen(true);
+                            }}
+                            className={`p-1.5 rounded-lg text-[10px] flex items-center justify-between cursor-pointer truncate transition-colors ${
                               act.is_done
                                 ? "bg-muted text-muted-foreground line-through"
-                                : `${meta.color} font-bold`
+                                : `${meta.color} font-bold hover:opacity-90`
                             }`}
                             title={act.title}
                           >
                             <span className="truncate">{act.title}</span>
+                            <span className="font-mono text-[9px] opacity-80 ms-1 shrink-0">
+                              {formatPersianTime(act.due_date)}
+                            </span>
                           </div>
                         );
                       })}
@@ -370,7 +354,10 @@ export default function CalendarPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setCreateModalOpen(true)}
+                      onClick={() => {
+                        setSelectedActivity(null);
+                        setActivityDialogOpen(true);
+                      }}
                       className="h-auto px-2 py-0.5 text-[10px] text-muted-foreground hover:text-foreground rounded hover:bg-muted/50"
                     >
                       + افزودن
@@ -391,12 +378,16 @@ export default function CalendarPage() {
               return (
                 <Card
                   key={act.id}
-                  className={`p-5 space-y-3 transition-all ${
+                  onClick={() => {
+                    setSelectedActivity(act);
+                    setActivityDialogOpen(true);
+                  }}
+                  className={`p-5 space-y-3 transition-all cursor-pointer hover:border-primary/50 hover:shadow-md ${
                     act.is_done
                       ? "opacity-60 border-border"
                       : isOverdue
                       ? "border-destructive/40 bg-destructive/5"
-                      : "border-border hover:shadow-md"
+                      : "border-border"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -425,7 +416,10 @@ export default function CalendarPage() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      onClick={() => handleToggleDone(act)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleDone(act);
+                      }}
                       className={`h-6 w-6 rounded-lg border ${
                         act.is_done
                           ? "bg-success border-success text-success-foreground"
@@ -450,7 +444,7 @@ export default function CalendarPage() {
                         }`}
                       />
                       <span className={isOverdue ? "text-destructive font-black" : ""}>
-                        {dueDateObj.toLocaleDateString("fa-IR")}
+                        {dueDateObj.toLocaleDateString("fa-IR")} - {formatPersianTime(act.due_date)}
                       </span>
                     </div>
 
@@ -466,103 +460,16 @@ export default function CalendarPage() {
           </div>
         )}
 
-        {/* Create Task Modal */}
-        <Dialog open={createModalOpen} onOpenChange={setCreateModalOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>ثبت وظیفه یا فعالیت جدید</DialogTitle>
-            </DialogHeader>
-
-            <form onSubmit={handleCreateActivity} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">
-                  عنوان فعالیت
-                </label>
-                <Input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="مثال: پیگیری تایید پیش‌فاکتور با مهندس رضایی"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-foreground">نوع فعالیت</label>
-                  <Select value={type} onValueChange={setType}>
-                    <SelectTrigger className="h-11 rounded-2xl">
-                      <SelectValue placeholder="انتخاب نوع" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="task">وظیفه / کار</SelectItem>
-                        <SelectItem value="call">تماس تلفنی</SelectItem>
-                        <SelectItem value="meeting">جلسه</SelectItem>
-                        <SelectItem value="note">یادداشت</SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-foreground">سررسید سریع</label>
-                  <Select
-                    value={String(dueHours)}
-                    onValueChange={(val) => {
-                      setDueHours(Number(val));
-                      setCustomDueDate(null);
-                    }}
-                  >
-                    <SelectTrigger className="h-11 rounded-2xl">
-                      <SelectValue placeholder="انتخاب موعد" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="2">۲ ساعت آینده</SelectItem>
-                        <SelectItem value="24">فردا (۲۴ ساعت)</SelectItem>
-                        <SelectItem value="48">۲ روز آینده</SelectItem>
-                        <SelectItem value="168">هفته آینده</SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {/* Shamsi Date Picker for Custom Due Date */}
-              <div className="space-y-1.5">
-                <ShamsiDatePicker
-                  label="یا انتخاب تاریخ دقیق شمسی"
-                  value={customDueDate}
-                  onChange={(date) => {
-                    setCustomDueDate(date);
-                  }}
-                  placeholder="انتخاب روز از تقویم شمسی..."
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">توضیحات تکمیلی</label>
-                <Textarea
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="نکات قابل پیگیری یا شماره تماس..."
-                  rows={2}
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setCreateModalOpen(false)}
-                >
-                  انصراف
-                </Button>
-                <Button type="submit">ثبت در تقویم</Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
+        {/* Activity Dialog (Create / Edit / Delete - T064) */}
+        <ActivityDialog
+          activity={selectedActivity}
+          open={activityDialogOpen}
+          onOpenChange={setActivityDialogOpen}
+          onSuccess={() => {
+            refetch();
+            setSelectedActivity(null);
+          }}
+        />
       </div>
   );
 }

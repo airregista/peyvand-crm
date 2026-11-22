@@ -14,6 +14,7 @@ from app.utils.csv_sanitize import sanitize_csv_cell
 from app.schemas.customer import (
     CompanyCreate,
     CompanyResponse,
+    CompanyUpdate,
     CustomerCreate,
     CustomerResponse,
     CustomerTimelineCreate,
@@ -285,20 +286,15 @@ async def add_timeline_interaction(
 
 
 # --- Companies API ---
-@router.get("/companies/all")
+@router.get("/companies/all", response_model=PaginatedResponse[CompanyResponse])
 async def list_companies(
     page: int = Query(1, ge=1, description="شماره صفحه"),
     page_size: int = Query(50, ge=1, le=100, description="تعداد در هر صفحه (حداکثر ۱۰۰)"),
-    db: AsyncSession = Depends(get_db),
+    search: Optional[str] = Query(None, description="جستجو در نام، صنعت، تلفن"),
     current_user: User = Depends(get_current_user),
+    service: CustomerService = Depends(get_customer_service),
 ):
-    return await paginate(
-        db,
-        select(Company).where(Company.deleted_at.is_(None)).order_by(Company.name.asc()),
-        page,
-        page_size,
-        mapper=CompanyResponse.model_validate,
-    )
+    return await service.list_companies(page=page, page_size=page_size, search=search)
 
 
 @router.post("/companies", response_model=CompanyResponse, status_code=status.HTTP_201_CREATED)
@@ -319,3 +315,26 @@ async def create_company(
     await db.commit()
     await db.refresh(company)
     return CompanyResponse.model_validate(company)
+
+
+@router.patch("/companies/{company_id}", response_model=CompanyResponse)
+async def update_company(
+    company_id: uuid.UUID,
+    payload: CompanyUpdate,
+    current_user: User = Depends(get_current_user),
+    service: CustomerService = Depends(get_customer_service),
+):
+    return await service.update_company(
+        company_id=company_id, payload=payload, current_user=current_user
+    )
+
+
+@router.delete("/companies/{company_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_company(
+    company_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    service: CustomerService = Depends(get_customer_service),
+):
+    await service.delete_company(company_id=company_id, current_user=current_user)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+

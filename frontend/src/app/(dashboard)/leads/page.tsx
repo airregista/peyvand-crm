@@ -48,6 +48,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { LeadConvertDialog } from "@/components/leads/lead-convert-dialog";
+import { LeadDetailSheet } from "@/components/leads/lead-detail-sheet";
+import { LeadRejectDialog } from "@/components/leads/lead-reject-dialog";
 import { CsvImportDialog } from "@/components/shared/csv-import-dialog";
 
 export default function LeadsPage() {
@@ -75,6 +77,10 @@ export default function LeadsPage() {
   const [convertModalOpen, setConvertModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [selectedLeadForConvert, setSelectedLeadForConvert] = useState<any>(null);
+  const [selectedLeadForDetail, setSelectedLeadForDetail] = useState<any>(null);
+  const [detailSheetOpen, setDetailSheetOpen] = useState(false);
+  const [selectedLeadForReject, setSelectedLeadForReject] = useState<any>(null);
+  const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
 
   const handleExportCsv = async () => {
     try {
@@ -98,24 +104,53 @@ export default function LeadsPage() {
   const [leadPriority, setLeadPriority] = useState("medium");
   const [leadNotes, setLeadNotes] = useState("");
 
+  const [nameError, setNameError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [duplicateCustomerAlert, setDuplicateCustomerAlert] = useState<any>(null);
 
+  const resetLeadForm = () => {
+    setLeadName("");
+    setLeadPhone("");
+    setLeadEmail("");
+    setLeadCompany("");
+    setLeadNotes("");
+    setNameError(null);
+    setPhoneError(null);
+    setEmailError(null);
+    setFormError(null);
+    setDuplicateCustomerAlert(null);
+  };
+
   const handleCreateLead = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+    setNameError(null);
+    setPhoneError(null);
+    setEmailError(null);
     setDuplicateCustomerAlert(null);
 
-    const phoneValidation = validateIranianPhone(leadPhone);
+    const trimmedName = leadName.trim();
+    if (!trimmedName) {
+      setNameError("لطفاً نام و نام خانوادگی سرنخ را وارد نمایید.");
+      return;
+    }
+
+    const trimmedPhone = leadPhone.trim();
+    if (!trimmedPhone) {
+      setPhoneError("لطفاً شماره تلفن همراه را وارد نمایید.");
+      return;
+    }
+
+    const phoneValidation = validateIranianPhone(trimmedPhone);
     if (!phoneValidation.isValid) {
       setPhoneError(phoneValidation.error || "شماره تلفن معتبر نیست");
       return;
     }
 
-    if (leadEmail) {
-      const emailValidation = validateEmail(leadEmail);
+    if (leadEmail.trim()) {
+      const emailValidation = validateEmail(leadEmail.trim());
       if (!emailValidation.isValid) {
         setEmailError(emailValidation.error || "ایمیل معتبر نیست");
         return;
@@ -123,10 +158,10 @@ export default function LeadsPage() {
     }
 
     try {
-      await apiFetch("/leads", {
+      const res: any = await apiFetch("/leads", {
         method: "POST",
         body: JSON.stringify({
-          full_name: leadName.trim(),
+          full_name: trimmedName,
           phone: phoneValidation.normalized,
           email: leadEmail.trim() || null,
           company_name: leadCompany.trim() || null,
@@ -137,18 +172,18 @@ export default function LeadsPage() {
       });
 
       setCreateModalOpen(false);
-      setLeadName("");
-      setLeadPhone("");
-      setLeadEmail("");
-      setLeadCompany("");
-      setLeadNotes("");
-      setPhoneError(null);
-      setEmailError(null);
+      resetLeadForm();
       refetch();
       queryClient.invalidateQueries({ queryKey: ["leads"] });
+
+      const assignedAgentName =
+        res?.assigned_to_name || res?.assigned_to?.full_name || user?.fullName;
+
       toast({
         title: "سرنخ با موفقیت ایجاد شد",
-        description: `سرنخ ${leadName} به چرخه فروش افزوده شد`,
+        description: assignedAgentName
+          ? `سرنخ ${trimmedName} ثبت و به کارشناس ${assignedAgentName} تخصیص یافت.`
+          : `سرنخ ${trimmedName} به چرخه فروش افزوده شد`,
         variant: "success",
       });
     } catch (err: any) {
@@ -157,12 +192,8 @@ export default function LeadsPage() {
       } else {
         const errorMsg =
           typeof err.detail === "string" ? err.detail : "خطا در ثبت سرنخ.";
+        // Single-channel error display in dialog banner (T037)
         setFormError(errorMsg);
-        toast({
-          title: "خطا در ثبت سرنخ",
-          description: errorMsg,
-          variant: "destructive",
-        });
       }
     }
   };
@@ -325,11 +356,15 @@ export default function LeadsPage() {
                 return (
                   <Card
                     key={lead.id}
-                    className="p-5 space-y-4 hover:shadow-md transition-all select-none"
+                    onClick={() => {
+                      setSelectedLeadForDetail(lead);
+                      setDetailSheetOpen(true);
+                    }}
+                    className="p-5 space-y-4 hover:shadow-md hover:border-primary/50 transition-all select-none cursor-pointer"
                   >
                     <div className="flex items-start justify-between">
                       <div>
-                        <h3 className="text-sm font-extrabold text-foreground">
+                        <h3 className="text-sm font-extrabold text-foreground hover:text-primary transition-colors">
                           {lead.full_name}
                         </h3>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -376,7 +411,8 @@ export default function LeadsPage() {
                         <Button
                           size="sm"
                           variant="accent"
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             setSelectedLeadForConvert(lead);
                             setConvertModalOpen(true);
                           }}
@@ -392,12 +428,15 @@ export default function LeadsPage() {
                         </span>
                       )}
 
-                      {lead.status !== "converted" && (
+                      {lead.status !== "converted" && lead.status !== "lost" && (
                         <div className="flex items-center gap-1.5">
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleStatusChange(lead.id, "contacted")}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleStatusChange(lead.id, "contacted");
+                            }}
                             className="h-auto px-2.5 py-1 rounded-xl text-[10px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground"
                           >
                             تماس
@@ -405,10 +444,25 @@ export default function LeadsPage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleStatusChange(lead.id, "qualified")}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleStatusChange(lead.id, "qualified");
+                            }}
                             className="h-auto px-2.5 py-1 rounded-xl text-[10px] font-bold text-warning bg-warning/10 hover:bg-warning/20"
                           >
                             تایید
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedLeadForReject(lead);
+                              setRejectDialogOpen(true);
+                            }}
+                            className="h-auto px-2 py-1 rounded-xl text-[10px] font-bold text-destructive hover:bg-destructive/10"
+                          >
+                            رد
                           </Button>
                         </div>
                       )}
@@ -437,15 +491,77 @@ export default function LeadsPage() {
             lead={selectedLeadForConvert}
             open={convertModalOpen}
             onOpenChange={setConvertModalOpen}
-            onSuccess={() => {
+            onSuccess={(data) => {
               refetch();
+              queryClient.invalidateQueries({ queryKey: ["leads"] });
+              queryClient.invalidateQueries({ queryKey: ["customers"] });
+              queryClient.invalidateQueries({ queryKey: ["pipeline-board"] });
+              const agentName =
+                data?.assigned_to_name ||
+                selectedLeadForConvert?.assigned_to?.full_name ||
+                user?.fullName;
+              toast({
+                title: "سرنخ با موفقیت تبدیل شد",
+                description: agentName
+                  ? `سرنخ به پرونده مشتری تبدیل شد (کارشناس مسئول: ${agentName}).`
+                  : "سرنخ به پرونده مشتری تبدیل شد.",
+                variant: "success",
+              });
               setSelectedLeadForConvert(null);
             }}
           />
         )}
 
+        {/* Lead Detail Sheet (T060, T062) */}
+        {selectedLeadForDetail && (
+          <LeadDetailSheet
+            lead={selectedLeadForDetail}
+            open={detailSheetOpen}
+            onOpenChange={setDetailSheetOpen}
+            onConvert={(lead) => {
+              setSelectedLeadForConvert(lead);
+              setConvertModalOpen(true);
+            }}
+            onReject={(lead) => {
+              setSelectedLeadForReject(lead);
+              setRejectDialogOpen(true);
+            }}
+            onStatusChange={(leadId, status) => {
+              handleStatusChange(leadId, status);
+            }}
+            onLeadUpdated={(updated) => {
+              setSelectedLeadForDetail(updated);
+              refetch();
+            }}
+          />
+        )}
+
+        {/* Lead Reject Dialog (T061) */}
+        {selectedLeadForReject && (
+          <LeadRejectDialog
+            lead={selectedLeadForReject}
+            open={rejectDialogOpen}
+            onOpenChange={setRejectDialogOpen}
+            onSuccess={() => {
+              refetch();
+              queryClient.invalidateQueries({ queryKey: ["leads"] });
+              if (selectedLeadForDetail?.id === selectedLeadForReject.id) {
+                setDetailSheetOpen(false);
+                setSelectedLeadForDetail(null);
+              }
+              setSelectedLeadForReject(null);
+            }}
+          />
+        )}
+
         {/* Create Lead Modal */}
-        <Dialog open={createModalOpen} onOpenChange={setCreateModalOpen}>
+        <Dialog
+          open={createModalOpen}
+          onOpenChange={(open) => {
+            setCreateModalOpen(open);
+            if (!open) resetLeadForm();
+          }}
+        >
           <DialogContent>
             <DialogHeader>
               <DialogTitle>ثبت سرنخ جدید (Lead)</DialogTitle>
@@ -477,22 +593,32 @@ export default function LeadsPage() {
             )}
 
             {formError && (
-              <div className="p-3 rounded-2xl bg-destructive/10 text-destructive text-xs font-bold">
+              <div
+                role="alert"
+                aria-live="polite"
+                className="p-3 rounded-2xl bg-destructive/10 text-destructive text-xs font-bold"
+              >
                 {formError}
               </div>
             )}
 
-            <form onSubmit={handleCreateLead} className="space-y-4">
+            <form onSubmit={handleCreateLead} noValidate className="space-y-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-foreground">
-                  نام و نام خانوادگی
+                  نام و نام خانوادگی <span className="text-destructive">*</span>
                 </label>
                 <Input
                   value={leadName}
-                  onChange={(e) => setLeadName(e.target.value)}
+                  onChange={(e) => {
+                    setLeadName(e.target.value);
+                    if (nameError) setNameError(null);
+                  }}
                   placeholder="مثال: مریم کریمی"
-                  required
+                  className={nameError ? "border-destructive focus-visible:ring-destructive" : ""}
                 />
+                {nameError && (
+                  <p className="text-[11px] font-bold text-destructive">{nameError}</p>
+                )}
               </div>
 
               <PhoneField

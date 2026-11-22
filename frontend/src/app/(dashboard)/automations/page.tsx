@@ -38,6 +38,7 @@ import { useToast } from "@/lib/use-toast";
 import { AutomationDetailSheet } from "@/components/automations/automation-detail-sheet";
 import { AutomationFormDialog } from "@/components/automations/automation-form-dialog";
 import { AutomationRuleData } from "@/components/automations/automation-flow-canvas";
+import { AccessRestrictedView } from "@/components/shared/access-restricted-view";
 
 export default function AutomationsPage() {
   const { user } = useAuth();
@@ -171,6 +172,12 @@ export default function AutomationsPage() {
     contains: "شامل",
   };
 
+  if (!isManagerOrAdmin) {
+    return (
+      <AccessRestrictedView description="دسترسی به بخش اتومیشن‌ساز منحصراً در اختیار مدیران سیستم و فروش است." />
+    );
+  }
+
   return (
     <div className="space-y-6 font-vazirmatn">
       {/* Header */}
@@ -185,21 +192,13 @@ export default function AutomationsPage() {
           </p>
         </div>
 
-        {isManagerOrAdmin && (
-          <Button onClick={handleOpenCreate} className="gap-2">
-            <Plus className="h-4 w-4" />
-            <span>قانون اتومیشن جدید</span>
-          </Button>
-        )}
+        <Button onClick={handleOpenCreate} className="gap-2">
+          <Plus className="h-4 w-4" />
+          <span>قانون اتومیشن جدید</span>
+        </Button>
       </div>
 
-      {!isManagerOrAdmin ? (
-        <div className="p-8 rounded-3xl border border-border bg-card text-center space-y-2">
-          <p className="text-xs font-bold text-muted-foreground">
-            دسترسی به اتومیشن‌ساز در اختیار مدیران سیستم و فروش است.
-          </p>
-        </div>
-      ) : isLoading ? (
+      {isLoading ? (
         <div className="text-center py-20 text-xs text-muted-foreground">
           در حال بارگذاری قوانین اتومیشن...
         </div>

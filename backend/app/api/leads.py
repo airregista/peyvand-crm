@@ -14,7 +14,9 @@ from app.schemas.common import PaginatedResponse
 from app.utils.csv_sanitize import sanitize_csv_cell
 from app.schemas.lead import (
     LeadConvertRequest,
+    LeadConvertResponse,
     LeadCreate,
+    LeadRejectRequest,
     LeadResponse,
     LeadUpdate,
 )
@@ -256,7 +258,7 @@ async def update_lead(
     return await service.update_lead(lead_id=lead_id, payload=payload, current_user=current_user)
 
 
-@router.post("/{lead_id}/convert")
+@router.post("/{lead_id}/convert", response_model=LeadConvertResponse)
 async def convert_lead(
     lead_id: uuid.UUID,
     payload: LeadConvertRequest,
@@ -266,3 +268,16 @@ async def convert_lead(
     return await service.convert_lead_to_customer(
         lead_id=lead_id, payload=payload, current_user=current_user
     )
+
+
+@router.post("/{lead_id}/reject", response_model=LeadResponse)
+async def reject_lead(
+    lead_id: uuid.UUID,
+    payload: LeadRejectRequest,
+    current_user: User = Depends(get_current_user),
+    service: LeadService = Depends(get_lead_service),
+):
+    return await service.reject_lead(
+        lead_id=lead_id, payload=payload, current_user=current_user
+    )
+

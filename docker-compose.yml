@@ -42,6 +42,7 @@ services:
       SECRET_KEY: ${SECRET_KEY:-crm-super-secret-dev-key-change-in-production-min-32-chars}
       ENVIRONMENT: ${ENVIRONMENT:-development}
       SEED_ON_START: "true"
+      DEV_OTP_BYPASS: ${DEV_OTP_BYPASS:-false}
     ports:
       - "8000:8000"
     depends_on:
@@ -76,6 +77,12 @@ services:
   frontend:
     build:
       context: ./frontend
+      # Poisoned/flaky-network workaround: npm ci inside the build dies on large
+      # tarballs; the lockfile-synced host node_modules is provided as a build context.
+      # shortcut: run `npm ci --prefix frontend` on the host before building; revert to
+      # a plain `RUN npm ci` Dockerfile when Docker networking is stable again
+      additional_contexts:
+        host-node-modules: ./frontend/node_modules
       args:
         # Next inlines NEXT_PUBLIC_* at build time; this arg is what the browser actually uses
         NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1

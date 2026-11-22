@@ -1,6 +1,6 @@
 import math
 import uuid
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_role
 from app.core.database import get_db
-from app.models.customer import Customer
+from app.models.customer import Company, Customer
 from app.models.deal import Deal
 from app.models.lead import Lead
 from app.models.user import User, UserRole
@@ -17,10 +17,15 @@ router = APIRouter(prefix="/trash", tags=["Trash Bin"])
 
 
 def _slice_windows(
-    total_customers: int, total_leads: int, total_deals: int, page: int, page_size: int
+    total_customers: int,
+    total_leads: int,
+    total_deals: int,
+    total_companies: Optional[int] = None,
+    page: int = 1,
+    page_size: int = 50,
 ) -> list[tuple[int, int]]:
-    """(offset, limit) per entity set (customers, leads, deals) for one windowed
-    trash page — pure math extracted from list_trash_items for unit testing."""
+    """(offset, limit) per entity set for one windowed trash page — pure math
+    extracted from list_trash_items for unit testing."""
     window_start = (page - 1) * page_size
 
     # customers slice
@@ -37,13 +42,21 @@ def _slice_windows(
     d_offset = max(0, window_start - total_customers - total_leads) if d_window > 0 else 0
     d_count = min(total_deals - d_offset, d_window) if total_deals > d_offset and d_window > 0 else 0
 
-    return [(c_offset, c_count), (l_offset, l_count), (d_offset, d_count)]
+    res = [(c_offset, c_count), (l_offset, l_count), (d_offset, d_count)]
+    if total_companies is not None:
+        co_window = page_size - c_count - l_count - d_count
+        co_offset = max(0, window_start - total_customers - total_leads - total_deals) if co_window > 0 else 0
+        co_count = min(total_companies - co_offset, co_window) if total_companies > co_offset and co_window > 0 else 0
+        res.append((co_offset, co_count))
+
+    return res
 
 
 @router.get("")
 async def list_trash_items(
     page: int = Query(1, ge=1, description="شماره صفحه"),
     page_size: int = Query(50, ge=1, le=100, description="تعداد در هر صفحه (حداکثر ۱۰۰)"),
+    entity_type: Optional[str] = Query(None, description="فیلتر نوع موجودیت: customer, lead, deal, company"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.SALES_MANAGER])),
 ):
@@ -55,9 +68,12 @@ async def list_trash_items(
     total_deals = (
         await db.execute(select(func.count()).select_from(Deal).where(Deal.deleted_at.is_not(None)))
     ).scalar() or 0
-    total = total_customers + total_leads + total_deals
+    total_companies = (
+        await db.execute(select(func.count()).select_from(Company).where(Company.deleted_at.is_not(None)))
+    ).scalar() or 0
+    total = total_customers + total_leads + total_deals + total_companies
 
-    # Windowed slice across the three soft-deleted entity sets (bounded, no full scans into memory)
+    # Windowed slice across the soft-deleted entity sets (bounded, no full scans into memory)
     items: List[Dict[str, Any]] = []
 
     async def fetch_slice(model, entity_type: str, title_of, detail_of, offset: int, limit: int) -> None:
@@ -81,13 +97,29 @@ async def list_trash_items(
                 }
             )
 
-    # (offset, limit) per entity set, computed by the unit-tested pure function
-    (c_offset, c_count), (l_offset, l_count), (d_offset, d_count) = _slice_windows(
-        total_customers, total_leads, total_deals, page, page_size
-    )
-    await fetch_slice(Customer, "customer", lambda c: c.name, lambda c: f"شماره تماس: {c.phone}", c_offset, c_count)
-    await fetch_slice(Lead, "lead", lambda l: l.full_name, lambda l: f"سرنخ: {l.phone}", l_offset, l_count)
-    await fetch_slice(Deal, "deal", lambda d: d.title, lambda d: f"ارزش: {d.value}", d_offset, d_count)
+    norm_type = (entity_type or "").lower().strip()
+    if norm_type in ("company", "companies"):
+        total = total_companies
+        await fetch_slice(Company, "company", lambda c: c.name, lambda c: f"صنعت: {c.industry or 'نامشخص'}", (page - 1) * page_size, page_size)
+    elif norm_type == "deal":
+        total = total_deals
+        await fetch_slice(Deal, "deal", lambda d: d.title, lambda d: f"ارزش: {d.value}", (page - 1) * page_size, page_size)
+    elif norm_type == "customer":
+        total = total_customers
+        await fetch_slice(Customer, "customer", lambda c: c.name, lambda c: f"شماره تماس: {c.phone}", (page - 1) * page_size, page_size)
+    elif norm_type == "lead":
+        total = total_leads
+        await fetch_slice(Lead, "lead", lambda l: l.full_name, lambda l: f"سرنخ: {l.phone}", (page - 1) * page_size, page_size)
+    else:
+        # (offset, limit) per entity set, computed by the unit-tested pure function
+        windows = _slice_windows(
+            total_customers, total_leads, total_deals, total_companies, page=page, page_size=page_size
+        )
+        await fetch_slice(Customer, "customer", lambda c: c.name, lambda c: f"شماره تماس: {c.phone}", windows[0][0], windows[0][1])
+        await fetch_slice(Lead, "lead", lambda l: l.full_name, lambda l: f"سرنخ: {l.phone}", windows[1][0], windows[1][1])
+        await fetch_slice(Deal, "deal", lambda d: d.title, lambda d: f"ارزش: {d.value}", windows[2][0], windows[2][1])
+        if len(windows) > 3:
+            await fetch_slice(Company, "company", lambda c: c.name, lambda c: f"صنعت: {c.industry or 'نامشخص'}", windows[3][0], windows[3][1])
 
     return {
         "items": items,
@@ -113,6 +145,9 @@ async def restore_trash_item(
         record = res.scalar_one_or_none()
     elif entity_type == "deal":
         res = await db.execute(select(Deal).where(Deal.id == item_id))
+        record = res.scalar_one_or_none()
+    elif entity_type in ("company", "companies"):
+        res = await db.execute(select(Company).where(Company.id == item_id))
         record = res.scalar_one_or_none()
     else:
         raise HTTPException(status_code=400, detail="نوع موجودیت نامعتبر است.")
@@ -141,6 +176,9 @@ async def purge_trash_item(
     elif entity_type == "deal":
         res = await db.execute(select(Deal).where(Deal.id == item_id))
         record = res.scalar_one_or_none()
+    elif entity_type in ("company", "companies"):
+        res = await db.execute(select(Company).where(Company.id == item_id))
+        record = res.scalar_one_or_none()
     else:
         raise HTTPException(status_code=400, detail="نوع موجودیت نامعتبر است.")
 
@@ -160,6 +198,18 @@ async def purge_trash_item(
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"حذف دائمی ممکن نیست: این مشتری {active_deals} معامله فعال دارد. ابتدا معاملات را حذف یا انتقال دهید.",
+            )
+    elif entity_type in ("company", "companies"):
+        contacts_res = await db.execute(
+            select(func.count(Customer.id)).where(
+                Customer.company_id == item_id, Customer.deleted_at.is_(None)
+            )
+        )
+        active_contacts = contacts_res.scalar() or 0
+        if active_contacts:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"حذف دائمی ممکن نیست: این شرکت دارای {active_contacts} مخاطب فعال است. ابتدا مخاطبین را منتقل یا حذف نمایید.",
             )
 
     try:

@@ -15,7 +15,7 @@
 # در ترمینال ۱ (Backend):
 cd "E:\AI bootcamp\PR\6\backend"
 # اطمینان از بالا بودن دیتابیس Postgres و Redis
-docker compose -f ../docker/docker-compose.yml up -d postgres redis
+docker compose -f ../docker-compose.yml up -d postgres redis
 # اجرای مایگریشن‌های Alembic
 alembic upgrade head
 # اجرای سرور FastAPI روی پورت 8000
@@ -120,7 +120,7 @@ npm run dev
 2. **خروجی CSV**:
    - کلیک روی دکمه «خروجی اکسل / CSV» → دانلود خودکار فایل `peyvand_performance_report.csv` با انکودینگ UTF-8 و داده‌های پالایش‌شده.
 3. **نمودار و جداکننده هزارگان**:
-   - رندر صحیح نمودار روند فروش ماهانه و قیف مراحل.
+   - رندر صحیح نمودار روند فروش ماهانه با SVG بومی.
    - بررسی نمایش ارقام با فرمت فارسی و جداکننده هزارگان (مثلاً `۱۵۰,۰۰۰,۰۰۰ تومان`).
 
 ---

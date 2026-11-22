@@ -1,6 +1,9 @@
 import uuid
+from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 import re
+
+from app.models.user import UserRole
 
 
 def validate_iranian_phone(v: str) -> str:
@@ -58,4 +61,8 @@ class TokenRefreshResponse(BaseModel):
 
 class UserApprovalRequest(BaseModel):
     is_active: bool = True
-    role: str | None = None
+
+
+class UserUpdateRequest(BaseModel):
+    role: Optional[UserRole] = Field(None, description="نقش جدید کاربر")
+    is_active: Optional[bool] = Field(None, description="وضعیت فعال/غیرفعال بودن حساب")

@@ -14,6 +14,8 @@ import {
   Phone,
   DollarSign,
   ChevronLeft,
+  CheckCircle2,
+  XCircle,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api";
@@ -53,6 +55,12 @@ export default function PipelinePage() {
   const [dealToMarkLost, setDealToMarkLost] = useState<any>(null);
   const [createDealOpen, setCreateDealOpen] = useState(false);
   const [dragOverStageId, setDragOverStageId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>("open");
+  const [ownerFilter, setOwnerFilter] = useState<string>("all");
+  const [allOwners, setAllOwners] = useState<{ id: string; name: string }[]>([]);
+
+  const isManagerOrAdmin =
+    user?.role === "admin" || user?.role === "sales_manager";
 
   // Quick create state
   const [newDealTitle, setNewDealTitle] = useState("");
@@ -62,9 +70,32 @@ export default function PipelinePage() {
 
   // Query Board
   const { data: boardData, isLoading, refetch } = useQuery({
-    queryKey: ["pipeline-board"],
-    queryFn: () => apiFetch<any>("/deals/board"),
+    queryKey: ["pipeline-board", statusFilter, ownerFilter],
+    queryFn: () => {
+      let url = `/deals/board?status=${statusFilter || "open"}`;
+      if (ownerFilter && ownerFilter !== "all") {
+        url += `&owner_id=${ownerFilter}`;
+      }
+      return apiFetch<any>(url);
+    },
   });
+
+  React.useEffect(() => {
+    if (boardData?.stages) {
+      setAllOwners((prev) => {
+        const map = new Map<string, string>();
+        prev.forEach((o) => map.set(o.id, o.name));
+        for (const st of boardData.stages) {
+          for (const d of st.deals || []) {
+            if (d.owner?.id && d.owner?.full_name) {
+              map.set(d.owner.id, d.owner.full_name);
+            }
+          }
+        }
+        return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+      });
+    }
+  }, [boardData]);
 
   // Query Customers for selection
   const { data: customersData } = useQuery({
@@ -195,21 +226,60 @@ export default function PipelinePage() {
                 {boardData?.pipeline_title || "پایپ‌لاین فروش و معاملات"}
               </h1>
               <span className="rounded-full bg-accent text-accent-foreground px-2.5 py-0.5 text-xs font-black">
-                {toPersianDigits(boardData?.total_deal_count || 0)} معامله فعال
+                {toPersianDigits(boardData?.total_deal_count || 0)} معامله
               </span>
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              مجموع ارزش فرصت‌ها:{" "}
+              ارزش کل پایپ‌لاین:{" "}
               <strong className="text-foreground">
                 {formatMoney(boardData?.total_pipeline_value || 0)}
               </strong>
             </p>
           </div>
 
-          <Button onClick={() => setCreateDealOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" />
-            <span>معامله جدید</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="w-40">
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="h-10 rounded-2xl bg-card border-border text-xs">
+                  <SelectValue placeholder="فیلتر وضعیت" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="open">معاملات فعال</SelectItem>
+                    <SelectItem value="won">موفق / Won</SelectItem>
+                    <SelectItem value="lost">ناموفق / Lost</SelectItem>
+                    <SelectItem value="all">همه معاملات</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Owner Filter Dropdown for Sales Manager & Admin (T067) */}
+            {isManagerOrAdmin && (
+              <div className="w-44">
+                <Select value={ownerFilter} onValueChange={setOwnerFilter}>
+                  <SelectTrigger className="h-10 rounded-2xl bg-card border-border text-xs">
+                    <SelectValue placeholder="همه کارشناسان" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="all">همه کارشناسان</SelectItem>
+                      {allOwners.map((owner) => (
+                        <SelectItem key={owner.id} value={owner.id}>
+                          {owner.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <Button onClick={() => setCreateDealOpen(true)} className="gap-2">
+              <Plus className="h-4 w-4" />
+              <span>معامله جدید</span>
+            </Button>
+          </div>
         </div>
 
         {/* Kanban Board Container */}
@@ -218,10 +288,14 @@ export default function PipelinePage() {
             در حال بارگذاری تخته معاملات...
           </div>
         ) : (
-          <div className="flex gap-4 overflow-x-auto pb-6 select-none snap-x">
+          <div
+            dir="rtl"
+            className="flex gap-4 overflow-x-auto pb-6 select-none snap-x snap-mandatory scroll-smooth touch-pan-x focus:outline-none"
+          >
             {boardData?.stages?.map((stageCol: any, stageIdx: number) => {
               const stage = stageCol.stage;
               const deals = stageCol.deals;
+              const isDropTarget = dragOverStageId === stage.id;
 
               return (
                 <div
@@ -244,10 +318,10 @@ export default function PipelinePage() {
                       }
                     } catch {}
                   }}
-                  className={`w-80 shrink-0 bg-muted/30 border rounded-3xl p-4 flex flex-col max-h-[calc(100vh-220px)] snap-start transition-colors ${
-                    dragOverStageId === stage.id
-                      ? "border-primary bg-primary/5 shadow-md"
-                      : "border-border/70"
+                  className={`w-80 shrink-0 rounded-3xl p-4 flex flex-col max-h-[calc(100vh-220px)] snap-start transition-all duration-200 ${
+                    isDropTarget
+                      ? "border-2 border-primary bg-primary/10 shadow-lg ring-2 ring-primary/20 scale-[1.01]"
+                      : "border border-border/70 bg-muted/30"
                   }`}
                 >
                   {/* Column Header */}
@@ -272,6 +346,13 @@ export default function PipelinePage() {
                     </div>
                   </div>
 
+                  {/* Drop-target visual indicator */}
+                  {isDropTarget && (
+                    <div className="mt-3 p-3 rounded-2xl border-2 border-dashed border-primary/60 bg-primary/5 text-center text-xs font-bold text-primary animate-pulse">
+                      رها کردن معامله در این مرحله
+                    </div>
+                  )}
+
                   {/* Deals Scrollable List */}
                   <div className="flex-1 overflow-y-auto pt-3 space-y-3">
                     {deals.length === 0 ? (
@@ -279,86 +360,135 @@ export default function PipelinePage() {
                         هیچ معامله‌ای در این مرحله نیست
                       </div>
                     ) : (
-                      deals.map((deal: any) => (
-                        <div
-                          key={deal.id}
-                          draggable
-                          onDragStart={(e) => {
-                            e.dataTransfer.setData(
-                              "application/json",
-                              JSON.stringify({ dealId: deal.id, sourceStageId: stage.id })
-                            );
-                            e.dataTransfer.effectAllowed = "move";
-                          }}
-                          onClick={() => setSelectedDeal(deal)}
-                          className={`p-4 rounded-2xl border bg-card hover:border-primary/40 hover:shadow-md transition-all cursor-grab active:cursor-grabbing space-y-3 relative group ${
-                            deal.is_rotten
-                              ? "border-destructive/40 bg-destructive/5"
-                              : "border-border"
-                          }`}
-                        >
-                          {deal.is_rotten && (
-                            <div className="flex items-center gap-1 text-[10px] font-black text-destructive">
-                              <AlertTriangle className="h-3 w-3 shrink-0" />
-                              <span>فرصت راکد (بدون فعالیت)</span>
-                            </div>
-                          )}
+                      deals.map((deal: any) => {
+                        const isTerminal = deal.status === "won" || deal.status === "lost";
 
-                          <div>
-                            <h4 className="text-xs font-black text-foreground group-hover:text-primary transition-colors">
-                              {deal.title}
-                            </h4>
-                            <p className="text-[11px] text-muted-foreground mt-0.5">
-                              {deal.customer?.name}
-                            </p>
-                          </div>
-
-                          <div className="flex items-center justify-between text-xs pt-1 border-t border-border/50">
-                            <span className="font-extrabold text-foreground">
-                              {formatMoney(deal.value, deal.currency)}
-                            </span>
-
-                            {/* Mobile / Quick Stage Move Buttons */}
-                            <div
-                              className="flex items-center gap-1"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              {stageIdx > 0 && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() =>
-                                    handleStageTransition(
-                                      deal.id,
-                                      boardData.stages[stageIdx - 1].stage.id
-                                    )
-                                  }
-                                  className="h-11 w-11 rounded-xl bg-muted hover:bg-muted/80 active:scale-95 text-foreground"
-                                  title="مرحله قبل"
-                                >
-                                  <ArrowRight className="h-5 w-5" />
-                                </Button>
+                        return (
+                          <div
+                            key={deal.id}
+                            draggable={!isTerminal}
+                            onDragStart={(e) => {
+                              if (isTerminal) {
+                                e.preventDefault();
+                                return;
+                              }
+                              e.dataTransfer.setData(
+                                "application/json",
+                                JSON.stringify({ dealId: deal.id, sourceStageId: stage.id })
+                              );
+                              e.dataTransfer.effectAllowed = "move";
+                            }}
+                            onClick={() => setSelectedDeal(deal)}
+                            className={`p-4 rounded-2xl border bg-card hover:border-primary/40 hover:shadow-md transition-all space-y-3 relative group ${
+                              isTerminal
+                                ? "cursor-pointer opacity-90"
+                                : "cursor-grab active:cursor-grabbing"
+                            } ${
+                              deal.status === "won"
+                                ? "border-emerald-500/30 bg-emerald-500/5"
+                                : deal.status === "lost"
+                                ? "border-destructive/30 bg-destructive/5"
+                                : deal.is_rotten
+                                ? "border-destructive/40 bg-destructive/5"
+                                : "border-border"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1 flex-wrap">
+                              {deal.is_rotten && !isTerminal && (
+                                <Badge variant="destructive" className="text-[10px] gap-1 px-2 py-0.5 font-bold">
+                                  <AlertTriangle className="h-3 w-3 shrink-0" />
+                                  <span>فرصت پوسیده</span>
+                                </Badge>
                               )}
-                              {stageIdx < boardData.stages.length - 1 && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() =>
-                                    handleStageTransition(
-                                      deal.id,
-                                      boardData.stages[stageIdx + 1].stage.id
-                                    )
-                                  }
-                                  className="h-11 w-11 rounded-xl bg-muted hover:bg-muted/80 active:scale-95 text-foreground"
-                                  title="مرحله بعد"
-                                >
-                                  <ArrowLeft className="h-5 w-5" />
-                                </Button>
+                              {deal.status === "won" && (
+                                <Badge variant="success" className="text-[10px] gap-1 px-2 py-0.5">
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  <span>موفق</span>
+                                </Badge>
+                              )}
+                              {deal.status === "lost" && (
+                                <Badge variant="destructive" className="text-[10px] gap-1 px-2 py-0.5">
+                                  <XCircle className="h-3 w-3" />
+                                  <span>ناموفق</span>
+                                </Badge>
+                              )}
+                              {deal.owner && (
+                                <span className="text-[10px] text-muted-foreground font-bold ms-auto">
+                                  مسئول: {deal.owner.full_name}
+                                </span>
                               )}
                             </div>
+
+                            <div>
+                              <h4 className="text-xs font-black text-foreground group-hover:text-primary transition-colors">
+                                {deal.title}
+                              </h4>
+                              <p className="text-[11px] text-muted-foreground mt-0.5">
+                                {deal.customer?.name}
+                              </p>
+                            </div>
+
+                            {(deal.contract_date || deal.expected_close_date) && (
+                              <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                                <Clock className="h-3 w-3" />
+                                <span>
+                                  تاریخ قرارداد:{" "}
+                                  {new Date(
+                                    deal.contract_date || deal.expected_close_date
+                                  ).toLocaleDateString("fa-IR")}
+                                </span>
+                              </div>
+                            )}
+
+                            <div className="flex items-center justify-between text-xs pt-1 border-t border-border/50">
+                              <span className="font-extrabold text-foreground">
+                                {formatMoney(deal.value, deal.currency)}
+                              </span>
+
+                              {/* Mobile / Quick Stage Move Buttons: disabled for terminal deals */}
+                              {!isTerminal && (
+                                <div
+                                  className="flex items-center gap-1"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {stageIdx > 0 && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() =>
+                                        handleStageTransition(
+                                          deal.id,
+                                          boardData.stages[stageIdx - 1].stage.id
+                                        )
+                                      }
+                                      className="h-11 w-11 rounded-xl bg-muted hover:bg-muted/80 active:scale-95 text-foreground"
+                                      title="مرحله قبل"
+                                    >
+                                      <ArrowRight className="h-5 w-5" />
+                                    </Button>
+                                  )}
+                                  {stageIdx < boardData.stages.length - 1 && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() =>
+                                        handleStageTransition(
+                                          deal.id,
+                                          boardData.stages[stageIdx + 1].stage.id
+                                        )
+                                      }
+                                      className="h-11 w-11 rounded-xl bg-muted hover:bg-muted/80 active:scale-95 text-foreground"
+                                      title="مرحله بعد"
+                                    >
+                                      <ArrowLeft className="h-5 w-5" />
+                                    </Button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ))
+                        );
+                      })
                     )}
                   </div>
                 </div>

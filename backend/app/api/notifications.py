@@ -69,7 +69,7 @@ async def poll_notifications(
 
     rotten_deals_data = []
     for d, rotten_days in candidate_deals:
-        days_inactive = (now - ensure_utc(d.last_activity_at)).days
+        days_inactive = (now - ensure_utc(d.last_activity_at or d.created_at)).days
         if days_inactive >= rotten_days:
             rotten_deals_data.append(
                 {

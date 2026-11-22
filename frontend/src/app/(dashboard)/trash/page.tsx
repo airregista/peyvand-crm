@@ -8,13 +8,16 @@ import {
   User,
   Users,
   Briefcase,
+  Building2,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api";
+import { toPersianDigits } from "@/lib/formatters";
 import { useToast } from "@/lib/use-toast";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,6 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { AccessRestrictedView } from "@/components/shared/access-restricted-view";
 
 export default function TrashPage() {
   const { user } = useAuth();
@@ -39,6 +43,7 @@ export default function TrashPage() {
     itemId: string;
     title?: string;
   } | null>(null);
+  const [selectedTab, setSelectedTab] = useState<string>("all");
 
   const { data: trashPage, isLoading, refetch } = useQuery({
     queryKey: ["trash-items"],
@@ -47,6 +52,16 @@ export default function TrashPage() {
   });
 
   const trashItems = trashPage?.items ?? [];
+
+  const dealsCount = trashItems.filter((i: any) => i.entity_type === "deal").length;
+  const customersCount = trashItems.filter((i: any) => i.entity_type === "customer").length;
+  const leadsCount = trashItems.filter((i: any) => i.entity_type === "lead").length;
+  const companiesCount = trashItems.filter((i: any) => i.entity_type === "company").length;
+
+  const filteredItems =
+    selectedTab === "all"
+      ? trashItems
+      : trashItems.filter((item: any) => item.entity_type === selectedTab);
 
   const handleRestore = async (entityType: string, itemId: string) => {
     try {
@@ -97,7 +112,14 @@ export default function TrashPage() {
     customer: { label: "مشتری / مخاطب", icon: Users },
     lead: { label: "سرنخ فروش", icon: User },
     deal: { label: "معامله پایپ‌لاین", icon: Briefcase },
+    company: { label: "شرکت / سازمان", icon: Building2 },
   };
+
+  if (!isManagerOrAdmin) {
+    return (
+      <AccessRestrictedView description="دسترسی به سطل بازیافت نیازمند سطح مدیریت فروش یا مدیر سیستم است." />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -119,13 +141,60 @@ export default function TrashPage() {
         </div>
       </div>
 
-      {!isManagerOrAdmin ? (
-        <Card className="p-8 text-center space-y-2">
-          <p className="text-xs font-bold text-muted-foreground">
-            دسترسی به سطل بازیافت نیازمند سطح مدیریت فروش یا مدیر سیستم است.
-          </p>
-        </Card>
-      ) : isLoading ? (
+      {/* Entity Filter Tabs */}
+      {!isLoading && trashItems.length > 0 && (
+        <Tabs value={selectedTab} onValueChange={setSelectedTab} className="w-full">
+          <TabsList className="bg-muted/60 p-1 rounded-2xl h-11 inline-flex">
+            <TabsTrigger
+              value="all"
+              className="rounded-xl px-3.5 py-1.5 text-xs font-bold gap-1.5 data-[state=active]:bg-background data-[state=active]:text-foreground"
+            >
+              <span>همه</span>
+              <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded-full font-black">
+                {toPersianDigits(trashItems.length)}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="deal"
+              className="rounded-xl px-3.5 py-1.5 text-xs font-bold gap-1.5 data-[state=active]:bg-background data-[state=active]:text-foreground"
+            >
+              <span>معاملات</span>
+              <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded-full font-black">
+                {toPersianDigits(dealsCount)}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="customer"
+              className="rounded-xl px-3.5 py-1.5 text-xs font-bold gap-1.5 data-[state=active]:bg-background data-[state=active]:text-foreground"
+            >
+              <span>مشتریان</span>
+              <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded-full font-black">
+                {toPersianDigits(customersCount)}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="lead"
+              className="rounded-xl px-3.5 py-1.5 text-xs font-bold gap-1.5 data-[state=active]:bg-background data-[state=active]:text-foreground"
+            >
+              <span>سرنخ‌ها</span>
+              <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded-full font-black">
+                {toPersianDigits(leadsCount)}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="company"
+              className="rounded-xl px-3.5 py-1.5 text-xs font-bold gap-1.5 data-[state=active]:bg-background data-[state=active]:text-foreground"
+            >
+              <span>شرکت‌ها</span>
+              <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded-full font-black">
+                {toPersianDigits(companiesCount)}
+              </span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      )}
+
+      {isLoading ? (
         <div className="text-center py-20 text-xs text-muted-foreground">
           در حال بارگذاری سطل بازیافت...
         </div>
@@ -136,9 +205,16 @@ export default function TrashPage() {
             سطل بازیافت خالی است. هیچ رکوردی حذف نشده است.
           </p>
         </div>
+      ) : filteredItems?.length === 0 ? (
+        <div className="text-center py-16 rounded-3xl border border-dashed border-border bg-card/40 space-y-3">
+          <Trash2 className="mx-auto h-10 w-10 text-muted-foreground opacity-40" />
+          <p className="text-xs font-bold text-muted-foreground">
+            هیچ رکوردی در دسته‌بندی انتخاب‌شده یافت نشد.
+          </p>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {trashItems?.map((item: any) => {
+          {filteredItems?.map((item: any) => {
             const meta = entityTypeMeta[item.entity_type] || {
               label: item.entity_type,
               icon: Trash2,

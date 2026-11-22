@@ -23,8 +23,10 @@ from app.schemas.deal import (
 )
 
 
-def ensure_utc(dt: datetime) -> datetime:
+def ensure_utc(dt: datetime | None) -> datetime:
     """Normalize naive/aware timestamps to UTC without .replace() offset corruption."""
+    if dt is None:
+        return datetime.now(timezone.utc)
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
@@ -119,7 +121,11 @@ class DealService:
         return res2.scalar_one()
 
     async def get_pipeline_board(
-        self, pipeline_id: Optional[uuid.UUID], current_user: User
+        self,
+        pipeline_id: Optional[uuid.UUID],
+        current_user: User,
+        status_filter: Optional[str] = "open",
+        owner_id: Optional[uuid.UUID] = None,
     ) -> PipelineBoardResponse:
         if not pipeline_id:
             pipeline = await self.get_or_create_default_pipeline()
@@ -134,29 +140,37 @@ class DealService:
             if not pipeline:
                 raise HTTPException(status_code=404, detail="پایپ‌لاین مورد نظر یافت نشد.")
 
-        # Query deals in this pipeline, bounded to open/recent (Research §Topic 7)
         now = datetime.now(timezone.utc)
+        deals_query = select(Deal).where(
+            Deal.pipeline_id == pipeline_id,
+            Deal.deleted_at.is_(None),
+        )
+
+        status_str = (status_filter or "open").lower().strip()
+        if status_str == "open":
+            deals_query = deals_query.where(Deal.status == DealStatus.OPEN)
+        elif status_str == "won":
+            deals_query = deals_query.where(Deal.status == DealStatus.WON)
+        elif status_str == "lost":
+            deals_query = deals_query.where(Deal.status == DealStatus.LOST)
+        elif status_str == "all":
+            pass
+        else:
+            deals_query = deals_query.where(Deal.status == DealStatus.OPEN)
+
+        if current_user.role == UserRole.SALES_AGENT:
+            deals_query = deals_query.where(Deal.owner_id == current_user.id)
+        elif owner_id:
+            deals_query = deals_query.where(Deal.owner_id == owner_id)
+
         deals_query = (
-            select(Deal)
-            .where(
-                Deal.pipeline_id == pipeline_id,
-                Deal.deleted_at.is_(None),
-                or_(
-                    Deal.status == DealStatus.OPEN,
-                    Deal.updated_at >= now - timedelta(days=30),
-                ),
-            )
-            # eager-load customer + company for the brief (FR-023: no interaction
-            # timelines in the board payload) — selectinload avoids N+1
+            deals_query
             .options(
                 selectinload(Deal.customer).selectinload(Customer.company),
                 selectinload(Deal.owner),
             )
             .limit(500)
         )
-
-        if current_user.role == UserRole.SALES_AGENT:
-            deals_query = deals_query.where(Deal.owner_id == current_user.id)
 
         deals_res = await self.db.execute(deals_query)
         all_deals = deals_res.scalars().all()
@@ -175,11 +189,12 @@ class DealService:
 
             stage_deal_responses: List[BoardDealResponse] = []
             for d in stage_deals:
-                days_inactive = (now - ensure_utc(d.last_activity_at)).days
+                days_inactive = (now - ensure_utc(d.last_activity_at or d.created_at)).days
                 is_rotten = days_inactive >= stage.rotten_days and d.status == DealStatus.OPEN
 
                 deal_resp = BoardDealResponse.model_validate(d)
                 deal_resp.is_rotten = is_rotten
+                deal_resp.last_activity_at = ensure_utc(d.last_activity_at or d.created_at)
                 if d.customer is not None:
                     deal_resp.customer = CustomerBriefResponse(
                         id=d.customer.id,
@@ -312,6 +327,11 @@ class DealService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="تنها مدیر سیستم یا مدیر فروش مجاز به ویرایش معامله نهایی‌شده هستند.",
             )
+        if is_terminal and payload.stage_id is not None and not reopening:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="امکان تغییر مرحله معامله نهایی‌شده (موفق یا ناموفق) وجود ندارد. ابتدا وضعیت معامله را به «باز» تغییر دهید.",
+            )
 
         self._require_lost_reason(payload, deal)
 
@@ -388,6 +408,11 @@ class DealService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="تنها مدیر سیستم یا مدیر فروش مجاز به ویرایش معامله نهایی‌شده هستند.",
             )
+        if is_terminal and payload.stage_id is not None and not reopening:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="امکان تغییر مرحله معامله نهایی‌شده (موفق یا ناموفق) وجود ندارد. ابتدا وضعیت معامله را به «باز» تغییر دهید.",
+            )
 
         self._require_lost_reason(payload, deal)
 
@@ -434,3 +459,45 @@ class DealService:
         if deal_obj.customer is not None and deal_obj.customer.company is not None and resp.customer is not None:
             resp.customer.company_name = deal_obj.customer.company.name
         return resp
+
+    async def delete_deal(self, deal_id: uuid.UUID, current_user: User) -> None:
+        res = await self.db.execute(
+            select(Deal).where(Deal.id == deal_id, Deal.deleted_at.is_(None))
+        )
+        deal = res.scalar_one_or_none()
+        if not deal:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="معامله مورد نظر یافت نشد.",
+            )
+
+        if current_user.role == UserRole.SALES_AGENT and deal.owner_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="شما مجوز حذف این معامله را ندارید.",
+            )
+
+        # FR-003: Dependency check for active activities
+        from app.models.activity import Activity
+        active_acts_res = await self.db.execute(
+            select(func.count())
+            .select_from(Activity)
+            .where(
+                Activity.deal_id == deal.id,
+                Activity.is_done == False,
+                Activity.deleted_at.is_(None),
+            )
+        )
+        active_acts_count = active_acts_res.scalar() or 0
+        if active_acts_count > 0:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="حذف معامله ممکن نیست: این معامله دارای فعالیت‌های در جریان است. ابتدا فعالیت‌ها را تکمیل یا حذف نمایید.",
+            )
+
+        deal.deleted_at = datetime.now(timezone.utc)
+        await self.db.commit()
+
+        from app.services.reporting_service import invalidate_reporting_cache
+        await invalidate_reporting_cache()
+
