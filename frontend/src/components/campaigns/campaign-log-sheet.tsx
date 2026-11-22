@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { X, CheckCircle2, AlertTriangle, FileText, Filter } from "lucide-react";
+import { CheckCircle2, AlertTriangle, FileText, Filter } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { toPersianDigits, formatJalaliDate } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
@@ -58,7 +58,7 @@ export function CampaignLogSheet({
         className="w-full max-w-2xl p-0 flex flex-col h-full bg-card border-s border-border shadow-2xl font-vazirmatn text-right"
       >
         {/* Header */}
-        <SheetHeader className="p-6 border-b border-border flex flex-row items-center justify-between space-y-0 text-right">
+        <SheetHeader className="p-6 pe-12 border-b border-border flex flex-row items-center justify-between space-y-0 text-right">
           <div>
             <div className="flex items-center gap-2">
               <FileText className="h-5 w-5 text-primary" />
@@ -72,15 +72,6 @@ export function CampaignLogSheet({
               {toPersianDigits(campaign?.failed_count || 0)}
             </p>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onOpenChange(false)}
-            className="h-10 w-10 rounded-full"
-            aria-label="بستن"
-          >
-            <X className="h-5 w-5" />
-          </Button>
         </SheetHeader>
 
         {/* Filter Bar */}

@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import {
-  X,
   Phone,
   Mail,
   Building2,
@@ -178,7 +177,7 @@ export function CustomerProfileSheet({
             </div>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 pe-10">
             <Button
               variant="ghost"
               size="icon"
@@ -188,15 +187,6 @@ export function CustomerProfileSheet({
               aria-label="حذف مخاطب"
             >
               <Trash2 className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onClose}
-              className="h-11 w-11 min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors"
-              aria-label="بستن"
-            >
-              <X className="h-5 w-5" />
             </Button>
           </div>
         </SheetHeader>

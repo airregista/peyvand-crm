@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import {
-  X,
   Building2,
   Calendar,
   AlertTriangle,
@@ -194,7 +193,7 @@ export function DealDetailSheet({
     <Sheet open={true} onOpenChange={(open) => !open && onClose()}>
       <SheetContent side="right" className="w-full max-w-lg p-0 flex flex-col h-full bg-card border-s border-border shadow-2xl font-vazirmatn text-right">
         {/* Header */}
-        <SheetHeader className="p-6 border-b border-border flex flex-row items-center justify-between text-right space-y-0">
+        <SheetHeader className="p-6 pe-12 border-b border-border flex flex-row items-center justify-between text-right space-y-0">
           <div>
             <SheetTitle className="text-base font-extrabold text-foreground">{deal.title}</SheetTitle>
             <div className="flex items-center gap-2 mt-1">
@@ -207,15 +206,6 @@ export function DealDetailSheet({
               )}
             </div>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onClose}
-            className="h-11 w-11 min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted"
-            aria-label="بستن"
-          >
-            <X className="h-5 w-5" />
-          </Button>
         </SheetHeader>
 
         {/* Body */}
