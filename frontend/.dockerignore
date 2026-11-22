@@ -1,7 +1,5 @@
 # Context-local ignore (root .dockerignore does not apply to ./frontend context).
-# Without node_modules here, COPY . . clobbers the container's fresh npm ci with the host copy.
 node_modules/
-.next/
 .env
 .env.*
 !.env.example

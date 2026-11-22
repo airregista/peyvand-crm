@@ -59,6 +59,7 @@ redis_data/
 .playwright-cli/
 .qa-chrome-profile/
 audit-shots/
+frontend/swc*.tgz
 
 # IDE & OS
 .vscode/

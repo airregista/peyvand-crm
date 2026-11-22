@@ -70,7 +70,7 @@
 - [x] T021 [US1] Add deal entity filter tab («معاملات») to trash bin page in `frontend/src/app/(dashboard)/trash/page.tsx`
 
 ### Mandatory Browser Verification for User Story 1
-- [ ] T022 [US1] Run browser verification via Playwright/CDP for US1 scenarios (lead convert 403, won dialog, lost drag lock, deal soft-delete, board KPI match) and capture evidence screenshots in `docs/04-implementation-log/2026-11-21-browser-audit/`
+- [x] T022 [US1] Run browser verification via Playwright/CDP for US1 scenarios (lead convert 403, won dialog, lost drag lock, deal soft-delete, board KPI match) and capture evidence screenshots in `docs/04-implementation-log/2026-11-21-browser-audit/`
 
 **Checkpoint**: User Story 1 (MVP) کاملاً عملیاتی و با مرورگر راستی‌آزمایی شده است.
 
@@ -116,7 +116,7 @@
 - [x] T041b [US2] Add company entity filter tab («شرکت‌ها») to trash bin page in `frontend/src/app/(dashboard)/trash/page.tsx`
 
 ### Mandatory Browser Verification for User Story 2
-- [ ] T042 [US2] Run browser verification via Playwright/CDP for US2 scenarios (company dialog opens & saves, delete blocked if contacts exist, form reset, empty submit Persian feedback, campaign SSE live status, failed count visible) and capture evidence in `docs/04-implementation-log/2026-11-21-browser-audit/`
+- [x] T042 [US2] Run browser verification via Playwright/CDP for US2 scenarios (company dialog opens & saves, delete blocked if contacts exist, form reset, empty submit Persian feedback, campaign SSE live status, failed count visible) and capture evidence in `docs/04-implementation-log/2026-11-21-browser-audit/`
 
 **Checkpoint**: User Story 2 کامل و راستی‌آزمایی شده است.
 
@@ -150,7 +150,7 @@
 - [x] T053 [US3] Add navigation link to «مدیریت کاربران» in sidebar visible strictly for `admin` in `frontend/src/components/layout/shell.tsx`
 
 ### Mandatory Browser Verification for User Story 3
-- [ ] T054 [US3] Run browser verification via Playwright/CDP for US3 scenarios (agent sidebar filtered, direct URL access 403 banner, admin users management table, inactive user login blocked) including 10-sample RBAC penetration test per SC-003, and capture evidence in `docs/04-implementation-log/2026-11-21-browser-audit/`
+- [x] T054 [US3] Run browser verification via Playwright/CDP for US3 scenarios (agent sidebar filtered, direct URL access 403 banner, admin users management table, inactive user login blocked) including 10-sample RBAC penetration test per SC-003, and capture evidence in `docs/04-implementation-log/2026-11-21-browser-audit/`
 
 **Checkpoint**: User Story 3 کامل و راستی‌آزمایی شده است.
 
@@ -186,7 +186,7 @@
 - [x] T067 [US4] Add owner filter dropdown in Kanban board toolbar for sales manager and admin in `frontend/src/app/(dashboard)/pipeline/page.tsx`
 
 ### Mandatory Browser Verification for User Story 4
-- [ ] T068 [US4] Run browser verification via Playwright/CDP for US4 scenarios (lead detail sheet, notes edit, reject with reason dialog, activity edit/delete, deal card rotting badge & owner filter) and capture evidence in `docs/04-implementation-log/2026-11-21-browser-audit/`
+- [x] T068 [US4] Run browser verification via Playwright/CDP for US4 scenarios (lead detail sheet, notes edit, reject with reason dialog, activity edit/delete, deal card rotting badge & owner filter) and capture evidence in `docs/04-implementation-log/2026-11-21-browser-audit/`
 
 **Checkpoint**: User Story 4 کامل و راستی‌آزمایی شده است.
 
@@ -218,7 +218,7 @@
 - [x] T077 [US5] Apply thousands-separator formatting to all count and monetary KPI metrics across `frontend/src/app/(dashboard)/reporting/page.tsx` and `frontend/src/app/(dashboard)/dashboard/page.tsx`
 
 ### Mandatory Browser Verification for User Story 5
-- [ ] T078 [US5] Run browser verification via Playwright/CDP for US5 scenarios (date range change, CSV download, zero-row filter, chart render, thousands separator) and capture evidence in `docs/04-implementation-log/2026-11-21-browser-audit/`
+- [x] T078 [US5] Run browser verification via Playwright/CDP for US5 scenarios (date range change, CSV download, zero-row filter, chart render, thousands separator) and capture evidence in `docs/04-implementation-log/2026-11-21-browser-audit/`
 
 **Checkpoint**: User Story 5 کامل و راستی‌آزمایی شده است.
 
@@ -243,7 +243,7 @@
 - [x] T083 [US6] Localize file upload input button text to Persian («انتخاب فایل») and encapsulate with shadcn-compliant styling per Principle II in `frontend/src/components/shared/csv-import-dialog.tsx`
 
 ### Mandatory Browser Verification for User Story 6
-- [ ] T084 [US6] Run browser verification via Playwright/CDP for US6 scenarios (a11y aria-live inspection, mobile OTP keyboard mode, DnD drop highlight, RTL scroll, AA contrast check) and capture evidence in `docs/04-implementation-log/2026-11-21-browser-audit/`
+- [x] T084 [US6] Run browser verification via Playwright/CDP for US6 scenarios (a11y aria-live inspection, mobile OTP keyboard mode, DnD drop highlight, RTL scroll, AA contrast check) and capture evidence in `docs/04-implementation-log/2026-11-21-browser-audit/`
 
 **Checkpoint**: User Story 6 کامل و راستی‌آزمایی شده است.
 

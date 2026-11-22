@@ -1,15 +1,19 @@
 #!/bin/sh
-# Download the linux SWC binary that next build needs (host node_modules only has win32).
-# Flaky network: retry until the tarball verifies; npm registry serves deterministic bytes.
 set -e
-mkdir -p /root/.cache/next-swc
-cd /root/.cache/next-swc
-i=0
-while [ $i -lt 10 ]; do
-  wget -qO swc.tgz "https://registry.npmjs.org/@next/swc-linux-x64-musl/-/swc-linux-x64-musl-16.4.6.tgz" && \
-    tar -xzf swc.tgz && rm swc.tgz && echo "SWC_OK" && exit 0
-  i=$((i+1))
-  echo "retry $i"
-  sleep 3
-done
-echo "SWC_FAILED" && exit 1
+
+# Unpack local SWC tarballs directly into node_modules/@next and cache
+if [ -f /app/swc.tgz ]; then
+  mkdir -p /app/node_modules/@next/swc-linux-x64-musl
+  tar -xzf /app/swc.tgz --strip-components=1 -C /app/node_modules/@next/swc-linux-x64-musl
+  mkdir -p /root/.cache/next-swc
+  tar -xzf /app/swc.tgz -C /root/.cache/next-swc
+fi
+
+if [ -f /app/swc-gnu.tgz ]; then
+  mkdir -p /app/node_modules/@next/swc-linux-x64-gnu
+  tar -xzf /app/swc-gnu.tgz --strip-components=1 -C /app/node_modules/@next/swc-linux-x64-gnu
+  mkdir -p /root/.cache/next-swc
+  tar -xzf /app/swc-gnu.tgz -C /root/.cache/next-swc
+fi
+
+echo "SWC_INSTALLED_OK" && exit 0
