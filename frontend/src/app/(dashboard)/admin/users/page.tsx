@@ -11,15 +11,17 @@ import {
   UserX,
   AlertCircle,
   RefreshCw,
+  Target,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, getApiErrorMessage } from "@/lib/api";
-import { toPersianDigits } from "@/lib/formatters";
+import { toPersianDigits, formatMoney } from "@/lib/formatters";
 import { roleLabelMap } from "@/lib/label-maps";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { EditUserQuotaDialog } from "@/components/analytics/edit-user-quota-dialog";
 import {
   Card,
   CardContent,
@@ -52,6 +54,7 @@ interface AdminUser {
   email?: string | null;
   role: "admin" | "sales_manager" | "sales_agent" | string;
   is_active: boolean;
+  monthly_quota?: number | null;
   created_at?: string;
 }
 
@@ -65,6 +68,7 @@ export default function AdminUsersPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
+  const [quotaModalUser, setQuotaModalUser] = useState<AdminUser | null>(null);
 
   const {
     data: users = [],
@@ -234,9 +238,11 @@ export default function AdminUsersPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">همه نقش‌ها</SelectItem>
-                <SelectItem value="admin">مدیر سیستم</SelectItem>
-                <SelectItem value="sales_manager">مدیر فروش</SelectItem>
-                <SelectItem value="sales_agent">کارشناس فروش</SelectItem>
+                {Object.entries(roleLabelMap).map(([roleKey, roleLabel]) => (
+                  <SelectItem key={roleKey} value={roleKey}>
+                    {roleLabel}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -266,6 +272,7 @@ export default function AdminUsersPage() {
                   <TableHead className="text-start">شماره تماس</TableHead>
                   <TableHead className="text-start">ایمیل</TableHead>
                   <TableHead className="text-start w-48">نقش کاربری</TableHead>
+                  <TableHead className="text-start w-36">سهمیه فروش</TableHead>
                   <TableHead className="text-start w-36">وضعیت دسترسی</TableHead>
                 </TableRow>
               </TableHeader>
@@ -311,12 +318,28 @@ export default function AdminUsersPage() {
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="admin">مدیر سیستم</SelectItem>
-                              <SelectItem value="sales_manager">مدیر فروش</SelectItem>
-                              <SelectItem value="sales_agent">کارشناس فروش</SelectItem>
+                              {Object.entries(roleLabelMap).map(([roleKey, roleLabel]) => (
+                                <SelectItem key={roleKey} value={roleKey}>
+                                  {roleLabel}
+                                </SelectItem>
+                              ))}
                             </SelectContent>
                           </Select>
                         </div>
+                      </TableCell>
+                      <TableCell className="text-start">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setQuotaModalUser(u)}
+                          className="h-8 text-xs gap-1 font-bold text-muted-foreground hover:text-foreground"
+                          title="تنظیم سهمیه فروش ماهانه"
+                        >
+                          <Target className="h-3.5 w-3.5 text-primary" />
+                          <span>
+                            {u.monthly_quota ? formatMoney(u.monthly_quota) : "تعیین سهمیه"}
+                          </span>
+                        </Button>
                       </TableCell>
                       <TableCell className="text-start">
                         <div className="flex items-center gap-2">
@@ -396,11 +419,30 @@ export default function AdminUsersPage() {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="admin">مدیر سیستم</SelectItem>
-                          <SelectItem value="sales_manager">مدیر فروش</SelectItem>
-                          <SelectItem value="sales_agent">کارشناس فروش</SelectItem>
+                          {Object.entries(roleLabelMap).map(([roleKey, roleLabel]) => (
+                            <SelectItem key={roleKey} value={roleKey}>
+                              {roleLabel}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-xs font-bold text-foreground">
+                        سهمیه فروش ماهانه
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setQuotaModalUser(u)}
+                        className="h-8 text-xs gap-1 font-bold"
+                      >
+                        <Target className="h-3.5 w-3.5 text-primary" />
+                        <span>
+                          {u.monthly_quota ? formatMoney(u.monthly_quota) : "تعیین نشده"}
+                        </span>
+                      </Button>
                     </div>
 
                     <div className="flex items-center justify-between pt-1">
@@ -420,6 +462,24 @@ export default function AdminUsersPage() {
             })}
           </div>
         </>
+      )}
+
+      {quotaModalUser && (
+        <EditUserQuotaDialog
+          open={!!quotaModalUser}
+          onOpenChange={(open) => !open && setQuotaModalUser(null)}
+          userId={quotaModalUser.id}
+          userName={quotaModalUser.full_name}
+          currentQuota={quotaModalUser.monthly_quota}
+          onSuccess={(newQuota) => {
+            queryClient.setQueryData<AdminUser[]>(["admin-users"], (old) => {
+              if (!old) return old;
+              return old.map((u) =>
+                u.id === quotaModalUser.id ? { ...u, monthly_quota: newQuota } : u
+              );
+            });
+          }}
+        />
       )}
     </div>
   );

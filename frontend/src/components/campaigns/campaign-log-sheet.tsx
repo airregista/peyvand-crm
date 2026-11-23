@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, AlertTriangle, FileText, Filter } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { CAMPAIGN_LOGS_PAGE_SIZE } from "@/lib/constants";
 import { toPersianDigits, formatJalaliDate } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -40,7 +41,7 @@ export function CampaignLogSheet({
   const { data: logsData, isLoading } = useQuery({
     queryKey: ["campaign-logs", campaign?.id, statusFilter, page],
     queryFn: () => {
-      const url = `/campaigns/${campaign.id}/logs?page=${page}&page_size=50${
+      const url = `/campaigns/${campaign.id}/logs?page=${page}&page_size=${CAMPAIGN_LOGS_PAGE_SIZE}${
         statusFilter !== "all" ? `&status=${statusFilter}` : ""
       }`;
       return apiFetch<any>(url);

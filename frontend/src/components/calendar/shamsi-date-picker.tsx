@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { jalaliDayInfo, toPersianDigits } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 export interface ShamsiDatePickerProps {
   value?: Date | string | null;
@@ -24,7 +25,6 @@ export function ShamsiDatePicker({
   className,
 }: ShamsiDatePickerProps) {
   const [isOpen, setIsOpen] = React.useState(false);
-  const containerRef = React.useRef<HTMLDivElement>(null);
 
   const selectedDate = React.useMemo(() => {
     if (!value) return null;
@@ -34,23 +34,8 @@ export function ShamsiDatePicker({
 
   const [viewDate, setViewDate] = React.useState<Date>(() => selectedDate || new Date());
 
-  // Click outside to close
-  React.useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    }
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [isOpen]);
-
   // Compute Jalali month grid for viewDate
-  const { cells, monthTitle, viewYear, viewMonth } = React.useMemo(() => {
+  const { cells, monthTitle } = React.useMemo(() => {
     const info = jalaliDayInfo(viewDate);
     const isSameJalaliMonth = (d: Date) => {
       const i = jalaliDayInfo(d);
@@ -91,8 +76,6 @@ export function ShamsiDatePicker({
     return {
       cells: dayCells,
       monthTitle: title,
-      viewYear: info.year,
-      viewMonth: info.month,
     };
   }, [viewDate]);
 
@@ -125,45 +108,47 @@ export function ShamsiDatePicker({
   }, [selectedDate]);
 
   return (
-    <div className={cn("relative w-full space-y-1 font-vazirmatn", className)} ref={containerRef}>
+    <div className={cn("relative w-full space-y-1 font-vazirmatn", className)}>
       {label && (
         <label className="text-xs font-bold text-foreground block">
           {label}
         </label>
       )}
 
-      {/* Trigger Button */}
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={() => setIsOpen(!isOpen)}
-        className={cn(
-          "w-full h-11 rounded-2xl border border-input bg-muted/40 px-3.5 py-2 text-xs font-bold text-foreground flex items-center justify-between gap-2 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring select-none",
-          isOpen && "ring-2 ring-ring border-transparent"
-        )}
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <CalendarIcon className="h-4 w-4 text-muted-foreground shrink-0" />
-          <span className={cn("truncate", !formattedSelected && "text-muted-foreground font-normal")}>
-            {formattedSelected || placeholder}
-          </span>
-        </div>
-        {selectedDate && (
-          <span
-            onClick={(e) => {
-              e.stopPropagation();
-              onChange(new Date());
-            }}
-            className="text-[10px] bg-accent/20 text-accent-foreground px-2 py-0.5 rounded-full font-bold hover:bg-accent/30"
+      <Popover open={isOpen} onOpenChange={setIsOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            className={cn(
+              "w-full h-11 rounded-2xl border border-input bg-muted/40 px-3.5 py-2 text-xs font-bold text-foreground flex items-center justify-between gap-2 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring select-none",
+              isOpen && "ring-2 ring-ring border-transparent"
+            )}
           >
-            امروز
-          </span>
-        )}
-      </Button>
+            <div className="flex items-center gap-2 min-w-0">
+              <CalendarIcon className="h-4 w-4 text-muted-foreground shrink-0" />
+              <span className={cn("truncate", !formattedSelected && "text-muted-foreground font-normal")}>
+                {formattedSelected || placeholder}
+              </span>
+            </div>
+            {selectedDate && (
+              <span
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onChange(new Date());
+                }}
+                className="text-[10px] bg-accent/20 text-accent-foreground px-2 py-0.5 rounded-full font-bold hover:bg-accent/30"
+              >
+                امروز
+              </span>
+            )}
+          </Button>
+        </PopoverTrigger>
 
-      {/* Popover Dropdown Grid */}
-      {isOpen && (
-        <div className="absolute top-full start-0 mt-2 z-50 w-72 p-4 rounded-3xl border border-border bg-card shadow-2xl space-y-3 animate-in fade-in-0 zoom-in-95 duration-150">
+        <PopoverContent
+          align="start"
+          className="w-72 p-4 rounded-3xl border border-border bg-card shadow-2xl space-y-3 font-vazirmatn"
+        >
           {/* Month Header Navigation */}
           <div className="flex items-center justify-between">
             <Button
@@ -247,8 +232,8 @@ export function ShamsiDatePicker({
               );
             })}
           </div>
-        </div>
-      )}
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }

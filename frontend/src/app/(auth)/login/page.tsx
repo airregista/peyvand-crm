@@ -6,7 +6,8 @@ import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { toPersianDigits } from "@/lib/formatters";
 import { normalizePhone, validateIranianPhone, toAsciiDigits } from "@/lib/validations";
-import { OTP_RESEND_DELAY_SECONDS } from "@/lib/constants";
+import { OTP_RESEND_DELAY_SECONDS, OTP_CODE_LENGTH } from "@/lib/constants";
+import { PhoneField } from "@/components/shared/phone-field";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { PeyvandLogo } from "@/components/shared/peyvand-logo";
@@ -77,8 +78,8 @@ export default function LoginPage() {
       return;
     }
 
-    if (trimmedCode.length !== 5) {
-      setError("لطفاً کد تایید ۵ رقمی را کامل وارد فرمایید.");
+    if (trimmedCode.length !== OTP_CODE_LENGTH) {
+      setError(`لطفاً کد تایید ${toPersianDigits(OTP_CODE_LENGTH)} رقمی را کامل وارد فرمایید.`);
       return;
     }
 
@@ -149,7 +150,7 @@ export default function LoginPage() {
 
         {/* Form Body */}
         <div className="p-6 sm:p-8 space-y-6">
-          {error && (
+          {error && step !== "phone" && (
             <div
               role="alert"
               aria-live="assertive"
@@ -187,34 +188,20 @@ export default function LoginPage() {
             </div>
           ) : step === "phone" ? (
             <form onSubmit={handleRequestOtp} noValidate className="space-y-4">
-              <div className="space-y-1.5 text-right">
-                <label className="text-xs font-bold text-foreground block">
-                  شماره تلفن همراه
-                </label>
-                <div className="relative">
-                  <Input
-                    type="tel"
-                    dir="ltr"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(normalizePhone(e.target.value))}
-                    onPaste={(e) => {
-                      e.preventDefault();
-                      const text = e.clipboardData.getData("text");
-                      setPhone(normalizePhone(text));
-                    }}
-                    placeholder="۰۹۱۲۳۴۵۶۷۸۹"
-                    maxLength={11}
-                    className="h-12 w-full rounded-2xl ps-10 pe-4 text-center text-base font-bold tracking-wider"
-                    required
-                    autoFocus
-                  />
-                  <Phone className="absolute start-3 top-3.5 h-5 w-5 text-muted-foreground pointer-events-none" />
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  کد ورود ۵ رقمی به این شماره پیامک خواهد شد.
+              <div className="space-y-1 text-right">
+                <PhoneField
+                  value={phone}
+                  onChange={(val) => {
+                    setPhone(val);
+                    if (error) setError(null);
+                  }}
+                  label="شماره تلفن همراه"
+                  placeholder="۰۹۱۲۳۴۵۶۷۸۹"
+                  error={error || undefined}
+                  required
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  کد ورود {toPersianDigits(OTP_CODE_LENGTH)} رقمی به این شماره پیامک خواهد شد.
                 </p>
               </div>
 
@@ -263,7 +250,7 @@ export default function LoginPage() {
 
               <div className="space-y-2 text-center">
                 <label className="text-xs font-bold text-foreground block">
-                  کد ۵ رقمی تایید را وارد کنید
+                  کد {toPersianDigits(OTP_CODE_LENGTH)} رقمی تایید را وارد کنید
                 </label>
                 <Input
                   type="text"
@@ -272,14 +259,14 @@ export default function LoginPage() {
                   pattern="[0-9]*"
                   autoComplete="one-time-code"
                   value={code}
-                  onChange={(e) => setCode(toAsciiDigits(e.target.value).replace(/\D/g, "").slice(0, 5))}
+                  onChange={(e) => setCode(toAsciiDigits(e.target.value).replace(/\D/g, "").slice(0, OTP_CODE_LENGTH))}
                   onPaste={(e) => {
                     e.preventDefault();
                     const text = e.clipboardData.getData("text");
-                    setCode(toAsciiDigits(text).replace(/\D/g, "").slice(0, 5));
+                    setCode(toAsciiDigits(text).replace(/\D/g, "").slice(0, OTP_CODE_LENGTH));
                   }}
                   placeholder="۱۲۳۴۵"
-                  maxLength={5}
+                  maxLength={OTP_CODE_LENGTH}
                   className="h-14 w-full rounded-2xl text-center text-2xl font-black tracking-widest bg-muted/50"
                   required
                   autoFocus

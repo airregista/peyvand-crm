@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, getApiErrorMessage } from "@/lib/api";
+import { API_BASE_URL } from "@/lib/constants";
 import { toPersianDigits } from "@/lib/formatters";
 import { campaignStatusMap } from "@/lib/label-maps";
 import { Button } from "@/components/ui/button";
@@ -105,9 +106,7 @@ export default function CampaignsPage() {
     if (!isManagerOrAdmin) return;
     if (typeof window === "undefined" || typeof EventSource === "undefined") return;
 
-    const sseUrl = `${
-      process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"
-    }/campaigns/stream`;
+    const sseUrl = `${API_BASE_URL}/campaigns/stream`;
 
     let es: EventSource | null = null;
     try {

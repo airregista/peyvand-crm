@@ -13,6 +13,7 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api";
 import { toPersianDigits } from "@/lib/formatters";
+import { TrashItem } from "@/lib/types";
 import { useToast } from "@/lib/use-toast";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -45,23 +46,23 @@ export default function TrashPage() {
   } | null>(null);
   const [selectedTab, setSelectedTab] = useState<string>("all");
 
-  const { data: trashPage, isLoading, refetch } = useQuery({
+  const { data: trashPage, isLoading, refetch } = useQuery<{ items: TrashItem[] }>({
     queryKey: ["trash-items"],
-    queryFn: () => apiFetch<any>("/trash"),
+    queryFn: () => apiFetch<{ items: TrashItem[] }>("/trash"),
     enabled: isManagerOrAdmin,
   });
 
-  const trashItems = trashPage?.items ?? [];
+  const trashItems: TrashItem[] = trashPage?.items ?? [];
 
-  const dealsCount = trashItems.filter((i: any) => i.entity_type === "deal").length;
-  const customersCount = trashItems.filter((i: any) => i.entity_type === "customer").length;
-  const leadsCount = trashItems.filter((i: any) => i.entity_type === "lead").length;
-  const companiesCount = trashItems.filter((i: any) => i.entity_type === "company").length;
+  const dealsCount = trashItems.filter((i) => i.entity_type === "deal").length;
+  const customersCount = trashItems.filter((i) => i.entity_type === "customer").length;
+  const leadsCount = trashItems.filter((i) => i.entity_type === "lead").length;
+  const companiesCount = trashItems.filter((i) => i.entity_type === "company").length;
 
-  const filteredItems =
+  const filteredItems: TrashItem[] =
     selectedTab === "all"
       ? trashItems
-      : trashItems.filter((item: any) => item.entity_type === selectedTab);
+      : trashItems.filter((item) => item.entity_type === selectedTab);
 
   const handleRestore = async (entityType: string, itemId: string) => {
     try {
@@ -108,7 +109,7 @@ export default function TrashPage() {
     }
   };
 
-  const entityTypeMeta: Record<string, { label: string; icon: any }> = {
+  const entityTypeMeta: Record<string, { label: string; icon: React.ComponentType<{ className?: string }> }> = {
     customer: { label: "مشتری / مخاطب", icon: Users },
     lead: { label: "سرنخ فروش", icon: User },
     deal: { label: "معامله پایپ‌لاین", icon: Briefcase },
@@ -214,7 +215,7 @@ export default function TrashPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredItems?.map((item: any) => {
+          {filteredItems?.map((item: TrashItem) => {
             const meta = entityTypeMeta[item.entity_type] || {
               label: item.entity_type,
               icon: Trash2,

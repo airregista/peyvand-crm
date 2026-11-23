@@ -33,40 +33,40 @@ const SIZE_CONFIG: Record<
 
 const PALETTES = {
   light: {
-    sec: "#68727D",
-    pri: "#090D12",
-    accent: "#C4F91A",
-    centerFill: "#FFFFFF",
-    centerStroke: "#090D12",
-    wordmarkPri: "#090D12",
-    wordmarkSec: "#68727D",
+    sec: "hsl(var(--muted-foreground))",
+    pri: "hsl(var(--primary))",
+    accent: "hsl(var(--accent))",
+    centerFill: "hsl(var(--card))",
+    centerStroke: "hsl(var(--primary))",
+    wordmarkPri: "hsl(var(--foreground))",
+    wordmarkSec: "hsl(var(--muted-foreground))",
   },
   dark: {
-    sec: "#94A3B8",
-    pri: "#F8FAFC",
-    accent: "#C4F91A",
-    centerFill: "#090D12",
-    centerStroke: "#F8FAFC",
-    wordmarkPri: "#F8FAFC",
-    wordmarkSec: "#94A3B8",
+    sec: "hsl(var(--muted-foreground))",
+    pri: "hsl(var(--primary))",
+    accent: "hsl(var(--accent))",
+    centerFill: "hsl(var(--card))",
+    centerStroke: "hsl(var(--foreground))",
+    wordmarkPri: "hsl(var(--foreground))",
+    wordmarkSec: "hsl(var(--muted-foreground))",
   },
   "mono-black": {
-    sec: "#090D12",
-    pri: "#090D12",
-    accent: "#090D12",
-    centerFill: "#FFFFFF",
-    centerStroke: "#090D12",
-    wordmarkPri: "#090D12",
-    wordmarkSec: "#090D12",
+    sec: "currentColor",
+    pri: "currentColor",
+    accent: "currentColor",
+    centerFill: "hsl(var(--card))",
+    centerStroke: "currentColor",
+    wordmarkPri: "currentColor",
+    wordmarkSec: "currentColor",
   },
   "mono-white": {
-    sec: "#FFFFFF",
-    pri: "#FFFFFF",
-    accent: "#FFFFFF",
-    centerFill: "#000000",
-    centerStroke: "#FFFFFF",
-    wordmarkPri: "#FFFFFF",
-    wordmarkSec: "#FFFFFF",
+    sec: "currentColor",
+    pri: "currentColor",
+    accent: "currentColor",
+    centerFill: "hsl(var(--card))",
+    centerStroke: "currentColor",
+    wordmarkPri: "currentColor",
+    wordmarkSec: "currentColor",
   },
 };
 
@@ -200,31 +200,21 @@ export function PeyvandLogo({
     const isLight = variant === "light";
     const isDark = variant === "dark";
 
-    let textPri = "currentColor";
-    let textSec = "currentColor";
+    let textPri = "hsl(var(--foreground))";
+    let textSec = "hsl(var(--muted-foreground))";
     let textSecOpacity = 0.6;
-    let accentBar = "#C4F91A";
+    let accentBar = "hsl(var(--accent))";
 
-    if (isMonoBlack) {
-      textPri = "#090D12";
-      textSec = "#090D12";
+    if (isMonoBlack || isMonoWhite) {
+      textPri = "currentColor";
+      textSec = "currentColor";
       textSecOpacity = 0.8;
-      accentBar = "#090D12";
-    } else if (isMonoWhite) {
-      textPri = "#FFFFFF";
-      textSec = "#FFFFFF";
-      textSecOpacity = 0.8;
-      accentBar = "#FFFFFF";
-    } else if (isLight) {
-      textPri = "#090D12";
-      textSec = "#68727D";
+      accentBar = "currentColor";
+    } else if (isLight || isDark) {
+      textPri = "hsl(var(--foreground))";
+      textSec = "hsl(var(--muted-foreground))";
       textSecOpacity = 1;
-      accentBar = "#C4F91A";
-    } else if (isDark) {
-      textPri = "#F8FAFC";
-      textSec = "#94A3B8";
-      textSecOpacity = 1;
-      accentBar = "#C4F91A";
+      accentBar = "hsl(var(--accent))";
     }
 
     const palette = isLight

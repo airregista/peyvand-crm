@@ -1,10 +1,15 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toPersianDigits } from "@/lib/formatters";
-import { Button } from "@/components/ui/button";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationPrevious,
+  PaginationNext,
+} from "@/components/ui/pagination";
 
-interface PaginationFooterProps {
+export interface PaginationFooterProps {
   page: number;
   totalPages: number;
   total: number;
@@ -17,31 +22,33 @@ export function PaginationFooter({ page, totalPages, total, onPageChange, itemLa
   if (totalPages <= 1) return null;
 
   return (
-    <div className="flex items-center justify-between pt-4 text-xs text-muted-foreground">
+    <div className="flex items-center justify-between pt-4 text-xs text-muted-foreground font-vazirmatn">
       <span>
         نمایش صفحه {toPersianDigits(page)} از {toPersianDigits(totalPages)} (مجموع{" "}
         {toPersianDigits(total)} {itemLabel})
       </span>
-      <div className="flex items-center gap-1">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={page <= 1}
-          onClick={() => onPageChange(page - 1)}
-        >
-          <ChevronRight className="h-4 w-4 ms-1" />
-          قبلی
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={page >= totalPages}
-          onClick={() => onPageChange(page + 1)}
-        >
-          بعدی
-          <ChevronLeft className="h-4 w-4 me-1" />
-        </Button>
-      </div>
+      <Pagination className="mx-0 w-auto justify-end">
+        <PaginationContent>
+          <PaginationItem>
+            <PaginationPrevious
+              disabled={page <= 1}
+              onClick={() => {
+                if (page > 1) onPageChange(page - 1);
+              }}
+              className="h-8 text-xs font-bold"
+            />
+          </PaginationItem>
+          <PaginationItem>
+            <PaginationNext
+              disabled={page >= totalPages}
+              onClick={() => {
+                if (page < totalPages) onPageChange(page + 1);
+              }}
+              className="h-8 text-xs font-bold"
+            />
+          </PaginationItem>
+        </PaginationContent>
+      </Pagination>
     </div>
   );
 }

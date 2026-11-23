@@ -4,6 +4,7 @@ import * as React from "react";
 import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
 import { useToast, type ToastItem } from "@/lib/use-toast";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 export function Toaster() {
   const { toasts, dismiss } = useToast();
@@ -63,13 +64,15 @@ function ToastCard({
           )}
         </div>
       </div>
-      <button
+      <Button
+        variant="ghost"
+        size="icon"
         onClick={onDismiss}
-        className="shrink-0 p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+        className="shrink-0 h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
         aria-label="بستن"
       >
         <X className="h-3.5 w-3.5" />
-      </button>
+      </Button>
     </div>
   );
 }

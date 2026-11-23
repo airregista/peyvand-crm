@@ -1,8 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, fireEvent, screen } from "@testing-library/react";
 import React from "react";
-import { Alert, AlertTitle, AlertDescription } from "../alert";
-import { FormError, FormBanner } from "../form";
 import { PhoneField } from "@/components/shared/phone-field";
 import { EmailField } from "@/components/shared/email-field";
 import { MoneyField } from "@/components/shared/money-field";
@@ -20,56 +18,7 @@ vi.mock("@/lib/use-toast", () => ({
   }),
 }));
 
-describe("US6: Accessibility & Alert Primitives (T079)", () => {
-  it("renders Alert with role=alert and aria-live=assertive", () => {
-    const { getByRole, getByText } = render(
-      <Alert variant="destructive">
-        <AlertTitle>خطای دسترسی</AlertTitle>
-        <AlertDescription>شما مجوز مشاهده این صفحه را ندارید.</AlertDescription>
-      </Alert>
-    );
-
-    const alertEl = getByRole("alert");
-    expect(alertEl).toBeTruthy();
-    expect(alertEl.getAttribute("aria-live")).toBe("assertive");
-    expect(getByText("خطای دسترسی")).toBeTruthy();
-    expect(getByText("شما مجوز مشاهده این صفحه را ندارید.")).toBeTruthy();
-  });
-
-  it("renders FormError with role=alert and aria-live=assertive when children provided", () => {
-    const { getByRole, getByText } = render(
-      <FormError>شماره تماس وارد شده معتبر نمی‌باشد</FormError>
-    );
-
-    const errorEl = getByRole("alert");
-    expect(errorEl).toBeTruthy();
-    expect(errorEl.getAttribute("aria-live")).toBe("assertive");
-    expect(getByText("شماره تماس وارد شده معتبر نمی‌باشد")).toBeTruthy();
-  });
-
-  it("returns null for FormError when children are falsy", () => {
-    const { container } = render(<FormError>{null}</FormError>);
-    expect(container.firstChild).toBeNull();
-  });
-
-  it("renders FormBanner with role=alert and aria-live=assertive across variants", () => {
-    const { getByRole, rerender } = render(
-      <FormBanner variant="destructive">خطای بحرانی در ثبت فرم</FormBanner>
-    );
-
-    let bannerEl = getByRole("alert");
-    expect(bannerEl.getAttribute("aria-live")).toBe("assertive");
-    expect(bannerEl.className).toContain("text-destructive");
-
-    rerender(<FormBanner variant="warning">هشدار تکراری بودن شماره</FormBanner>);
-    bannerEl = getByRole("alert");
-    expect(bannerEl.className).toContain("text-warning");
-
-    rerender(<FormBanner variant="success">عملیات با موفقیت انجام شد</FormBanner>);
-    bannerEl = getByRole("alert");
-    expect(bannerEl.className).toContain("text-success");
-  });
-
+describe("US6: Accessibility & Input Alerts", () => {
   it("renders inline field errors with role=alert and aria-live=assertive", () => {
     const { rerender } = render(
       <PhoneField

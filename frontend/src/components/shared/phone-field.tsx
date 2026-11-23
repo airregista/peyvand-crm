@@ -30,17 +30,10 @@ export function PhoneField({
   id,
   name,
 }: PhoneFieldProps): React.JSX.Element {
-  const isInvalidLengthOrPrefix =
-    value.length > 0 && (value.length !== 11 || !value.startsWith("09"));
-
-  const displayError =
-    error ||
-    (isInvalidLengthOrPrefix
-      ? "شماره باید ۱۱ رقم باشد و با ۰۹ شروع شود"
-      : undefined);
+  const displayError = error;
 
   return (
-    <div className={cn("space-y-1.5 text-right", className)}>
+    <div className={cn("space-y-1.5 text-right font-vazirmatn", className)}>
       {label && (
         <label htmlFor={id} className="text-xs font-bold text-foreground block">
           {label}
@@ -52,7 +45,8 @@ export function PhoneField({
         name={name}
         dir="ltr"
         type="tel"
-        inputMode="tel"
+        inputMode="numeric"
+        pattern="[0-9]*"
         value={value}
         onChange={(e) => onChange(normalizePhone(e.target.value))}
         onPaste={(e) => {

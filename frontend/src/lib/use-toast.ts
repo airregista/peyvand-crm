@@ -2,9 +2,9 @@
 
 import * as React from "react";
 
-export type ToastVariant = "default" | "success" | "destructive";
+type ToastVariant = "default" | "success" | "destructive";
 
-export interface ToastOptions {
+interface ToastOptions {
   title: string;
   description?: string;
   variant?: ToastVariant;
@@ -44,7 +44,7 @@ export function toast(options: ToastOptions) {
   return id;
 }
 
-export function dismissToast(id?: string) {
+function dismissToast(id?: string) {
   if (id) {
     toasts = toasts.filter((t) => t.id !== id);
   } else {

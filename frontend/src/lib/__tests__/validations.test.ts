@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { validateIranianPhone, normalizePhone, validateEmail } from "../validations";
+import { validateIranianPhone, normalizePhone, validateEmail, toAsciiDigits } from "../validations";
 import { parsePersianDigits } from "../formatters";
 
 describe("Validations & Numeral Normalization", () => {
+  it("normalizes Persian and Arabic-Indic numerals to ASCII digits", () => {
+    expect(toAsciiDigits("۰۹۱۲۳۴۵۶۷۸۹ - ٠١٢٣٤٥٦٧٨٩")).toBe("09123456789 - 0123456789");
+  });
+
   it("normalizes Persian digits to ASCII", () => {
     expect(parsePersianDigits("۱۲۳۴۵۶")).toBe("123456");
     expect(parsePersianDigits("۰۹۱۲-۳۴۵-۶۷۸۹")).toBe("09123456789");

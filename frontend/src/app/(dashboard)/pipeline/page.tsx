@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Kanban as KanbanIcon,
@@ -44,20 +46,28 @@ import {
   DealDetailSheet,
   LostReasonModal,
 } from "@/components/deals/deal-sheet";
+import { PipelineMetricsBar } from "./components/pipeline-metrics-bar";
 
 export default function PipelinePage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const searchParams = useSearchParams();
 
   const [selectedDeal, setSelectedDeal] = useState<any>(null);
   const [lostModalOpen, setLostModalOpen] = useState(false);
   const [dealToMarkLost, setDealToMarkLost] = useState<any>(null);
   const [createDealOpen, setCreateDealOpen] = useState(false);
   const [dragOverStageId, setDragOverStageId] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<string>("open");
+  // Initialize from chart deep-links per FR-010 (/pipeline?stage_id=...&status=lost&lost_reason=...)
+  const [statusFilter, setStatusFilter] = useState<string>(
+    () => (searchParams.get("status") === "lost" ? "lost" : "open")
+  );
   const [ownerFilter, setOwnerFilter] = useState<string>("all");
   const [allOwners, setAllOwners] = useState<{ id: string; name: string }[]>([]);
+
+  const stageIdParam = searchParams.get("stage_id");
+  const lostReasonParam = searchParams.get("lost_reason");
 
   const isManagerOrAdmin =
     user?.role === "admin" || user?.role === "sales_manager";
@@ -96,6 +106,21 @@ export default function PipelinePage() {
       });
     }
   }, [boardData]);
+
+  // Scroll to deep-linked stage column once the board has loaded (FR-010).
+  // scrollIntoView(inline:"center") on a nested x-scroller also scrolls the PAGE
+  // vertically; scroll the board container itself instead.
+  useEffect(() => {
+    if (!isLoading && stageIdParam && boardData?.stages) {
+      const scroller = (window as any).__boardScroller as HTMLElement | null;
+      const target = document.getElementById(`stage-col-${stageIdParam}`) as HTMLElement | null;
+      if (!scroller || !target) return;
+      // RTL: offsetLeft grows negative relative to the scroll container
+      const offset =
+        target.offsetLeft - scroller.offsetLeft - scroller.clientWidth / 2 + target.offsetWidth / 2;
+      scroller.scrollTo({ left: offset, behavior: "smooth" });
+    }
+  }, [isLoading, stageIdParam, boardData]);
 
   // Query Customers for selection
   const { data: customersData } = useQuery({
@@ -282,6 +307,20 @@ export default function PipelinePage() {
           </div>
         </div>
 
+        {/* In-Context Pipeline Metrics Bar */}
+        <PipelineMetricsBar
+          boardData={boardData}
+          onStageSelect={(stageId) => {
+            const scroller = (window as any).__boardScroller as HTMLElement | null;
+            const target = document.getElementById(`stage-col-${stageId}`) as HTMLElement | null;
+            if (scroller && target) {
+              const offset =
+                target.offsetLeft - scroller.offsetLeft - scroller.clientWidth / 2 + target.offsetWidth / 2;
+              scroller.scrollTo({ left: offset, behavior: "smooth" });
+            }
+          }}
+        />
+
         {/* Kanban Board Container */}
         {isLoading ? (
           <div className="text-center py-20 text-xs text-muted-foreground">
@@ -290,12 +329,18 @@ export default function PipelinePage() {
         ) : (
           <div
             dir="rtl"
+            ref={(el) => {
+              // expose board scroller for deep-link auto-scroll (FR-010)
+              (window as any).__boardScroller = el;
+            }}
             className="flex gap-4 overflow-x-auto pb-6 select-none snap-x snap-mandatory scroll-smooth touch-pan-x focus:outline-none"
           >
             {boardData?.stages?.map((stageCol: any, stageIdx: number) => {
               const stage = stageCol.stage;
               const deals = stageCol.deals;
               const isDropTarget = dragOverStageId === stage.id;
+              // Deep-linked stage from chart click per FR-010 — visually highlighted
+              const isDeepLinked = stageIdParam === stage.id;
 
               return (
                 <div
@@ -321,8 +366,11 @@ export default function PipelinePage() {
                   className={`w-80 shrink-0 rounded-3xl p-4 flex flex-col max-h-[calc(100vh-220px)] snap-start transition-all duration-200 ${
                     isDropTarget
                       ? "border-2 border-primary bg-primary/10 shadow-lg ring-2 ring-primary/20 scale-[1.01]"
+                      : isDeepLinked
+                      ? "border-2 border-accent bg-accent/10 ring-2 ring-accent/30"
                       : "border border-border/70 bg-muted/30"
                   }`}
+                  id={`stage-col-${stage.id}`}
                 >
                   {/* Column Header */}
                   <div className="pb-3 border-b border-border/60 space-y-1.5">

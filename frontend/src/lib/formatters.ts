@@ -2,13 +2,11 @@
 import { USD_TO_IRR_RATE, EUR_TO_IRR_RATE } from "@/lib/constants";
 
 const PERSIAN_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
-const ARABIC_DIGIT_MAP: Record<string, string> = {
-  "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4",
-  "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
-};
-const PERSIAN_DIGIT_MAP: Record<string, string> = {
+const PERSIAN_ARABIC_DIGIT_MAP: Record<string, string> = {
   "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4",
   "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9",
+  "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4",
+  "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
 };
 
 export function toPersianDigits(input: number | string | null | undefined): string {
@@ -17,15 +15,21 @@ export function toPersianDigits(input: number | string | null | undefined): stri
 }
 
 /**
+ * Authoritative utility to convert Persian and Arabic-Indic numerals to ASCII digits.
+ * Single source of truth replacing duplicate local implementations.
+ */
+export function toAsciiDigits(input: string | number | null | undefined): string {
+  if (input === null || input === undefined) return "";
+  return String(input).replace(/[۰-۹٠-٩]/g, (char) => PERSIAN_ARABIC_DIGIT_MAP[char] ?? char);
+}
+
+/**
  * Normalizes Persian and Arabic numerals to ASCII digits.
  * Strips non-digit characters except minus sign and decimal point.
  */
 export function parsePersianDigits(input: string | number | null | undefined): string {
   if (input === null || input === undefined) return "";
-  const converted = String(input)
-    .replace(/[۰-۹]/g, (d) => PERSIAN_DIGIT_MAP[d] ?? d)
-    .replace(/[٠-٩]/g, (d) => ARABIC_DIGIT_MAP[d] ?? d);
-  return converted.replace(/[^0-9.]/g, "");
+  return toAsciiDigits(input).replace(/[^0-9.]/g, "");
 }
 
 /**
@@ -79,6 +83,24 @@ export function formatMoney(
   currency: SupportedCurrency = "IRT"
 ): string {
   return formatCurrency(amountToman, currency, { showUnit: true });
+}
+
+/**
+ * Compact Persian money abbreviation for chart axes / tight labels.
+ * e.g. 3850000000 -> "۳.۸۵ م.م.ت" (میلیارد تومان), 1250000 -> "۱.۲۵ م.ت" (میلیون تومان)
+ */
+export function formatMoneyCompact(
+  amountToman: number | string | null | undefined
+): string {
+  const num = typeof amountToman === "string" ? parseFloat(parsePersianDigits(amountToman)) || 0 : Number(amountToman) || 0;
+  const abs = Math.abs(num);
+  if (abs >= 1_000_000_000) {
+    return `${toPersianDigits((num / 1_000_000_000).toFixed(2))} م.م.ت`;
+  }
+  if (abs >= 1_000_000) {
+    return `${toPersianDigits((num / 1_000_000).toFixed(2))} م.ت`;
+  }
+  return formatMoney(num);
 }
 
 /**

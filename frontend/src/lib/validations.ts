@@ -1,22 +1,11 @@
 /**
  * Validation and normalization utilities for Iranian phone numbers and emails.
  * Reference: specs/006-ui-consistency-and-polish/contracts/validation-api.md
+ * and specs/017-frontend-codebase-cleanup/contracts/constants-and-tokens-contract.md
  */
 
-const PERSIAN_ARABIC_DIGIT_MAP: Record<string, string> = {
-  "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4",
-  "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9",
-  "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4",
-  "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
-};
-
-/**
- * Normalizes input digits to standard ASCII digits.
- */
-export function toAsciiDigits(input: string | number | null | undefined): string {
-  if (input === null || input === undefined) return "";
-  return String(input).replace(/[۰-۹٠-٩]/g, (char) => PERSIAN_ARABIC_DIGIT_MAP[char] ?? char);
-}
+import { toAsciiDigits } from "@/lib/formatters";
+export { toAsciiDigits };
 
 /**
  * Cleans phone input on typing or pasting:

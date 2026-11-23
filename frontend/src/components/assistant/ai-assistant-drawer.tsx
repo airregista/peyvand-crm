@@ -3,11 +3,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import {
   Sparkles,
-  X,
   Send,
-  User as UserIcon,
   RefreshCw,
-  HelpCircle,
   Search,
   BarChart3,
   Clock,
@@ -16,6 +13,12 @@ import { apiFetch } from "@/lib/api";
 import { PeyvandLogo } from "@/components/shared/peyvand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   GenerativeActionCard,
   GenerativeLeadCardList,
@@ -96,7 +99,7 @@ export function AiAssistantDrawer({ open, onOpenChange }: { open: boolean; onOpe
 
   return (
     <>
-      {/* Floating Action Trigger Button (Constitution V trigger, wired from Shell) */}
+      {/* Floating Action Trigger Button */}
       <Button
         variant="ghost"
         size="icon"
@@ -107,145 +110,130 @@ export function AiAssistantDrawer({ open, onOpenChange }: { open: boolean; onOpe
         <Sparkles className="h-6 w-6 group-hover:rotate-12 transition-transform" />
       </Button>
 
-      {/* Assistant Drawer Overlay */}
-      {open && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-background/80 backdrop-blur-sm animate-in fade-in-0 duration-200">
-          <div
-            className="w-full max-w-md bg-card border-s border-border h-full flex flex-col shadow-2xl animate-in slide-in-from-right duration-300 font-vazirmatn text-right"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="p-4 border-b border-border flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <PeyvandLogo size="sm" variant="adaptive" className="h-8 w-8" />
-                <div>
-                  <h3 className="text-xs font-black text-foreground">
-                    دستیار هوشمند پیوند
-                  </h3>
-                  <span className="text-[10px] text-muted-foreground">
-                    LangGraph + Generative UI
-                  </span>
-                </div>
+      {/* Assistant Drawer via Sheet */}
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent side="left" className="w-full sm:max-w-md p-0 font-vazirmatn flex flex-col justify-between">
+          {/* Header */}
+          <SheetHeader className="p-4 border-b border-border flex flex-row items-center justify-between text-start">
+            <SheetTitle className="flex items-center gap-2.5">
+              <PeyvandLogo size="sm" variant="adaptive" className="h-8 w-8" />
+              <div>
+                <span className="text-xs font-black text-foreground block">
+                  دستیار هوشمند پیوند
+                </span>
+                <span className="text-[10px] text-muted-foreground font-normal block">
+                  LangGraph + Generative UI
+                </span>
               </div>
+            </SheetTitle>
+          </SheetHeader>
 
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => onOpenChange(false)}
-                className="h-11 w-11 min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted"
-                aria-label="بستن"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
+          {/* Quick Prompts Bar */}
+          <div className="p-2 border-b border-border/60 flex items-center gap-1.5 overflow-x-auto text-[10px] select-none">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleQuickPrompt("سرنخ‌های جدید را نشان بده")}
+              className="h-8 px-2.5 rounded-xl text-xs gap-1 whitespace-nowrap"
+            >
+              <Search className="h-3 w-3 text-muted-foreground" />
+              سرنخ‌های جدید
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleQuickPrompt("گزارش درآمد و پایپ‌لاین فروش")}
+              className="h-8 px-2.5 rounded-xl text-xs gap-1 whitespace-nowrap"
+            >
+              <BarChart3 className="h-3 w-3 text-muted-foreground" />
+              آمار درآمد
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleQuickPrompt("تسک پیگیری تماس با مشتری")}
+              className="h-8 px-2.5 rounded-xl text-xs gap-1 whitespace-nowrap"
+            >
+              <Clock className="h-3 w-3 text-muted-foreground" />
+              ثبت تسک
+            </Button>
+          </div>
 
-            {/* Quick Prompts Bar */}
-            <div className="p-2 border-b border-border/60 flex items-center gap-1.5 overflow-x-auto text-[10px] select-none">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleQuickPrompt("سرنخ‌های جدید را نشان بده")}
-                className="h-8 px-2.5 rounded-xl text-xs gap-1 whitespace-nowrap"
+          {/* Messages Feed */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {messages.map((msg) => (
+              <div
+                key={msg.id}
+                className={`flex gap-2 ${
+                  msg.role === "user" ? "flex-row-reverse items-start" : "flex-row items-start"
+                }`}
               >
-                <Search className="h-3 w-3 text-muted-foreground" />
-                سرنخ‌های جدید
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleQuickPrompt("گزارش درآمد و پایپ‌لاین فروش")}
-                className="h-8 px-2.5 rounded-xl text-xs gap-1 whitespace-nowrap"
-              >
-                <BarChart3 className="h-3 w-3 text-muted-foreground" />
-                آمار درآمد
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleQuickPrompt("تسک پیگیری تماس با مشتری")}
-                className="h-8 px-2.5 rounded-xl text-xs gap-1 whitespace-nowrap"
-              >
-                <Clock className="h-3 w-3 text-muted-foreground" />
-                ثبت تسک
-              </Button>
-            </div>
-
-            {/* Messages Feed */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {messages.map((msg) => (
+                {msg.role === "assistant" && (
+                  <div className="mt-1 flex-shrink-0">
+                    <PeyvandLogo size="xs" variant="icon" className="h-6 w-6 rounded-full" />
+                  </div>
+                )}
                 <div
-                  key={msg.id}
-                  className={`flex gap-2 ${
-                    msg.role === "user" ? "flex-row-reverse items-start" : "flex-row items-start"
+                  className={`max-w-[85%] rounded-3xl p-3.5 text-xs leading-relaxed ${
+                    msg.role === "user"
+                      ? "bg-primary text-primary-foreground font-bold rounded-br-sm"
+                      : "bg-muted/50 text-foreground border border-border/70 rounded-bl-sm"
                   }`}
                 >
-                  {msg.role === "assistant" && (
-                    <div className="mt-1 flex-shrink-0">
-                      <PeyvandLogo size="xs" variant="icon" className="h-6 w-6 rounded-full" />
+                  {msg.text}
+
+                  {/* Dynamic Generative UI Widgets */}
+                  {msg.widget === "LEAD_CARD" && (
+                    <div className="mt-2">
+                      <GenerativeLeadCardList data={msg.data} />
                     </div>
                   )}
-                  <div
-                    className={`max-w-[85%] rounded-3xl p-3.5 text-xs leading-relaxed ${
-                      msg.role === "user"
-                        ? "bg-primary text-primary-foreground font-bold rounded-br-sm"
-                        : "bg-muted/50 text-foreground border border-border/70 rounded-bl-sm"
-                    }`}
-                  >
-                    {msg.text}
 
-                    {/* Dynamic Generative UI Widgets */}
-                    {msg.widget === "LEAD_CARD" && (
-                      <div className="mt-2">
-                        <GenerativeLeadCardList data={msg.data} />
-                      </div>
-                    )}
+                  {msg.widget === "PIPELINE_METRIC" && (
+                    <div className="mt-2">
+                      <GenerativeMetricWidget data={msg.data} />
+                    </div>
+                  )}
 
-                    {msg.widget === "PIPELINE_METRIC" && (
-                      <div className="mt-2">
-                        <GenerativeMetricWidget data={msg.data} />
-                      </div>
-                    )}
-
-                    {msg.widget === "APPROVAL_ACTION" && (
-                      <div className="mt-2">
-                        <GenerativeActionCard data={msg.data} />
-                      </div>
-                    )}
-                  </div>
+                  {msg.widget === "APPROVAL_ACTION" && (
+                    <div className="mt-2">
+                      <GenerativeActionCard data={msg.data} />
+                    </div>
+                  )}
                 </div>
-              ))}
-              {loading && (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                  <span>دستیار در حال تحلیل و آماده‌سازی پاسخ...</span>
-                </div>
-              )}
-              <div ref={messagesEndRef} />
-            </div>
-
-            {/* Input Form */}
-            <form
-              onSubmit={handleSendMessage}
-              className="p-3 border-t border-border flex items-center gap-2"
-            >
-              <Input
-                type="text"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="سوال یا دستور خود را بنویسید..."
-                className="flex-1 h-11 rounded-2xl bg-muted/40 px-4 text-xs font-bold text-foreground"
-              />
-              <Button
-                type="submit"
-                disabled={loading || !input.trim()}
-                className="h-11 w-11 min-h-[44px] min-w-[44px] rounded-2xl bg-accent text-accent-foreground flex items-center justify-center hover:opacity-95 disabled:opacity-40 transition-opacity p-0"
-              >
-                <Send className="h-4 w-4 rotate-180" />
-              </Button>
-            </form>
+              </div>
+            ))}
+            {loading && (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                <span>دستیار در حال تحلیل و آماده‌سازی پاسخ...</span>
+              </div>
+            )}
+            <div ref={messagesEndRef} />
           </div>
-        </div>
-      )}
+
+          {/* Input Form */}
+          <form
+            onSubmit={handleSendMessage}
+            className="p-3 border-t border-border flex items-center gap-2"
+          >
+            <Input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="سوال یا دستور خود را بنویسید..."
+              className="flex-1 h-11 rounded-2xl bg-muted/40 px-4 text-xs font-bold text-foreground"
+            />
+            <Button
+              type="submit"
+              disabled={loading || !input.trim()}
+              className="h-11 w-11 min-h-[44px] min-w-[44px] rounded-2xl bg-accent text-accent-foreground flex items-center justify-center hover:opacity-95 disabled:opacity-40 transition-opacity p-0"
+            >
+              <Send className="h-4 w-4 rotate-180" />
+            </Button>
+          </form>
+        </SheetContent>
+      </Sheet>
     </>
   );
 }

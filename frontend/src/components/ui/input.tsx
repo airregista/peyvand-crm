@@ -24,32 +24,42 @@ export function toPersianDigits(input: string | number | null | undefined): stri
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, persianDigits, value, defaultValue, onChange, onInput, ...props }, ref) => {
-    // Digits are converted unless explicitly disabled (persianDigits === false)
-    // or for non-Persian fields like password, email, url, file
-    const shouldConvert =
-      persianDigits ??
-      (type !== "password" && type !== "email" && type !== "url" && type !== "file");
+    const isNumberType = type === "number";
 
-    const effectiveType = type === "number" && shouldConvert ? "text" : type;
-    const effectiveInputMode =
-      type === "number" && shouldConvert ? (props.inputMode || "numeric") : props.inputMode;
+    // For type="number", keep ASCII in e.target.value so Number(e.target.value) works.
+    // Vazirmatn ss01 in globals.css renders ASCII digits as Persian glyphs visually on screen.
+    const shouldConvertToPersianUnicode =
+      !isNumberType &&
+      (persianDigits ??
+        (type !== "password" && type !== "email" && type !== "url" && type !== "file"));
+
+    const effectiveType = isNumberType ? "text" : type;
+    const effectiveInputMode = props.inputMode || (isNumberType ? "numeric" : undefined);
 
     const displayValue =
-      shouldConvert && typeof value === "string"
+      shouldConvertToPersianUnicode && typeof value === "string"
         ? toPersianDigits(value)
-        : shouldConvert && typeof value === "number"
+        : shouldConvertToPersianUnicode && typeof value === "number"
         ? toPersianDigits(value)
         : value;
 
     const displayDefaultValue =
-      shouldConvert && typeof defaultValue === "string"
+      shouldConvertToPersianUnicode && typeof defaultValue === "string"
         ? toPersianDigits(defaultValue)
-        : shouldConvert && typeof defaultValue === "number"
+        : shouldConvertToPersianUnicode && typeof defaultValue === "number"
         ? toPersianDigits(defaultValue)
         : defaultValue;
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (shouldConvert && e.target.value) {
+      if (isNumberType && e.target.value) {
+        // Convert any Persian/Arabic digits from Persian keyboard layout to ASCII digits
+        const ascii = e.target.value
+          .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+          .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+        if (ascii !== e.target.value) {
+          e.target.value = ascii;
+        }
+      } else if (shouldConvertToPersianUnicode && e.target.value) {
         const start = e.target.selectionStart;
         const end = e.target.selectionEnd;
         const converted = toPersianDigits(e.target.value);

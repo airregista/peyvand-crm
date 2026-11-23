@@ -14,6 +14,7 @@ import {
   Link as LinkIcon,
 } from "lucide-react";
 import { apiFetch, getApiErrorMessage } from "@/lib/api";
+import { PIPELINE_CUSTOMERS_PAGE_SIZE } from "@/lib/constants";
 import { toPersianDigits } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +45,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ShamsiDatePicker } from "./shamsi-date-picker";
+import { TimePicker } from "@/components/ui/time-picker";
 import { useToast } from "@/lib/use-toast";
 
 interface ActivityDialogProps {
@@ -81,7 +83,7 @@ export function ActivityDialog({
   // Queries for linkable entities
   const { data: customersData } = useQuery({
     queryKey: ["customers-link-list"],
-    queryFn: () => apiFetch<any>("/customers?page=1&page_size=50"),
+    queryFn: () => apiFetch<any>(`/customers?page=1&page_size=${PIPELINE_CUSTOMERS_PAGE_SIZE}`),
     enabled: open && entityType === "customer",
   });
 
@@ -93,7 +95,7 @@ export function ActivityDialog({
 
   const { data: leadsData } = useQuery({
     queryKey: ["leads-link-list"],
-    queryFn: () => apiFetch<any>("/leads?page=1&page_size=50"),
+    queryFn: () => apiFetch<any>(`/leads?page=1&page_size=${PIPELINE_CUSTOMERS_PAGE_SIZE}`),
     enabled: open && entityType === "lead",
   });
 
@@ -273,15 +275,10 @@ export function ActivityDialog({
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-foreground">ساعت انجام</label>
-                <div className="relative">
-                  <Clock className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                  <Input
-                    type="time"
-                    value={dueTime}
-                    onChange={(e) => setDueTime(e.target.value)}
-                    className="ps-9 text-xs"
-                  />
-                </div>
+                <TimePicker
+                  value={dueTime}
+                  onChange={setDueTime}
+                />
               </div>
             </div>
 

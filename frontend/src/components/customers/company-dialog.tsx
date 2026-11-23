@@ -5,6 +5,7 @@ import { apiFetch, getApiErrorMessage } from "@/lib/api";
 import { toPersianDigits, parsePersianDigits } from "@/lib/formatters";
 import { validateIranianPhone } from "@/lib/validations";
 import { useToast } from "@/lib/use-toast";
+import { PhoneField } from "@/components/shared/phone-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -179,22 +180,16 @@ export function CompanyDialog({
             />
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">شماره تماس رسمی</label>
-            <Input
-              value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
-                if (phoneError) setPhoneError(null);
-              }}
-              placeholder="۰۲۱۸۸۹۹۰۰۱۱"
-              dir="ltr"
-              className={`text-start ${phoneError ? "border-destructive focus-visible:ring-destructive" : ""}`}
-            />
-            {phoneError && (
-              <p className="text-[11px] font-bold text-destructive">{phoneError}</p>
-            )}
-          </div>
+          <PhoneField
+            value={phone}
+            onChange={(val) => {
+              setPhone(val);
+              if (phoneError) setPhoneError(null);
+            }}
+            label="شماره تماس رسمی"
+            error={phoneError || undefined}
+            placeholder="۰۲۱۸۸۹۹۰۰۱۱"
+          />
 
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-foreground">وب‌سایت</label>

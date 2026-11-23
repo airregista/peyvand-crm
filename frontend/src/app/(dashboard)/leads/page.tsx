@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   UserPlus,
@@ -16,6 +17,7 @@ import {
   Sparkles,
   Download,
   Upload,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, downloadBlob } from "@/lib/api";
@@ -51,15 +53,20 @@ import { LeadConvertDialog } from "@/components/leads/lead-convert-dialog";
 import { LeadDetailSheet } from "@/components/leads/lead-detail-sheet";
 import { LeadRejectDialog } from "@/components/leads/lead-reject-dialog";
 import { CsvImportDialog } from "@/components/shared/csv-import-dialog";
+import { LeadsMetricsBar } from "./components/leads-metrics-bar";
 
 export default function LeadsPage() {
   const router = useRouter();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const searchParams = useSearchParams();
+  // Deep-link from reporting charts per FR-010 (/leads?source=...)
+  const sourceParam = searchParams.get("source") || "";
 
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [priorityFilter, setPriorityFilter] = useState<string>("");
+  const [sourceFilter, setSourceFilter] = useState<string>(sourceParam);
   const {
     page,
     setPage,
@@ -71,7 +78,13 @@ export default function LeadsPage() {
   } = useListQuery<LeadResponse>("/leads", {
     status: statusFilter || undefined,
     priority: priorityFilter || undefined,
+    source: sourceFilter || undefined,
   });
+
+  // Re-apply filter when the deep-link query param changes (FR-010)
+  useEffect(() => {
+    setSourceFilter(sourceParam);
+  }, [sourceParam]);
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [convertModalOpen, setConvertModalOpen] = useState(false);
@@ -322,8 +335,33 @@ export default function LeadsPage() {
                 </SelectGroup>
               </SelectContent>
             </Select>
+
+            {/* Source filter — also fed by /leads?source=... deep-links from reporting charts (FR-010) */}
+            {sourceFilter && (
+              <Badge
+                variant="accent"
+                className="gap-1 text-[11px] font-bold cursor-pointer inline-flex items-center"
+                onClick={() => {
+                  setSourceFilter("");
+                  setPage(1);
+                }}
+              >
+                <span>منبع: {sourceFilter}</span>
+                <X className="h-3 w-3 shrink-0" />
+              </Badge>
+            )}
           </div>
         </div>
+
+        {/* In-Context Leads Metrics Bar */}
+        <LeadsMetricsBar
+          leads={leadsData?.items}
+          totalLeadsCount={leadsData?.total}
+          onStatusSelect={(status) => {
+            setStatusFilter(status === statusFilter ? "" : status);
+            setPage(1);
+          }}
+        />
 
         {/* Leads Grid */}
         {isLoading ? (
