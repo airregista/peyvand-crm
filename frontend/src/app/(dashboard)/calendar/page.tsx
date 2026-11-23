@@ -21,9 +21,8 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api";
 import { dateKey, jalaliDayInfo, jalaliDayLabel, toPersianDigits } from "@/lib/formatters";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
@@ -66,7 +65,15 @@ export default function CalendarPage() {
     year: "numeric",
   }).format(new Date());
 
-  const weekDays = ["شنبه", "۱شنبه", "۲شنبه", "۳شنبه", "۴شنبه", "۵شنبه", "جمعه"];
+  const weekDays = [
+    { full: "شنبه", medium: "شنبه", short: "ش", isWeekend: false },
+    { full: "یک‌شنبه", medium: "۱شنبه", short: "۱ش", isWeekend: false },
+    { full: "دوشنبه", medium: "۲شنبه", short: "۲ش", isWeekend: false },
+    { full: "سه‌شنبه", medium: "۳شنبه", short: "۳ش", isWeekend: false },
+    { full: "چهارشنبه", medium: "۴شنبه", short: "۴ش", isWeekend: false },
+    { full: "پنج‌شنبه", medium: "۵شنبه", short: "۵ش", isWeekend: false },
+    { full: "جمعه", medium: "جمعه", short: "ج", isWeekend: true },
+  ];
 
   // Real Jalali month grid: walk back to the 1st of the current Persian month,
   // forward to the month end, pad to the Saturday-aligned weekday grid.
@@ -271,100 +278,130 @@ export default function CalendarPage() {
             </Button>
           </div>
         ) : viewMode === "grid" ? (
-          <div className="space-y-3">
-            {/* Jalali Weekday Headers */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-              {weekDays.map((dayName) => (
-                <div
-                  key={dayName}
-                  className="py-2 text-center text-xs font-black text-muted-foreground bg-muted/40 rounded-xl"
-                >
-                  {dayName}
-                </div>
-              ))}
-            </div>
-
-            {/* Jalali Days Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
-              {grid.cells.map((cell, idx) => {
-                if (!cell) {
-                  return <div key={`pad-${idx}`} className="min-h-[120px] rounded-2xl bg-muted/10 border border-transparent" />;
-                }
-                const key = dateKey(cell);
-                const dayActivities = activitiesByDay.get(key) ?? [];
-                const isToday = dateKey(grid.today) === key;
-                const dayNum = jalaliDayInfo(cell).day;
-
-                return (
+          <div className="overflow-x-auto pb-4">
+            <div className="min-w-[700px] lg:min-w-0 space-y-2.5">
+              {/* Jalali Weekday Headers */}
+              <div className="grid grid-cols-7 gap-2">
+                {weekDays.map((day, idx) => (
                   <div
-                    key={key}
-                    className={`min-h-[120px] p-3 rounded-2xl border flex flex-col justify-between transition-all ${
-                      isToday
-                        ? "bg-card border-primary/60 shadow-sm"
-                        : dayActivities.length > 0
-                        ? "bg-card border-border/80 shadow-xs hover:border-primary/50"
-                        : "bg-muted/20 border-border/40"
-                    }`}
+                    key={idx}
+                    className={cn(
+                      "py-2 text-center text-xs font-black rounded-xl select-none",
+                      day.isWeekend
+                        ? "bg-destructive/10 text-destructive border border-destructive/20 font-black"
+                        : "bg-muted/40 text-muted-foreground border border-transparent"
+                    )}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className={`text-xs font-black px-2 py-0.5 rounded-lg ${
-                        isToday ? "text-primary-foreground bg-primary" : "text-foreground bg-muted/50"
-                      }`}>
-                        {toPersianDigits(dayNum)}
-                      </span>
-                      {dayActivities.length > 0 && (
-                        <span className="text-[10px] font-black text-primary bg-primary/10 px-1.5 py-0.5 rounded-md">
-                          {toPersianDigits(dayActivities.length)} برنامه
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5 my-2 flex-1 overflow-y-auto max-h-24">
-                      {dayActivities.slice(0, 3).map((act: any) => {
-                        const meta =
-                          activityTypeMeta[act.type] || activityTypeMeta.task;
-                        return (
-                          <div
-                            key={act.id}
-                            onClick={() => {
-                              setSelectedActivity(act);
-                              setActivityDialogOpen(true);
-                            }}
-                            className={`p-1.5 rounded-lg text-[10px] flex items-center justify-between cursor-pointer truncate transition-colors ${
-                              act.is_done
-                                ? "bg-muted text-muted-foreground line-through"
-                                : `${meta.color} font-bold hover:opacity-90`
-                            }`}
-                            title={act.title}
-                          >
-                            <span className="truncate">{act.title}</span>
-                            <span className="font-mono text-[9px] opacity-80 ms-1 shrink-0">
-                              {formatPersianTime(act.due_date)}
-                            </span>
-                          </div>
-                        );
-                      })}
-                      {dayActivities.length > 3 && (
-                        <div className="text-[10px] text-muted-foreground font-black text-center">
-                          +{toPersianDigits(dayActivities.length - 3)} مورد دیگر
-                        </div>
-                      )}
-                    </div>
-
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setSelectedActivity(null);
-                        setActivityDialogOpen(true);
-                      }}
-                      className="h-auto px-2 py-0.5 text-[10px] text-muted-foreground hover:text-foreground rounded hover:bg-muted/50"
-                    >
-                      + افزودن
-                    </Button>
+                    <span className="hidden xl:inline">{day.full}</span>
+                    <span className="hidden sm:inline xl:hidden">{day.medium}</span>
+                    <span className="inline sm:hidden">{day.short}</span>
                   </div>
-                );
-              })}
+                ))}
+              </div>
+
+              {/* Jalali Days Grid */}
+              <div className="grid grid-cols-7 gap-2.5">
+                {grid.cells.map((cell, idx) => {
+                  if (!cell) {
+                    return (
+                      <div
+                        key={`pad-${idx}`}
+                        className="min-h-[125px] rounded-2xl bg-muted/10 border border-transparent"
+                      />
+                    );
+                  }
+                  const key = dateKey(cell);
+                  const dayActivities = activitiesByDay.get(key) ?? [];
+                  const isToday = dateKey(grid.today) === key;
+                  const dayNum = jalaliDayInfo(cell).day;
+
+                  return (
+                    <div
+                      key={key}
+                      className={cn(
+                        "min-h-[125px] p-2.5 rounded-2xl border flex flex-col justify-between transition-all",
+                        isToday
+                          ? "bg-card border-primary/60 shadow-sm ring-1 ring-primary/30"
+                          : dayActivities.length > 0
+                          ? "bg-card border-border/80 shadow-2xs hover:border-primary/50"
+                          : "bg-muted/20 border-border/40"
+                      )}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span
+                          className={cn(
+                            "text-xs font-black px-2 py-0.5 rounded-lg font-vazirmatn",
+                            isToday
+                              ? "text-primary-foreground bg-primary"
+                              : "text-foreground bg-muted/50"
+                          )}
+                        >
+                          {toPersianDigits(dayNum)}
+                        </span>
+                        {dayActivities.length > 0 && (
+                          <span className="text-[10px] font-black text-primary bg-primary/10 px-1.5 py-0.5 rounded-md font-vazirmatn">
+                            {toPersianDigits(dayActivities.length)} برنامه
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5 my-2 flex-1 overflow-y-auto max-h-28 pe-0.5">
+                        {dayActivities.slice(0, 3).map((act: any) => {
+                          const meta =
+                            activityTypeMeta[act.type] || activityTypeMeta.task;
+                          return (
+                            <div
+                              key={act.id}
+                              onClick={() => {
+                                setSelectedActivity(act);
+                                setActivityDialogOpen(true);
+                              }}
+                              className={cn(
+                                "p-1.5 rounded-lg text-[10px] flex flex-col gap-0.5 cursor-pointer transition-all border text-start shadow-2xs hover:shadow-xs",
+                                act.is_done
+                                  ? "bg-muted/70 text-muted-foreground border-border/40 line-through opacity-75"
+                                  : `${meta.color} border-current/15 hover:scale-[1.01]`
+                              )}
+                              title={`${act.title} - ${formatPersianTime(act.due_date)}`}
+                            >
+                              <div className="flex items-center justify-between gap-1 text-[9px] font-bold">
+                                <span className="font-vazirmatn opacity-90 tracking-tight">
+                                  {formatPersianTime(act.due_date)}
+                                </span>
+                                {meta.label && (
+                                  <span className="text-[8px] opacity-75 font-normal">
+                                    {meta.label}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="font-vazirmatn font-bold text-[10px] line-clamp-2 leading-tight break-words text-start">
+                                {act.title}
+                              </span>
+                            </div>
+                          );
+                        })}
+                        {dayActivities.length > 3 && (
+                          <div className="text-[10px] text-muted-foreground font-black text-center font-vazirmatn">
+                            +{toPersianDigits(dayActivities.length - 3)} مورد دیگر
+                          </div>
+                        )}
+                      </div>
+
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedActivity(null);
+                          setActivityDialogOpen(true);
+                        }}
+                        className="h-auto px-2 py-0.5 text-[10px] text-muted-foreground hover:text-foreground rounded hover:bg-muted/50 w-full justify-center"
+                      >
+                        + افزودن
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         ) : (

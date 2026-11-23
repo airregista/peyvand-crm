@@ -192,6 +192,9 @@ class LeadService:
             ) from exc
         await self.db.refresh(lead)
 
+        from app.services.reporting_service import invalidate_reporting_cache
+        await invalidate_reporting_cache(scope="leads")
+
         try:
             from app.services.automation_service import AutomationEngine
             lead_data = {
@@ -246,6 +249,12 @@ class LeadService:
 
         await self.db.commit()
         await self.db.refresh(lead)
+
+        from app.services.reporting_service import invalidate_reporting_cache
+        await invalidate_reporting_cache(scope="leads")
+
+        from app.services.reporting_service import invalidate_reporting_cache
+        await invalidate_reporting_cache(scope="leads")
 
         loaded_res = await self.db.execute(
             select(Lead).where(Lead.id == lead.id).options(selectinload(Lead.assigned_to))
@@ -334,7 +343,7 @@ class LeadService:
 
         # KPI cache: conversion changes customer/lead counts (guard is inside)
         from app.services.reporting_service import invalidate_reporting_cache
-        await invalidate_reporting_cache()
+        await invalidate_reporting_cache(scope="leads")
 
         assigned_name = current_user.full_name
         if customer.owner_id:
@@ -389,6 +398,12 @@ class LeadService:
 
         await self.db.commit()
         await self.db.refresh(lead)
+
+        from app.services.reporting_service import invalidate_reporting_cache
+        await invalidate_reporting_cache(scope="leads")
+
+        from app.services.reporting_service import invalidate_reporting_cache
+        await invalidate_reporting_cache(scope="leads")
 
         loaded_res = await self.db.execute(
             select(Lead).where(Lead.id == lead.id).options(selectinload(Lead.assigned_to))

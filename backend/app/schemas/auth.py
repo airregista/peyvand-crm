@@ -46,6 +46,7 @@ class UserResponse(BaseModel):
     email: str | None = None
     role: str
     is_active: bool
+    monthly_quota: Optional[float] = Field(None, gt=0, le=1_000_000_000_000, description="سهمیه ماهانه فروش به تومان")
 
 
 class TokenResponse(BaseModel):
@@ -66,3 +67,4 @@ class UserApprovalRequest(BaseModel):
 class UserUpdateRequest(BaseModel):
     role: Optional[UserRole] = Field(None, description="نقش جدید کاربر")
     is_active: Optional[bool] = Field(None, description="وضعیت فعال/غیرفعال بودن حساب")
+    monthly_quota: Optional[float] = Field(None, gt=0, le=1_000_000_000_000, description="سهمیه ماهانه فروش به تومان")

@@ -20,6 +20,7 @@ from app.api.attachments import router as attachments_router
 from app.api.trash import router as trash_router
 from app.api.automations import router as automations_router
 from app.api.ai_agent import router as ai_router
+from app.api.system_settings import router as system_settings_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -127,6 +128,7 @@ app.include_router(attachments_router, prefix="/api/v1")
 app.include_router(trash_router, prefix="/api/v1")
 app.include_router(automations_router, prefix="/api/v1")
 app.include_router(ai_router, prefix="/api/v1")
+app.include_router(system_settings_router, prefix="/api/v1")
 
 
 @app.get("/health", tags=["Health"])

@@ -102,6 +102,12 @@ async def create_activity(
     await db.commit()
     await db.refresh(activity)
 
+    try:
+        from app.services.reporting_service import publish_reporting_event
+        await publish_reporting_event(scope="activities")
+    except Exception:
+        pass
+
     # Fire automation event (pattern: customer_service.create_customer)
     # One failed automation dispatch never breaks the triggering request
     try:
@@ -147,6 +153,12 @@ async def update_activity(
     await db.commit()
     await db.refresh(activity)
 
+    try:
+        from app.services.reporting_service import publish_reporting_event
+        await publish_reporting_event(scope="activities")
+    except Exception:
+        pass
+
     # Fire automation event on done-toggle (pattern: customer_service.create_customer)
     if update_data.get("is_done") is True:
         try:
@@ -186,4 +198,10 @@ async def delete_activity(
 
     activity.deleted_at = func.now()
     await db.commit()
+
+    try:
+        from app.services.reporting_service import publish_reporting_event
+        await publish_reporting_event(scope="activities")
+    except Exception:
+        pass
     return None

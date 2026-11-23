@@ -33,6 +33,7 @@ class UserService:
                 email=u.email,
                 role=u.role.value if isinstance(u.role, UserRole) else str(u.role),
                 is_active=u.is_active,
+                monthly_quota=float(u.monthly_quota) if u.monthly_quota is not None else None,
             )
             for u in users
         ]
@@ -65,6 +66,8 @@ class UserService:
             user.role = payload.role
         if payload.is_active is not None:
             user.is_active = payload.is_active
+        if payload.monthly_quota is not None:
+            user.monthly_quota = payload.monthly_quota
 
         await self.db.commit()
         await self.db.refresh(user)
@@ -76,4 +79,5 @@ class UserService:
             email=user.email,
             role=user.role.value if isinstance(user.role, UserRole) else str(user.role),
             is_active=user.is_active,
+            monthly_quota=float(user.monthly_quota) if user.monthly_quota is not None else None,
         )

@@ -77,6 +77,9 @@ describe("ReportingPage (T073-T077)", () => {
     mockApiFetch.mockImplementation((url: string) => {
       if (url.includes("/reporting/kpi")) return Promise.resolve(mockKpiData);
       if (url.includes("/reporting/agent-performance")) return Promise.resolve(mockLeaderboard);
+      if (url.includes("/reporting/funnel")) return Promise.resolve({ stages: [] });
+      if (url.includes("/reporting/lost-reasons")) return Promise.resolve([]);
+      if (url.includes("/reporting/lead-sources")) return Promise.resolve([]);
       return Promise.resolve({});
     });
 
@@ -88,15 +91,13 @@ describe("ReportingPage (T073-T077)", () => {
     expect(screen.getByText("پنهان‌سازی کارشناسان بدون عملکرد")).toBeTruthy();
 
     await waitFor(() => {
-      expect(screen.getByText("امیرحسین رضایی")).toBeTruthy();
+      expect(screen.getAllByText("امیرحسین رضایی").length).toBeGreaterThan(0);
       expect(screen.getByText("روند درآمد فروش محقق‌شده ماهانه")).toBeTruthy();
+      expect(screen.getByLabelText("نمودار روند فروش ماهانه")).toBeTruthy();
+      expect(screen.getByText("شهریور")).toBeTruthy();
+      expect(screen.getByText("مهر")).toBeTruthy();
+      expect(screen.getByText("آبان")).toBeTruthy();
     });
-
-    // Check SVG chart elements
-    expect(screen.getByLabelText("نمودار روند فروش ماهانه")).toBeTruthy();
-    expect(screen.getByText("شهریور")).toBeTruthy();
-    expect(screen.getByText("مهر")).toBeTruthy();
-    expect(screen.getByText("آبان")).toBeTruthy();
   });
 
   it("triggers CSV export download", async () => {

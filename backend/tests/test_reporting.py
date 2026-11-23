@@ -82,10 +82,11 @@ async def test_manager_kpis_date_range_and_monthly_trend(monkeypatch):
     assert res["date_range"]["from_date"] == from_date.isoformat()
     assert res["date_range"]["to_date"] == to_date.isoformat()
     assert "monthly_trend" in res
-    assert len(res["monthly_trend"]) == 6
+    # FR-009: with an explicit range the trend series covers the range months (Nov 2026 → 1 month)
+    assert len(res["monthly_trend"]) == 1
     # Period should be formatted as YYYY-MM
     assert res["monthly_trend"][-1]["period"] == "2026-11"
-    assert res["monthly_trend"][-1]["label"] == "آبان"
+    assert res["monthly_trend"][-1]["label"] == "2026-11"
 
 
 @pytest.mark.asyncio

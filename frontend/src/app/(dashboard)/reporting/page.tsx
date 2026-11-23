@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   BarChart3,
@@ -12,7 +13,10 @@ import {
   Calendar,
   Trophy,
   Filter,
-  FileSpreadsheet,
+  Kanban,
+  Target,
+  UserPlus,
+  AlertTriangle,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, downloadBlob } from "@/lib/api";
@@ -37,27 +41,43 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ShamsiDatePicker } from "@/components/calendar/shamsi-date-picker";
 import { PeyvandLogo } from "@/components/shared/peyvand-logo";
 import { AccessRestrictedView } from "@/components/shared/access-restricted-view";
 import { useToast } from "@/lib/use-toast";
+import { useReportingStream } from "@/hooks/use-reporting-stream";
+import { ChartCard } from "@/components/charts/chart-card";
+import { FunnelChart, FunnelStage } from "@/components/charts/funnel-chart";
+import { BarChart, BarChartItem } from "@/components/charts/bar-chart";
+import { DonutChart, DonutSlice } from "@/components/charts/donut-chart";
+import { TrendAreaChart, TrendDataPoint } from "@/components/charts/trend-area-chart";
+import { EditUserQuotaDialog as EditUserQuotaModal } from "@/components/analytics/edit-user-quota-dialog";
 
 export default function ReportingPage() {
+  const router = useRouter();
   const { user } = useAuth();
   const { toast } = useToast();
+
+  // Mount real-time SSE stream hook
+  useReportingStream();
 
   const isManagerOrAdmin =
     user?.role === "admin" || user?.role === "sales_manager";
 
-  // Filter states (T073, T074)
+  // Filter states
   const [dateRangePreset, setDateRangePreset] = useState<string>("all");
   const [customFromDate, setCustomFromDate] = useState<Date | null>(null);
   const [customToDate, setCustomToDate] = useState<Date | null>(null);
   const [hideZeroActivity, setHideZeroActivity] = useState<boolean>(false);
   const [downloadingCsv, setDownloadingCsv] = useState<boolean>(false);
 
-  // SVG Chart interactive point state
-  const [hoveredPoint, setHoveredPoint] = useState<any | null>(null);
+  // Selected agent for quota modal
+  const [selectedAgentForQuota, setSelectedAgentForQuota] = useState<{
+    id: string;
+    name: string;
+    quota?: number | null;
+  } | null>(null);
 
   const { fromDateStr, toDateStr } = useMemo(() => {
     const now = new Date();
@@ -83,22 +103,22 @@ export default function ReportingPage() {
     return { fromDateStr: undefined, toDateStr: undefined };
   }, [dateRangePreset, customFromDate, customToDate]);
 
+  const buildQueryUrl = (base: string) => {
+    const params = new URLSearchParams();
+    if (fromDateStr) params.append("from_date", fromDateStr);
+    if (toDateStr) params.append("to_date", toDateStr);
+    const qs = params.toString();
+    return qs ? `${base}?${qs}` : base;
+  };
+
   // Queries
-  const { data: kpiData, isLoading: loadingKpi } = useQuery({
+  const { data: kpiData } = useQuery({
     queryKey: ["reporting-kpi", fromDateStr, toDateStr],
-    queryFn: () => {
-      let url = "/reporting/kpi";
-      const params = new URLSearchParams();
-      if (fromDateStr) params.append("from_date", fromDateStr);
-      if (toDateStr) params.append("to_date", toDateStr);
-      const qs = params.toString();
-      if (qs) url += `?${qs}`;
-      return apiFetch<any>(url);
-    },
+    queryFn: () => apiFetch<any>(buildQueryUrl("/reporting/kpi")),
     enabled: isManagerOrAdmin,
   });
 
-  const { data: leaderboard, isLoading: loadingLeaderboard } = useQuery({
+  const { data: leaderboard = [], isLoading: loadingLeaderboard } = useQuery<any[]>({
     queryKey: ["reporting-leaderboard", fromDateStr, toDateStr, hideZeroActivity],
     queryFn: () => {
       let url = "/reporting/agent-performance";
@@ -113,6 +133,28 @@ export default function ReportingPage() {
     enabled: isManagerOrAdmin,
   });
 
+  const { data: funnelData } = useQuery<{ stages: FunnelStage[] }>({
+    queryKey: ["reporting-funnel", fromDateStr, toDateStr],
+    queryFn: () => apiFetch<any>(buildQueryUrl("/reporting/funnel")),
+    enabled: isManagerOrAdmin,
+  });
+
+  const { data: lostReasons = [] } = useQuery<
+    { reason: string; count: number; total_lost_value: number; percentage: number }[]
+  >({
+    queryKey: ["reporting-lost-reasons", fromDateStr, toDateStr],
+    queryFn: () => apiFetch<any[]>(buildQueryUrl("/reporting/lost-reasons")),
+    enabled: isManagerOrAdmin,
+  });
+
+  const { data: leadSources = [] } = useQuery<
+    { source: string; total_leads: number; converted_leads: number; conversion_rate_percentage: number }[]
+  >({
+    queryKey: ["reporting-lead-sources", fromDateStr, toDateStr],
+    queryFn: () => apiFetch<any[]>(buildQueryUrl("/reporting/lead-sources")),
+    enabled: isManagerOrAdmin,
+  });
+
   if (!isManagerOrAdmin) {
     return (
       <AccessRestrictedView description="مشاهده آمار جامع فروش شرکت، درآمد کل و رتبه‌بندی عملکرد تیم فروش، منحصراً در اختیار مدیر فروش و مدیر سیستم است." />
@@ -122,14 +164,7 @@ export default function ReportingPage() {
   const handleExportCsv = async () => {
     setDownloadingCsv(true);
     try {
-      let url = "/reporting/export";
-      const params = new URLSearchParams();
-      if (fromDateStr) params.append("from_date", fromDateStr);
-      if (toDateStr) params.append("to_date", toDateStr);
-      const qs = params.toString();
-      if (qs) url += `?${qs}`;
-
-      await downloadBlob(url, "peyvand_performance_report.csv");
+      await downloadBlob(buildQueryUrl("/reporting/export"), "peyvand_performance_report.csv");
       toast({
         title: "فایل خروجی با موفقیت دانلود شد",
         description: "گزارش عملکرد کارشناسان با فرمت CSV ذخیره گردید.",
@@ -152,46 +187,45 @@ export default function ReportingPage() {
 
   const monthlyTrend: any[] = kpiData?.monthly_trend ?? [];
 
-  // SVG Chart Geometry
-  const chartWidth = 600;
-  const chartHeight = 220;
-  const padLeft = 60;
-  const padRight = 30;
-  const padTop = 30;
-  const padBottom = 40;
-  const innerW = chartWidth - padLeft - padRight;
-  const innerH = chartHeight - padTop - padBottom;
+  // Transform monthly trend for TrendAreaChart
+  const trendPoints: TrendDataPoint[] = monthlyTrend.map((m) => ({
+    label: m.label || m.period,
+    value: Number(m.won_revenue) || 0,
+    formattedValue: formatMoney(m.won_revenue),
+    rawDate: m.period,
+  }));
 
-  const maxRevenue = Math.max(
-    ...(monthlyTrend.map((m) => Number(m.won_revenue) || 0)),
-    1000000
-  );
+  // Transform lost reasons for DonutChart
+  const lostReasonSlices: DonutSlice[] = (Array.isArray(lostReasons) ? lostReasons : []).map((lr, idx) => ({
+    id: `lost-${idx}`,
+    label: lr.reason,
+    value: lr.count,
+    formattedValue: `${toPersianDigits(lr.count)} معامله (${formatMoney(lr.total_lost_value)})`,
+    percentage: lr.percentage,
+  }));
 
-  const points = monthlyTrend.map((m, idx) => {
-    const x =
-      padLeft + (monthlyTrend.length === 1 ? innerW / 2 : (idx / (monthlyTrend.length - 1)) * innerW);
-    const rev = Number(m.won_revenue) || 0;
-    const y = padTop + innerH - (rev / maxRevenue) * innerH;
-    return { x, y, ...m };
-  });
+  // Transform lead sources for DonutChart
+  const leadSourceSlices: DonutSlice[] = (Array.isArray(leadSources) ? leadSources : []).map((ls, idx) => ({
+    id: `source-${idx}`,
+    label: ls.source,
+    value: ls.total_leads,
+    formattedValue: `${toPersianDigits(ls.total_leads)} سرنخ (${toPersianDigits(ls.conversion_rate_percentage)}٪ تبدیل)`,
+    percentage: ls.conversion_rate_percentage,
+  }));
 
-  const lineD =
-    points.length === 0
-      ? ""
-      : points.length === 1
-      ? `M ${points[0].x - 40} ${points[0].y} L ${points[0].x + 40} ${points[0].y}`
-      : points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
-
-  const areaD =
-    points.length <= 1
-      ? ""
-      : `${lineD} L ${points[points.length - 1].x} ${padTop + innerH} L ${points[0].x} ${
-          padTop + innerH
-        } Z`;
+  // Transform leaderboard for BarChart
+  const teamBarItems: BarChartItem[] = (Array.isArray(leaderboard) ? leaderboard : []).map((ag: any) => ({
+    id: ag.agent_id,
+    label: ag.full_name,
+    value: ag.won_revenue || 0,
+    secondaryValue: ag.completed_activities_count,
+    targetValue: ag.monthly_quota,
+    formattedValue: formatMoney(ag.won_revenue || 0),
+  }));
 
   return (
-    <div className="space-y-6 font-vazirmatn text-start">
-      {/* Print-Only Header per Spec 010 FR-010 */}
+    <div className="space-y-6 font-vazirmatn text-start select-none">
+      {/* Print-Only Header per Spec */}
       <div className="hidden print:flex items-end justify-between border-b border-black pb-4 mb-6">
         <PeyvandLogo variant="mono-black" showWordmark size="xl" />
         <div className="text-left text-[10px] text-muted-foreground">
@@ -200,7 +234,7 @@ export default function ReportingPage() {
         </div>
       </div>
 
-      {/* Page Header with Print & CSV Buttons (T075) */}
+      {/* Page Header with Print & CSV Buttons */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-black text-foreground tracking-tight flex items-center gap-2">
@@ -240,7 +274,7 @@ export default function ReportingPage() {
         </div>
       </div>
 
-      {/* Date Range & Performance Filter Bar (T073, T074) */}
+      {/* Date Range & Performance Filter Bar */}
       <Card className="p-4 border-border bg-card print:hidden">
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
@@ -303,7 +337,7 @@ export default function ReportingPage() {
         </div>
       </Card>
 
-      {/* KPI Cards Grid with Thousands Separators (T077) */}
+      {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-5 border-border bg-card space-y-2">
           <div className="flex items-center justify-between text-muted-foreground">
@@ -366,211 +400,250 @@ export default function ReportingPage() {
         </Card>
       </div>
 
-      {/* Monthly Sales Trend Chart wrapped in Card (T076) */}
-      <Card className="p-6 border-border bg-card space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-black text-foreground">
-              روند درآمد فروش محقق‌شده ماهانه
-            </h2>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              نمودار روند معاملات برنده بر اساس ماه‌های سال
-            </p>
-          </div>
-          <Badge variant="outline" className="text-xs font-bold">
-            {toPersianDigits(monthlyTrend.length)} دوره ماهانه
-          </Badge>
-        </div>
+      {/* Multi-Tab Analytics Center */}
+      <Tabs defaultValue="pipeline" className="space-y-6">
+        <TabsList className="grid grid-cols-3 max-w-xl">
+          <TabsTrigger value="pipeline">تحلیل کاریز و فروش</TabsTrigger>
+          <TabsTrigger value="team">عملکرد تیم و کارشناسان</TabsTrigger>
+          <TabsTrigger value="leads">تحلیل سرنخ‌ها و بازاریابی</TabsTrigger>
+        </TabsList>
 
-        {monthlyTrend.length === 0 ? (
-          <div className="text-center py-12 text-xs text-muted-foreground border border-dashed border-border rounded-2xl">
-            داده‌ای برای نمایش روند فروش در این بازه زمانی وجود ندارد.
-          </div>
-        ) : (
-          <div className="w-full relative">
-            {/* Tooltip Overlay */}
-            {hoveredPoint && (
-              <div
-                className="absolute z-20 pointer-events-none p-2 rounded-xl bg-popover text-popover-foreground border border-border shadow-md text-xs -translate-x-1/2 -translate-y-full mb-2"
-                style={{
-                  left: `${(hoveredPoint.x / chartWidth) * 100}%`,
-                  top: `${(hoveredPoint.y / chartHeight) * 100}%`,
-                }}
-              >
-                <div className="font-extrabold">{hoveredPoint.label}</div>
-                <div className="text-primary font-black mt-0.5">
-                  {formatMoney(hoveredPoint.won_revenue)}
-                </div>
-                <div className="text-[10px] text-muted-foreground">
-                  {formatThousands(hoveredPoint.won_deals_count)} معامله موفق
-                </div>
-              </div>
-            )}
-
-            <svg
-              viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-              className="w-full h-48 sm:h-60 overflow-visible"
-              role="img"
-              aria-label="نمودار روند فروش ماهانه"
+        {/* Tab 1: Pipeline & Sales Analysis */}
+        <TabsContent value="pipeline" forceMount className="space-y-6 data-[state=inactive]:hidden">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <ChartCard
+              title="قیف فروش کاریز"
+              subtitle="تحلیل نرخ گذر و ریزش بین مراحل کاریز"
+              exportFilename="reporting-sales-funnel"
             >
-              {/* Grid Lines */}
-              {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
-                const y = padTop + innerH * (1 - ratio);
-                const val = maxRevenue * ratio;
-                return (
-                  <g key={ratio}>
-                    <line
-                      x1={padLeft}
-                      y1={y}
-                      x2={chartWidth - padRight}
-                      y2={y}
-                      stroke="currentColor"
-                      strokeDasharray="4 4"
-                      className="text-border/60"
-                      strokeWidth="1"
-                    />
-                    <text
-                      x={padLeft - 8}
-                      y={y + 4}
-                      textAnchor="start"
-                      className="text-[9px] fill-muted-foreground font-mono"
-                    >
-                      {formatThousands(Math.round(val / 1000000))}M
-                    </text>
-                  </g>
-                );
-              })}
+              <FunnelChart
+                stages={funnelData?.stages || []}
+                onStageClick={(stageId) => router.push(`/pipeline?stage_id=${stageId}`)}
+              />
+            </ChartCard>
 
-              {/* Area */}
-              {areaD && (
-                <path d={areaD} fill="currentColor" className="text-primary/10" />
-              )}
-
-              {/* Line */}
-              {lineD && (
-                <path
-                  d={lineD}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3.5"
-                  className="text-primary"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              )}
-
-              {/* Data Points */}
-              {points.map((p, idx) => (
-                <g key={idx}>
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r="5"
-                    fill="currentColor"
-                    className="text-background stroke-primary stroke-[3] cursor-pointer hover:scale-125 transition-transform"
-                    onMouseEnter={() => setHoveredPoint(p)}
-                    onMouseLeave={() => setHoveredPoint(null)}
-                    onTouchStart={() => setHoveredPoint(p)}
-                  />
-                  {/* X Axis Label */}
-                  <text
-                    x={p.x}
-                    y={chartHeight - 12}
-                    textAnchor="middle"
-                    className="text-[11px] fill-muted-foreground font-bold"
-                  >
-                    {p.label}
-                  </text>
-                </g>
-              ))}
-            </svg>
+            <ChartCard
+              title="دلایل شکست معاملات (Lost Reasons)"
+              subtitle="تفکیک علل باخت فرصت‌های فروش (کلیک برای فیلتر)"
+              exportFilename="reporting-lost-reasons"
+            >
+              <DonutChart
+                data={lostReasonSlices}
+                centerLabel="کل باخت‌ها"
+                onSliceClick={(slice) =>
+                  router.push(`/pipeline?status=lost&lost_reason=${encodeURIComponent(slice.label)}`)
+                }
+              />
+            </ChartCard>
           </div>
-        )}
-      </Card>
 
-      {/* 4-Metric Leaderboard Table (100% shadcn Table Primitives per Principle II) */}
-      <Card className="p-6 border-border bg-card space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Trophy className="h-5 w-5 text-warning" />
-            <h2 className="text-sm font-black text-foreground">
-              جدول عملکرد و لیدربورد کارشناسان فروش
-            </h2>
-          </div>
-          <span className="text-xs text-muted-foreground">
-            مرتب‌سازی بر اساس درآمد محقق شده
-          </span>
-        </div>
+          {/* Monthly Trend Area Chart */}
+          <ChartCard
+            title="روند درآمد فروش محقق‌شده ماهانه"
+            subtitle="نمودار روند معاملات برنده بر اساس ماه‌های سال"
+            exportFilename="monthly-won-trend"
+          >
+            <TrendAreaChart
+              data={trendPoints}
+              primaryLabel="درآمد محقق‌شده"
+              ariaLabel="نمودار روند فروش ماهانه"
+            />
+          </ChartCard>
+        </TabsContent>
 
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/30">
-              <TableHead className="text-start w-16">رتبه</TableHead>
-              <TableHead className="text-start">نام کارشناس فروش</TableHead>
-              <TableHead className="text-start">فروش قطعی (تومان)</TableHead>
-              <TableHead className="text-start">تعداد معامله موفق</TableHead>
-              <TableHead className="text-start">درصد موفقیت (Win Rate)</TableHead>
-              <TableHead className="text-start">فعالیت‌های تکمیل‌شده</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loadingLeaderboard ? (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-xs text-muted-foreground">
-                  در حال بارگذاری جدول عملکرد کارشناسان...
-                </TableCell>
-              </TableRow>
-            ) : leaderboard?.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-xs text-muted-foreground">
-                  هیچ کارشناسی با شرایط فیلتر انتخاب‌شده یافت نشد.
-                </TableCell>
-              </TableRow>
-            ) : (
-              leaderboard?.map((agent: any, idx: number) => {
-                const rank = idx + 1;
-                const badgeBg =
-                  rank === 1
-                    ? "bg-warning/20 text-warning"
-                    : rank === 2
-                    ? "bg-muted text-muted-foreground"
-                    : rank === 3
-                    ? "bg-warning/15 text-warning"
-                    : "bg-muted text-muted-foreground";
+        {/* Tab 2: Team Performance & Leaderboard */}
+        <TabsContent value="team" forceMount className="space-y-6 data-[state=inactive]:hidden">
+          <ChartCard
+            title="عملکرد مقایسه‌ای کارشناسان فروش"
+            subtitle="مقایسه درآمد محقق‌شده و فعالیت‌ها"
+            exportFilename="team-performance-bar"
+          >
+            <BarChart
+              data={teamBarItems}
+              primaryLabel="فروش محقق‌شده"
+              secondaryLabel="فعالیت"
+              onItemClick={(item) =>
+                setSelectedAgentForQuota({
+                  id: item.id,
+                  name: item.label,
+                  quota: item.targetValue,
+                })
+              }
+            />
+          </ChartCard>
 
-                return (
-                  <TableRow key={agent.agent_id} className="hover:bg-muted/20">
-                    <TableCell className="text-start font-bold">
-                      <span
-                        className={`h-7 w-7 rounded-xl font-black inline-flex items-center justify-center text-xs ${badgeBg}`}
-                      >
-                        {toPersianDigits(rank)}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-start font-extrabold text-foreground">
-                      {agent.full_name}
-                    </TableCell>
-                    <TableCell className="text-start font-black text-foreground">
-                      {formatMoney(agent.won_revenue)}
-                    </TableCell>
-                    <TableCell className="text-start text-muted-foreground font-bold">
-                      {formatThousands(agent.won_deals_count)} معامله
-                    </TableCell>
-                    <TableCell className="text-start">
-                      <span className="font-extrabold text-success">
-                        {toPersianDigits(agent.win_rate_percentage)}٪
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-start font-bold text-muted-foreground">
-                      {formatThousands(agent.completed_activities_count)} وظیفه
+          {/* Leaderboard Table with Quota Button */}
+          <Card className="p-6 border-border bg-card space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Trophy className="h-5 w-5 text-warning" />
+                <h2 className="text-sm font-black text-foreground">
+                  جدول عملکرد و لیدربورد کارشناسان فروش
+                </h2>
+              </div>
+              <span className="text-xs text-muted-foreground">
+                مرتب‌سازی بر اساس درآمد محقق شده
+              </span>
+            </div>
+
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/30">
+                  <TableHead className="text-start w-16">رتبه</TableHead>
+                  <TableHead className="text-start">نام کارشناس فروش</TableHead>
+                  <TableHead className="text-start">فروش قطعی (تومان)</TableHead>
+                  <TableHead className="text-start">تعداد معامله موفق</TableHead>
+                  <TableHead className="text-start">درصد موفقیت (Win Rate)</TableHead>
+                  <TableHead className="text-start">فعالیت‌های تکمیل‌شده</TableHead>
+                  <TableHead className="text-start w-32">سهمیه فروش</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loadingLeaderboard ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center py-8 text-xs text-muted-foreground">
+                      در حال بارگذاری جدول عملکرد کارشناسان...
                     </TableCell>
                   </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
-      </Card>
+                ) : !Array.isArray(leaderboard) || leaderboard.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center py-8 text-xs text-muted-foreground">
+                      هیچ کارشناسی با شرایط فیلتر انتخاب‌شده یافت نشد.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  leaderboard.map((agent: any, idx: number) => {
+                    const rank = idx + 1;
+                    const badgeBg =
+                      rank === 1
+                        ? "bg-warning/20 text-warning"
+                        : rank === 2
+                        ? "bg-muted text-muted-foreground"
+                        : rank === 3
+                        ? "bg-warning/15 text-warning"
+                        : "bg-muted text-muted-foreground";
+
+                    return (
+                      <TableRow key={agent.agent_id} className="hover:bg-muted/20">
+                        <TableCell className="text-start font-bold">
+                          <span
+                            className={`h-7 w-7 rounded-xl font-black inline-flex items-center justify-center text-xs ${badgeBg}`}
+                          >
+                            {toPersianDigits(rank)}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-start font-extrabold text-foreground">
+                          {agent.full_name}
+                        </TableCell>
+                        <TableCell className="text-start font-black text-foreground">
+                          {formatMoney(agent.won_revenue)}
+                        </TableCell>
+                        <TableCell className="text-start text-muted-foreground font-bold">
+                          {formatThousands(agent.won_deals_count)} معامله
+                        </TableCell>
+                        <TableCell className="text-start">
+                          <span className="font-extrabold text-success">
+                            {toPersianDigits(agent.win_rate_percentage)}٪
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-start font-bold text-muted-foreground">
+                          {formatThousands(agent.completed_activities_count)} وظیفه
+                        </TableCell>
+                        <TableCell className="text-start">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              setSelectedAgentForQuota({
+                                id: agent.agent_id,
+                                name: agent.full_name,
+                                quota: agent.monthly_quota,
+                              })
+                            }
+                            className="h-8 text-xs gap-1 font-bold"
+                          >
+                            <Target className="h-3.5 w-3.5 text-primary" />
+                            <span>
+                              {agent.monthly_quota ? formatMoney(agent.monthly_quota) : "تنظیم سهمیه"}
+                            </span>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </Card>
+        </TabsContent>
+
+        {/* Tab 3: Lead Sources & Marketing Analysis */}
+        <TabsContent value="leads" forceMount className="space-y-6 data-[state=inactive]:hidden">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <ChartCard
+              title="توزیع منابع ورودی سرنخ‌ها"
+              subtitle="سهم هر کانال بازاریابی از کل سرنخ‌ها"
+              exportFilename="lead-sources-donut"
+            >
+              <DonutChart
+                data={leadSourceSlices}
+                centerLabel="کل سرنخ‌ها"
+                onSliceClick={(slice) =>
+                  router.push(`/leads?source=${encodeURIComponent(slice.label)}`)
+                }
+              />
+            </ChartCard>
+
+            <Card className="p-6 border-border bg-card space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <UserPlus className="h-5 w-5 text-primary" />
+                  <h3 className="text-sm font-bold text-foreground">
+                    نرخ تبدیل سرنخ‌ها بر اساس منبع
+                  </h3>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                {!Array.isArray(leadSources) || leadSources.length === 0 ? (
+                  <div className="text-center py-8 text-xs text-muted-foreground">
+                    داده‌ای برای منابع سرنخ ثبت نشده است.
+                  </div>
+                ) : (
+                  leadSources.map((ls, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => router.push(`/leads?source=${encodeURIComponent(ls.source)}`)}
+                      className="p-3.5 rounded-2xl bg-muted/30 border border-border/50 hover:bg-muted/50 cursor-pointer transition-colors flex items-center justify-between text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <span className="font-bold text-foreground block">{ls.source}</span>
+                        <span className="text-[11px] text-muted-foreground">
+                          {toPersianDigits(ls.converted_leads)} تبدیل از {toPersianDigits(ls.total_leads)} سرنخ
+                        </span>
+                      </div>
+                      <Badge variant="accent" className="font-bold text-xs">
+                        {toPersianDigits(ls.conversion_rate_percentage)}٪ تبدیل
+                      </Badge>
+                    </div>
+                  ))
+                )}
+              </div>
+            </Card>
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      {/* Quota Modal */}
+      {selectedAgentForQuota && (
+        <EditUserQuotaModal
+          open={!!selectedAgentForQuota}
+          onOpenChange={(open) => !open && setSelectedAgentForQuota(null)}
+          userId={selectedAgentForQuota.id}
+          userName={selectedAgentForQuota.name}
+          currentQuota={selectedAgentForQuota.quota}
+        />
+      )}
     </div>
   );
 }

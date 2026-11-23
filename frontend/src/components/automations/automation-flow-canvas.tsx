@@ -4,6 +4,7 @@ import React from "react";
 import {
   Zap,
   Filter,
+  Check,
   CheckCircle2,
   MessageSquare,
   Mail,
@@ -241,8 +242,9 @@ export function AutomationFlowCanvas({ rule }: { rule: AutomationRuleData }) {
                   </div>
                 </div>
               ) : (
-                <p className="text-[11px] text-success font-bold mt-1">
-                  ✓ بدون شرط اضافه (اجرای خودکار برای تمامی رخدادهای این رویداد)
+                <p className="text-[11px] text-success font-bold mt-1 flex items-center gap-1">
+                  <Check className="h-3.5 w-3.5 shrink-0" />
+                  <span>بدون شرط اضافه (اجرای خودکار برای تمامی رخدادهای این رویداد)</span>
                 </p>
               )}
             </div>

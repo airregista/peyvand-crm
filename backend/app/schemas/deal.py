@@ -91,6 +91,7 @@ class BoardDealResponse(BaseModel):
     expected_close_date: Optional[datetime] = None
     last_activity_at: Optional[datetime] = None
     is_rotten: bool = False
+    lost_reason_category: Optional[str] = None
 
 
 class PipelineBoardStage(BaseModel):

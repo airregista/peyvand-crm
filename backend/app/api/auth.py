@@ -122,6 +122,7 @@ async def verify_otp(
             email=user.email,
             role=user.role.value if isinstance(user.role, UserRole) else str(user.role),
             is_active=user.is_active,
+            monthly_quota=float(user.monthly_quota) if user.monthly_quota is not None else None,
         ),
     )
 
@@ -240,6 +241,7 @@ async def get_me(current_user: User = Depends(get_current_user)):
         email=current_user.email,
         role=current_user.role.value if isinstance(current_user.role, UserRole) else str(current_user.role),
         is_active=current_user.is_active,
+        monthly_quota=float(current_user.monthly_quota) if current_user.monthly_quota is not None else None,
     )
 
 
@@ -260,6 +262,7 @@ async def list_pending_users(
             email=u.email,
             role=u.role.value if isinstance(u.role, UserRole) else str(u.role),
             is_active=u.is_active,
+            monthly_quota=float(u.monthly_quota) if u.monthly_quota is not None else None,
         )
         for u in users
     ]
@@ -301,6 +304,7 @@ async def approve_user(
         email=user.email,
         role=user.role.value if isinstance(user.role, UserRole) else str(user.role),
         is_active=user.is_active,
+        monthly_quota=float(user.monthly_quota) if user.monthly_quota is not None else None,
     )
 
 

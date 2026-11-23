@@ -12,6 +12,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MoneyField } from "@/components/shared/money-field";
 import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
@@ -123,18 +124,14 @@ export function LeadConvertDialog({
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">
-                  ارزش تقریبی معامله (تومان)
-                </label>
-                <Input
-                  type="number"
-                  dir="ltr"
-                  value={dealAmount || ""}
-                  onChange={(e) => setDealAmount(Number(e.target.value))}
-                  placeholder="0"
-                />
-              </div>
+              <MoneyField
+                id="convert-deal-amount"
+                label="ارزش تقریبی معامله"
+                currencyLabel="تومان"
+                value={dealAmount}
+                onChange={setDealAmount}
+                placeholder="۰"
+              />
             </div>
           )}
 

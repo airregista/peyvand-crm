@@ -7,6 +7,7 @@ import {
   Plus,
   Zap,
   Play,
+  Check,
   CheckCircle2,
   Trash2,
   ShieldCheck,
@@ -290,8 +291,9 @@ export default function AutomationsPage() {
                       </span>
                     </div>
                   ) : (
-                    <div className="text-[10px] text-success font-bold">
-                      ✓ اجرای سراسری (بدون شرط اضافی)
+                    <div className="text-[10px] text-success font-bold flex items-center gap-1">
+                      <Check className="h-3 w-3 shrink-0" />
+                      <span>اجرای سراسری (بدون شرط اضافی)</span>
                     </div>
                   )}
                   <div className="text-[11px] text-muted-foreground">

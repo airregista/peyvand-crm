@@ -81,6 +81,64 @@ async def test_leaderboard_orders_by_won_revenue(
 
 
 @pytest.mark.asyncio
+async def test_reporting_rbac_manager_200_agent_403(
+    client, db_session_commit, seeded_users, manager_headers, cleanup
+):
+    """T014/T029b/T034b: the six analytics endpoints return 200 for manager/admin
+    and strictly 403 Forbidden for sales_agent (real HTTP, real require_role)."""
+    from app.core.security import create_access_token
+    from app.models.user import User
+
+    suffix = uuid_mod.uuid4().hex[:8]
+    admin = User(
+        phone="0936" + suffix + "4",
+        full_name="مدیر سیستم تست " + suffix,
+        role="admin",
+        is_active=True,
+    )
+    db_session_commit.add(admin)
+    await db_session_commit.commit()
+    await db_session_commit.refresh(admin)
+    cleanup(admin)
+    admin_headers = {
+        "Authorization": "Bearer "
+        + create_access_token(data={"sub": str(admin.id), "role": "admin"})
+    }
+
+    manager_admin_endpoints = [
+        "/api/v1/reporting/funnel",
+        "/api/v1/reporting/pipeline-health",
+        "/api/v1/reporting/team-performance",
+        "/api/v1/reporting/lost-reasons",
+        "/api/v1/reporting/lead-sources",
+    ]
+    admin_only_endpoints = ["/api/v1/reporting/admin-executive"]
+
+    # Manager -> 200 on manager endpoints, 403 on admin-only
+    for url in manager_admin_endpoints:
+        res = await client.get(url, headers=manager_headers)
+        assert res.status_code == 200, f"manager {url}: {res.status_code} {res.text}"
+    for url in admin_only_endpoints:
+        res = await client.get(url, headers=manager_headers)
+        assert res.status_code == 403, f"manager {url}: {res.status_code} {res.text}"
+
+    # Admin -> 200 everywhere
+    for url in manager_admin_endpoints + admin_only_endpoints:
+        res = await client.get(url, headers=admin_headers)
+        assert res.status_code == 200, f"admin {url}: {res.status_code} {res.text}"
+
+    # Sales agent -> 403 everywhere
+    agent_token = create_access_token(
+        data={"sub": str(seeded_users["agent1"].id), "role": "sales_agent"}
+    )
+    agent_headers = {"Authorization": f"Bearer {agent_token}"}
+    for url in manager_admin_endpoints + admin_only_endpoints:
+        res = await client.get(url, headers=agent_headers)
+        assert res.status_code == 403, f"agent {url}: {res.status_code} {res.text}"
+        assert "مجوز" in res.json()["detail"]
+
+
+@pytest.mark.asyncio
 async def test_rotten_deals_capped_at_five(
     client, db_session_commit, seeded_users, manager_headers, cleanup
 ):

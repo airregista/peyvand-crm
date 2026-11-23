@@ -1,6 +1,6 @@
 import enum
 import uuid
-from sqlalchemy import Boolean, Enum, String
+from sqlalchemy import Boolean, Enum, Numeric, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -46,6 +46,11 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
         Boolean,
         nullable=False,
         default=False,
+    )
+    monthly_quota: Mapped[float | None] = mapped_column(
+        Numeric(15, 2),
+        nullable=True,
+        default=None,
     )
 
     def __repr__(self) -> str:

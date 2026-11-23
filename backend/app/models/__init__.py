@@ -6,6 +6,7 @@ from app.models.activity import Activity, ActivityType
 from app.models.attachment import Attachment, AttachmentEntityType
 from app.models.campaign import Campaign, CampaignLog, CampaignChannel, CampaignStatus
 from app.models.automation import AutomationRule
+from app.models.system_setting import SystemSetting
 
 __all__ = [
     "User",
@@ -30,4 +31,5 @@ __all__ = [
     "CampaignChannel",
     "CampaignStatus",
     "AutomationRule",
+    "SystemSetting",
 ]
