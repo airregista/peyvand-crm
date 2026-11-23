@@ -223,3 +223,24 @@ stateDiagram-v2
 | `note` | Text | Nullable | توضیحات تکمیلی |
 | `created_at` | DateTime(timezone=True) | Not Null, default `now()` | تاریخ ایجاد |
 | `deleted_at` | DateTime(timezone=True) | Nullable, Index | تاریخ حذف نرم |
+
+---
+
+### ۲.۷. مدل نمایش شاخص تطبیق‌پذیر داشبورد (Dashboard Role-Adaptive Metric View Model - FR-019)
+
+| نقش کاربر (`user.role`) | فیلد منبع داده | عنوان نمایشی | آیکون | فرمت مقدار |
+|---|---|---|---|---|
+| `admin` | وضعیت کانتینر / صف Redis | امنیت و اتصال صف | `ShieldCheck` | برچسب متنی وضعیت (`Redis + ARQ متصل`) |
+| `sales_manager` | `PipelineBoardResponse.total_pipeline_value` (از `GET /deals/board?status=won`) | فروش موفق کل تیم | `Trophy` | واحد پولی ریال/تومان (`formatMoney`) |
+| `sales_agent` | `PipelineBoardResponse.total_pipeline_value` (اسکوپ‌شده به `Deal.owner_id == user.id`) | معاملات موفق من | `CheckCircle2` | واحد پولی ریال/تومان (`formatMoney`) |
+
+---
+
+### ۲.۸. نگاشت داده ارقام فارسی و استانداردسازی ورودی‌ها (Persian Digit Input Normalization - FR-020)
+
+| مرحله چرخه حیات فیلد | مقدار در لایه نمایش UI | مقدار در متغیر وضعیت کامپوننت | مقدار ارسالی در Payload به API |
+|---|---|---|---|
+| فیلد شماره موبایل (`phone`) | `۰۹۱۲۳۴۵۶۷۸۹` (یونیکد فارسی) | `۰۹۱۲۳۴۵۶۷۸۹` | `09123456789` (نرمال‌شده با `normalizePhone`) |
+| کد تایید ورود (`otp`) | `۱۲۳۴۵` (یونیکد فارسی) | `۱۲۳۴۵` | `12345` (نرمال‌شده با `parsePersianDigits`) |
+| مبالغ مالی (`MoneyField`) | `۲۵,۰۰۰,۰۰۰` (با جداکننده هزارگان فارسی) | عدد عددی `25000000` | عدد خام `25000000` یا رشته عددی استاندارد |
+| فیلدهای متنی آزاد | ارقام به صورت یونیکد فارسی `۰-۹` | متن یونیکد | متن یونیکد UTF-8 استاندارد |

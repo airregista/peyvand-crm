@@ -126,3 +126,14 @@
         "detail": "شما مجوز بازگشایی معامله بسته شده را ندارید. فقط مدیران مجاز به بازگشایی هستند."
       }
       ```
+
+---
+
+## 4. Role-Adaptive Won Deals Contract for Dashboard (FR-019)
+
+- **Endpoint**: `GET /api/v1/deals/board?status=won`
+- **Auth**: Bearer Token / Cookie
+- **Behavior per role**:
+  - `sales_manager`: بازگرداندن `total_pipeline_value` و `total_deal_count` مربوط به کل معاملات برنده شرکت.
+  - `sales_agent`: بازگرداندن `total_pipeline_value` و `total_deal_count` اسکوپ‌شده به معاملات برنده خود کارشناس.
+  - `admin`: پایش زیرساخت در کارت داشبورد (سرویس‌های صف Redis/ARQ).

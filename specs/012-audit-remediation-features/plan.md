@@ -8,8 +8,8 @@
 
 ## Summary
 
-این پلن پیاده‌سازی، کلیه ۴۵ باگ احصاشده در ممیزی مرورگری (شامل باگ امنیتی تبدیل سرنخ، معاملات Won/Lost در بورد، فقدان حذف معامله، دکمه مرده شرکت، فرم‌های sticky، وضعیت مرده کمپین، و نشت منوی RBAC) و حدود ۵۰ پیشنهاد بهبود تجربه کاربری و فیچرهای تکمیلی را در ۶ موج با اولویت‌های P1 تا P3 سازماندهی و حل می‌کند.
-رویکرد فنی مبتنی بر فلسفه Ponytail (ساده‌ترین و کوتاه‌ترین تغییر کارا)، تفکیک شفاف لایه‌ها (FastAPI Routers/Services/Models و Next.js 16/App Router/shadcn)، معماری SSE برای به‌روزرسانی زنده کمپین، گاردهای وابستگی دیتابیسی (عدم حذف معامله با فعالیت فعال و عدم حذف شرکت با مخاطب فعال)، و الزام صریح به **تست مرورگریِ هر مورد بلافاصله پس از پیاده‌سازی** است.
+این پلن پیاده‌سازی، کلیه ۴۵ باگ احصاشده در ممیزی مرورگری (شامل باگ امنیتی تبدیل سرنخ، معاملات Won/Lost در بورد، فقدان حذف معامله، دکمه مرده شرکت، فرم‌های sticky، وضعیت مرده کمپین، و نشت منوی RBAC) و حدود ۵۰ پیشنهاد بهبود تجربه کاربری و فیچرهای تکمیلی را در ۶ موج با اولویت‌های P1 تا P3 سازماندهی و حل می‌کند؛ همچنین دو نیازمندی کلیدی جدید شفاف‌شده شامل کارت تطبیق‌پذیر داشبورد بر اساس نقش (FR-019) و نمایش ارقام فارسی در کلیه فیلدهای ورودی حین تایپ (FR-020) را پوشش می‌دهد.
+رویکرد فنی مبتنی بر فلسفه Ponytail (ساده‌ترین و کوتاه‌ترین تغییر کارا)، تفکیک شفاف لایه‌ها (FastAPI Routers/Services/Models و Next.js 16/App Router/shadcn)، معماری SSE برای به‌روزرسانی زنده کمپین، گاردهای وابستگی دیتابیسی (عدم حذف معامله با فعالیت فعال و عدم حذف شرکت با مخاطب فعال)، تبدیل بلادرنگ ارقام به یونیکد فارسی در کامپوننت پایه Input، و الزام صریح به **تست مرورگریِ هر مورد بلافاصله پس از پیاده‌سازی** است.
 
 ---
 
@@ -32,8 +32,10 @@
 - حفظ کامل اعتبارسنجی فارسی در مرزهای ورودی (`noValidate` + بازخورد فارسی)
 - بدون حذف داده‌های تاریخی؛ استفاده یکپارچه از `SoftDeleteMixin` و سطل بازیافت ۳۰ روزه  
 **Scale/Scope**:
-- ۶ استوری کاربردی (User Stories US1 to US6)
+- ۶ استوری کاربردی (User Stories US1 to US6) و ۲۰ نیازمندی عملکردی (FR-001 تا FR-020)
 - ۴۵ باگ بسته شده + ماژول‌های کامل مدیریت کاربران ادمین و CRUD شرکت‌ها
+- کارت تطبیق‌پذیر ردیف اول داشبورد برای ۳ نقش سیستمی (FR-019)
+- ارقام فارسی در سراسر باکس‌های ورودی سامانه هنگام تایپ/پیست (FR-020)
 - پایگاه داده شامل ده‌ها هزار رکورد مخاطب و معامله با صفحه‌بندی پایدار
 
 ---
@@ -116,9 +118,9 @@ backend/
 frontend/
 ├── src/
 │   ├── app/
-│   │   ├── globals.css          # RTL board smooth touch-pan and scroll styling
+│   │   ├── globals.css          # RTL board smooth touch-pan, and font-feature-settings: "ss01" for Persian digits
 │   │   ├── (dashboard)/
-│   │   │   ├── dashboard/page.tsx   # Unified pipeline value display
+│   │   │   ├── dashboard/page.tsx   # Unified pipeline value display & role-adaptive 4th card (FR-019)
 │   │   │   ├── pipeline/page.tsx    # Kanban won/lost filter, drag guards, delete dialog
 │   │   │   ├── leads/page.tsx       # Lead detail sheet, notes editing, reject with reason
 │   │   │   ├── customers/page.tsx   # Mounted CompanyDialog, company CRUD & selector
@@ -127,7 +129,7 @@ frontend/
 │   │   │   ├── reporting/page.tsx   # Date range presets, CSV export, print, native SVG chart
 │   │   │   ├── trash/page.tsx       # Entity filter tabs (Customer, Company, Deal)
 │   │   │   └── admin/users/page.tsx # Admin user management table (shadcn Table) and toggle (shadcn Switch)
-│   │   └── (auth)/login/page.tsx    # Numeric OTP inputmode, autocomplete, noValidate
+│   │   └── (auth)/login/page.tsx    # Numeric OTP inputmode, autocomplete, noValidate, Persian mobile & OTP
 │   ├── components/
 │   │   ├── layout/
 │   │   │   └── shell.tsx            # Role-based navigation filtering & aria-current="page"
@@ -146,8 +148,10 @@ frontend/
 │   │   │   └── lead-reject-dialog.tsx
 │   │   ├── shared/
 │   │   │   ├── access-restricted-view.tsx # Unified 403 access restricted fallback
+│   │   │   ├── money-field.tsx      # Persian digits and currency separation
+│   │   │   ├── phone-field.tsx      # Persian mobile number formatting
 │   │   │   └── csv-import-dialog.tsx# Localized file picker & shadcn styling per Principle II
-│   │   └── ui/                      # shadcn/ui accessible components (table, switch, button, dialog, alert)
+│   │   └── ui/                      # shadcn/ui accessible components (Input with real-time Persian digits FR-020, table, switch, button, dialog, alert)
 │   └── lib/
 │       ├── api.ts                   # Unified 409 conflict handling & SSE helper with token auth
 │       └── formatters.ts            # Persian digits, currency separator, and ISO-to-Jalali date formatters
@@ -173,9 +177,9 @@ frontend/
 
 ## Execution Phases
 
-1. **موج ۱ (User Story 1 - P1)**: امنیت و صحت پایپ‌لاین فروش (چک مالکیت تبدیل سرنخ، تفکیک معاملات Won/Lost در بورد، غیرفعال‌سازی درگ باخته، دیالوگ تایید Won، حذف نرم معامله با گارد فعالیت، یکسان‌سازی ارزش پایپ‌لاین). تست مرورگری و ثبت اسکرین‌شات.
+1. **موج ۱ (User Story 1 - P1)**: امنیت و صحت پایپ‌لاین فروش (چک مالکیت تبدیل سرنخ، تفکیک معاملات Won/Lost در بورد، غیرفعال‌سازی درگ باخته، دیالوگ تایید Won، حذف نرم معامله با گارد فعالیت، یکسان‌سازی ارزش پایپ‌لاین، و کارت چهارم تطبیق‌پذیر داشبورد بر اساس نقش کاربر مطابق FR-019). تست مرورگری و ثبت اسکرین‌شات.
 2. **موج ۲ (User Story 2 - P1)**: کامل بودن CRUD و شفافیت خطاها (رندر دیالوگ شرکت جدید، CRUD شرکت و گارد مخاطب، ریست فرم‌ها، اعتبارسنجی فارسی با `noValidate`، استانداردسازی ۴۰۹، SSE وضعیت زنده کمپین و نمایش ناموفق‌ها، CRUD پیش‌نویس کمپین). تست مرورگری و ثبت اسکرین‌شات.
 3. **موج ۳ (User Story 3 - P2)**: کنترل دسترسی در UI و مدیریت کاربران ادمین (فیلتر آیتم‌های سایدبار بر اساس نقش، صفحه ۴۰۳ یکدست، صفحه و اندپوینت‌های مدیریت کاربران ادمین، مسدودسازی ورود کاربر غیرفعال). تست مرورگری و ثبت اسکرین‌شات.
 4. **موج ۴ (User Story 4 - P2)**: صفحات جزئیات و زمینه غنی‌تر رکوردها (شیت جزئیات سرنخ با ویرایش یادداشت و رد با دلیل، ویرایش/حذف فعالیت در تقویم، نمایش ساعت و اتصال موجودیت، متادیتای کارت معامله و فیلتر مالک). تست مرورگری و ثبت اسکرین‌شات.
 5. **موج ۵ (User Story 5 - P3)**: گزارشات قابل فیلتر و خروجی‌گیر (فیلتر بازه تاریخ در KPI و رتبه‌بندی، خروجی CSV، چاپ، نمودار روند، جداکننده هزارگان). تست مرورگری و ثبت اسکرین‌شات.
-6. **موج ۶ (User Story 6 - P3)**: کیفیت UI/UX و دسترس‌پذیری (صفات `role="alert"` و `aria-live` روی بنرهای خطا، صفت `aria-current="page"` روی منوی فعال، کنتراست AA، بهینه‌سازی فرم لاگین/OTP موبایل با ارقام فارسی، هایلایت مقصد درگ و بهبود اسکرول افقی RTL بورد). تست مرورگری نهایی و گزارش تجمیعی.
+6. **موج ۶ (User Story 6 - P3)**: کیفیت UI/UX و دسترس‌پذیری (صفات `role="alert"` و `aria-live` روی بنرهای خطا، صفت `aria-current="page"` روی منوی فعال، کنتراست AA، بهینه‌سازی فرم لاگین/OTP موبایل، هایلایت مقصد درگ و بهبود اسکرول افقی RTL بورد، و معماری ترکیبی ارقام فارسی در کلیه فیلدهای ورودی هنگام تایپ/پیست مطابق FR-020). تست مرورگری نهایی و گزارش تجمیعی.
