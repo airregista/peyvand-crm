@@ -5,7 +5,7 @@ import { Phone, ArrowRight, ShieldCheck, RefreshCw, AlertTriangle } from "lucide
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { toPersianDigits } from "@/lib/formatters";
-import { normalizePhone, validateIranianPhone } from "@/lib/validations";
+import { normalizePhone, validateIranianPhone, toAsciiDigits } from "@/lib/validations";
 import { OTP_RESEND_DELAY_SECONDS } from "@/lib/constants";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -272,7 +272,12 @@ export default function LoginPage() {
                   pattern="[0-9]*"
                   autoComplete="one-time-code"
                   value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                  onChange={(e) => setCode(toAsciiDigits(e.target.value).replace(/\D/g, "").slice(0, 5))}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    const text = e.clipboardData.getData("text");
+                    setCode(toAsciiDigits(text).replace(/\D/g, "").slice(0, 5));
+                  }}
                   placeholder="۱۲۳۴۵"
                   maxLength={5}
                   className="h-14 w-full rounded-2xl text-center text-2xl font-black tracking-widest bg-muted/50"

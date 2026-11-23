@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   CheckCircle2,
   ChevronLeft,
+  Trophy,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api";
@@ -41,6 +42,12 @@ export default function DashboardPage() {
   const { data: boardData } = useQuery({
     queryKey: ["pipeline-board"],
     queryFn: () => apiFetch<any>("/deals/board"),
+  });
+
+  const { data: wonBoardData } = useQuery({
+    queryKey: ["won-deals-metric", user?.role, user?.id],
+    queryFn: () => apiFetch<any>("/deals/board?status=won"),
+    enabled: user?.role === "sales_manager" || user?.role === "sales_agent",
   });
 
   const { data: leadsData } = useQuery({
@@ -136,20 +143,52 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <div className="p-5 rounded-3xl border border-border bg-card space-y-2">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-bold">امنیت و اتصال صف</span>
-              <div className="h-8 w-8 rounded-xl bg-success/10 text-success flex items-center justify-center">
-                <ShieldCheck className="h-4 w-4" />
+          {user?.role === "admin" ? (
+            <div className="p-5 rounded-3xl border border-border bg-card space-y-2">
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="text-xs font-bold">امنیت و اتصال صف</span>
+                <div className="h-8 w-8 rounded-xl bg-success/10 text-success flex items-center justify-center">
+                  <ShieldCheck className="h-4 w-4" />
+                </div>
               </div>
+              <div className="text-sm font-black text-success pt-1">
+                Redis + ARQ متصل
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                پردازش نامتقارن کمپین‌ها و رویدادها
+              </p>
             </div>
-            <div className="text-sm font-black text-success pt-1">
-              Redis + ARQ متصل
+          ) : user?.role === "sales_manager" ? (
+            <div className="p-5 rounded-3xl border border-border bg-card space-y-2">
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="text-xs font-bold">فروش موفق کل تیم</span>
+                <div className="h-8 w-8 rounded-xl bg-accent text-accent-foreground flex items-center justify-center">
+                  <Trophy className="h-4 w-4" />
+                </div>
+              </div>
+              <div className="text-xl font-black text-foreground">
+                {formatMoney(wonBoardData?.total_pipeline_value || 0)}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                {formatThousands(wonBoardData?.total_deal_count || 0)} معامله موفق در تیم
+              </p>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              پردازش نامتقارن کمپین‌ها و رویدادها
-            </p>
-          </div>
+          ) : (
+            <div className="p-5 rounded-3xl border border-border bg-card space-y-2">
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="text-xs font-bold">معاملات موفق من</span>
+                <div className="h-8 w-8 rounded-xl bg-success/10 text-success flex items-center justify-center">
+                  <CheckCircle2 className="h-4 w-4" />
+                </div>
+              </div>
+              <div className="text-xl font-black text-foreground">
+                {formatMoney(wonBoardData?.total_pipeline_value || 0)}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                {formatThousands(wonBoardData?.total_deal_count || 0)} معامله برنده شما
+              </p>
+            </div>
+          )}
         </div>
 
         {/* 2-Column Section: Recent Leads & Upcoming Tasks */}
