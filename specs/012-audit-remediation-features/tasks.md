@@ -7,7 +7,7 @@
 ## Format: `- [ ] [TaskID] [P?] [Story?] Description with file path`
 - **[P]**: Can run in parallel (independent files and components)
 - **[Story]**: Mapped user story (`[US1]`, `[US2]`, `[US3]`, `[US4]`, `[US5]`, `[US6]`)
-- **Task IDs**: Sequential integers (`T001` - `T088`); suffix `b` (e.g. `T007b`, `T032b`, `T041b`, `T081b`) denotes supplemental tasks inserted to maintain stable ID numbering for existing tasks.
+- **Task IDs**: Sequential integers (`T001` - `T094`); suffix `b` (e.g. `T007b`, `T032b`, `T041b`, `T081b`) denotes supplemental tasks inserted to maintain stable ID numbering for existing tasks.
 - Every task includes explicit file paths, database constraints, and verification criteria.
 
 ---
@@ -68,9 +68,11 @@
 - [x] T019 [US1] Add «حذف معامله» button with `AlertDialog` confirmation in `frontend/src/components/deals/deal-sheet.tsx`
 - [x] T020 [US1] Align total pipeline value KPI calculation and labels across `frontend/src/app/(dashboard)/dashboard/page.tsx`, `frontend/src/app/(dashboard)/pipeline/page.tsx`, and `frontend/src/app/(dashboard)/reporting/page.tsx`
 - [x] T021 [US1] Add deal entity filter tab («معاملات») to trash bin page in `frontend/src/app/(dashboard)/trash/page.tsx`
+- [ ] T089 [US1] Implement role-adaptive 4th metric card in `frontend/src/app/(dashboard)/dashboard/page.tsx` fetching won deals from `/api/v1/deals/board?status=won` for `sales_manager` and `sales_agent`, and retaining system queue health for `admin` per FR-019
 
 ### Mandatory Browser Verification for User Story 1
 - [x] T022 [US1] Run browser verification via Playwright/CDP for US1 scenarios (lead convert 403, won dialog, lost drag lock, deal soft-delete, board KPI match) and capture evidence screenshots in `docs/04-implementation-log/2026-11-21-browser-audit/`
+- [ ] T090 [US1] Run browser verification via Playwright/CDP for role-adaptive dashboard card across admin, sales_manager, and sales_agent in `frontend/src/app/(dashboard)/dashboard/page.tsx`
 
 **Checkpoint**: User Story 1 (MVP) کاملاً عملیاتی و با مرورگر راستی‌آزمایی شده است.
 
@@ -241,9 +243,13 @@
 - [x] T081b [US6] Improve RTL horizontal scrollbar and touch pan interaction on Kanban columns container in `frontend/src/app/(dashboard)/pipeline/page.tsx`
 - [x] T082 [US6] Audit and fix color contrast for success text, rank badges, and muted text to meet WCAG AA (>= 4.5:1) in `frontend/src/app/globals.css`
 - [x] T083 [US6] Localize file upload input button text to Persian («انتخاب فایل») and encapsulate with shadcn-compliant styling per Principle II in `frontend/src/components/shared/csv-import-dialog.tsx`
+- [ ] T091 [US6] Enable font-feature-settings: "ss01" in `frontend/src/app/globals.css` for inputs and textareas to render Persian digits in Vazirmatn font per FR-020
+- [ ] T092 [US6] Implement real-time Persian digit unicode conversion and caret-preserving typing in `frontend/src/components/ui/input.tsx` per FR-020
+- [ ] T093 [US6] Update `frontend/src/app/(auth)/login/page.tsx`, `frontend/src/components/shared/phone-field.tsx`, and `frontend/src/components/shared/money-field.tsx` to support seamless Persian digits while normalizing clean ASCII payloads on submit per FR-020
 
 ### Mandatory Browser Verification for User Story 6
 - [x] T084 [US6] Run browser verification via Playwright/CDP for US6 scenarios (a11y aria-live inspection, mobile OTP keyboard mode, DnD drop highlight, RTL scroll, AA contrast check) and capture evidence in `docs/04-implementation-log/2026-11-21-browser-audit/`
+- [ ] T094 [US6] Run browser verification via Playwright/CDP for Persian digit typing across login mobile, OTP, money field, and customer phone inputs per FR-020
 
 **Checkpoint**: User Story 6 کامل و راستی‌آزمایی شده است.
 
