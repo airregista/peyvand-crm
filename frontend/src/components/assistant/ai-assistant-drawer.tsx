@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import {
   Sparkles,
   Send,
@@ -8,8 +9,9 @@ import {
   Search,
   BarChart3,
   Clock,
+  History,
+  Plus,
 } from "lucide-react";
-import { apiFetch } from "@/lib/api";
 import { PeyvandLogo } from "@/components/shared/peyvand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,31 +22,115 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import {
-  GenerativeActionCard,
   GenerativeLeadCardList,
   GenerativeMetricWidget,
+  TaskListCard,
+  TaskActionCard,
+  AccessRestrictedCard,
+  LeadBatchCard,
+  DealPipelineCard,
+  CustomerSummaryCard,
 } from "@/components/generative-ui/widgets";
+import { ReasoningTrace } from "./reasoning-trace";
+import { SessionHistorySelect } from "./session-history-select";
+import {
+  sendAiChatMessage,
+  confirmAiAction,
+  listAiChatSessions,
+  createAiChatSession,
+  getAiSessionMessages,
+  updateAiSessionTitle,
+  deleteAiChatSession,
+  AiChatSessionItem,
+  AiChatMessageItem,
+} from "@/lib/ai-api";
 
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
-  widget?: "LEAD_CARD" | "PIPELINE_METRIC" | "APPROVAL_ACTION" | null;
+  widget?: string | null;
   data?: any;
+  reasoning?: string | null;
 }
 
-export function AiAssistantDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+const DEFAULT_WELCOME_MESSAGE: ChatMessage = {
+  id: "m-welcome",
+  role: "assistant",
+  text: "سلام! من دستیار هوشمند CRM پیوند هستم. چطور می‌توانم در مدیریت فروش، سرنخ‌ها و وظایف کمکتان کنم؟",
+};
+
+export function AiAssistantDrawer({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const router = useRouter();
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: "m-1",
-      role: "assistant",
-      text: "سلام! من دستیار هوشمند CRM پیوند هستم. چطور می‌توانم در مدیریت فروش، سرنخ‌ها و وظایف کمکتان کنم؟",
-    },
-  ]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessions, setSessions] = useState<AiChatSessionItem[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | undefined>(undefined);
+  const [showHistory, setShowHistory] = useState(false);
+  const [messages, setMessages] = useState<ChatMessage[]>([DEFAULT_WELCOME_MESSAGE]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Load user sessions when drawer opens
+  const fetchSessions = useCallback(async () => {
+    try {
+      setSessionsLoading(true);
+      const list = await listAiChatSessions();
+      setSessions(list);
+      if (!activeSessionId && list.length > 0) {
+        setActiveSessionId(list[0].id);
+      }
+    } catch (err) {
+      console.error("Failed to list chat sessions", err);
+    } finally {
+      setSessionsLoading(false);
+    }
+  }, [activeSessionId]);
+
+  useEffect(() => {
+    if (open) {
+      fetchSessions();
+    }
+  }, [open, fetchSessions]);
+
+  // Load message history when activeSessionId changes
+  const loadSessionMessages = useCallback(async (sessionId: string) => {
+    try {
+      setLoading(true);
+      const history = await getAiSessionMessages(sessionId);
+      if (history.length > 0) {
+        const mapped = history.map((m: AiChatMessageItem) => ({
+          id: m.id,
+          role: m.role as "user" | "assistant",
+          text: m.text || m.content,
+          widget: m.widget || m.widget_type,
+          data: m.data || m.widget_payload,
+          reasoning: m.reasoning || m.reasoning_trace,
+        }));
+        setMessages(mapped);
+      } else {
+        setMessages([DEFAULT_WELCOME_MESSAGE]);
+      }
+    } catch (err) {
+      console.error("Failed to load session messages", err);
+      setMessages([DEFAULT_WELCOME_MESSAGE]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeSessionId) {
+      loadSessionMessages(activeSessionId);
+    }
+  }, [activeSessionId, loadSessionMessages]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -66,17 +152,23 @@ export function AiAssistantDrawer({ open, onOpenChange }: { open: boolean; onOpe
     setLoading(true);
 
     try {
-      const res: any = await apiFetch("/ai/chat", {
-        method: "POST",
-        body: JSON.stringify({ message: userText }),
+      const res = await sendAiChatMessage({
+        message: userText,
+        session_id: activeSessionId,
       });
+
+      if (res.session_id && res.session_id !== activeSessionId) {
+        setActiveSessionId(res.session_id);
+        fetchSessions();
+      }
 
       const assistantMsg: ChatMessage = {
         id: `a-${Date.now()}`,
         role: "assistant",
-        text: res.text,
-        widget: res.widget,
-        data: res.data,
+        text: res.text || res.content || "",
+        widget: res.widget || res.widget_type,
+        data: res.data || res.widget_payload,
+        reasoning: res.reasoning || res.reasoning_trace,
       };
       setMessages((prev) => [...prev, assistantMsg]);
     } catch (err: any) {
@@ -93,8 +185,159 @@ export function AiAssistantDrawer({ open, onOpenChange }: { open: boolean; onOpe
     }
   };
 
+  const handleCreateNewSession = async () => {
+    try {
+      setSessionsLoading(true);
+      const created = await createAiChatSession("گفتگوی جدید");
+      setSessions((prev) => [created, ...prev]);
+      setActiveSessionId(created.id);
+      setMessages([DEFAULT_WELCOME_MESSAGE]);
+      setShowHistory(false);
+    } catch (err) {
+      console.error("Failed to create new session", err);
+    } finally {
+      setSessionsLoading(false);
+    }
+  };
+
+  const handleSelectSession = (sessionId: string) => {
+    setActiveSessionId(sessionId);
+    setShowHistory(false);
+  };
+
+  const handleRenameSession = async (sessionId: string, newTitle: string) => {
+    const updated = await updateAiSessionTitle(sessionId, newTitle);
+    setSessions((prev) =>
+      prev.map((s) => (s.id === sessionId ? { ...s, title: updated.title } : s))
+    );
+  };
+
+  const handleDeleteSession = async (sessionId: string) => {
+    await deleteAiChatSession(sessionId);
+    setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+    if (activeSessionId === sessionId) {
+      const remaining = sessions.filter((s) => s.id !== sessionId);
+      if (remaining.length > 0) {
+        setActiveSessionId(remaining[0].id);
+      } else {
+        handleCreateNewSession();
+      }
+    }
+  };
+
   const handleQuickPrompt = (promptText: string) => {
     setInput(promptText);
+  };
+
+  const handleConfirmAction = async (actionType: string, stagedParams: Record<string, any>) => {
+    await confirmAiAction({
+      action_type: actionType as any,
+      params: stagedParams,
+    });
+  };
+
+  const handleCompleteTask = async (activityId: string, title?: string) => {
+    try {
+      await confirmAiAction({
+        action_type: "COMPLETE_ACTIVITY",
+        params: { activity_id: activityId },
+      });
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: "msg-" + Date.now(),
+          role: "assistant",
+          text: `وظیفه «${title || "مورد نظر"}» با موفقیت در سامانه تکمیل گردید.`,
+        },
+      ]);
+    } catch (err) {
+      console.error("Failed to complete task", err);
+    }
+  };
+
+  const handleCancelAction = (msgId: string) => {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msgId && m.data
+          ? { ...m, data: { ...m.data, status: "cancelled" } }
+          : m
+      )
+    );
+  };
+
+  const handleConvertLeadPrompt = async (leadId: string, leadName?: string) => {
+    const promptText = leadName
+      ? `سرنخ «${leadName}» را به مشتری تبدیل کن`
+      : `سرنخ با شناسه ${leadId} را تبدیل کن`;
+    const userMsg: ChatMessage = {
+      id: "msg-user-" + Date.now(),
+      role: "user",
+      text: promptText,
+    };
+    setMessages((prev) => [...prev, userMsg]);
+    setLoading(true);
+    try {
+      const res = await sendAiChatMessage({
+        message: promptText,
+        session_id: activeSessionId,
+      });
+      if (res.session_id && res.session_id !== activeSessionId) {
+        setActiveSessionId(res.session_id);
+      }
+      const assistantMsg: ChatMessage = {
+        id: "msg-asst-" + Date.now(),
+        role: "assistant",
+        text: res.text || res.content || "",
+        widget: res.widget || res.widget_type,
+        data: res.data || res.widget_payload,
+        reasoning: res.reasoning || res.reasoning_trace,
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
+    } catch (err) {
+      console.error("Failed to convert lead", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdateDealStagePrompt = async (dealId: string, dealTitle?: string) => {
+    const promptText = dealTitle
+      ? `معامله «${dealTitle}» را تغییر مرحله بده`
+      : `معامله با شناسه ${dealId} را تغییر مرحله بده`;
+    const userMsg: ChatMessage = {
+      id: "msg-user-" + Date.now(),
+      role: "user",
+      text: promptText,
+    };
+    setMessages((prev) => [...prev, userMsg]);
+    setLoading(true);
+    try {
+      const res = await sendAiChatMessage({
+        message: promptText,
+        session_id: activeSessionId,
+      });
+      if (res.session_id && res.session_id !== activeSessionId) {
+        setActiveSessionId(res.session_id);
+      }
+      const assistantMsg: ChatMessage = {
+        id: "msg-asst-" + Date.now(),
+        role: "assistant",
+        text: res.text || res.content || "",
+        widget: res.widget || res.widget_type,
+        data: res.data || res.widget_payload,
+        reasoning: res.reasoning || res.reasoning_trace,
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
+    } catch (err) {
+      console.error("Failed to update deal stage", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleNavigate = (path: string) => {
+    onOpenChange(false);
+    router.push(path);
   };
 
   return (
@@ -112,24 +355,67 @@ export function AiAssistantDrawer({ open, onOpenChange }: { open: boolean; onOpe
 
       {/* Assistant Drawer via Sheet */}
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="left" className="w-full sm:max-w-md p-0 font-vazirmatn flex flex-col justify-between">
+        <SheetContent side="left" className="w-full sm:max-w-md p-0 font-vazirmatn flex flex-col justify-between" dir="rtl">
           {/* Header */}
-          <SheetHeader className="p-4 border-b border-border flex flex-row items-center justify-between text-start">
+          <SheetHeader className="p-4 pl-14 border-b border-border flex flex-row items-center justify-between text-start" dir="rtl">
             <SheetTitle className="flex items-center gap-2.5">
               <PeyvandLogo size="sm" variant="adaptive" className="h-8 w-8" />
               <div>
                 <span className="text-xs font-black text-foreground block">
                   دستیار هوشمند پیوند
                 </span>
-                <span className="text-[10px] text-muted-foreground font-normal block">
-                  LangGraph + Generative UI
-                </span>
               </div>
             </SheetTitle>
+
+            <div className="flex items-center gap-1.5 ms-auto">
+              <Button
+                size="sm"
+                variant={showHistory ? "accent" : "ghost"}
+                onClick={() => setShowHistory(!showHistory)}
+                className="h-8 w-8 p-0 rounded-xl"
+                title="تاریخچه گفتگوها"
+              >
+                <History className="h-4 w-4" />
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleCreateNewSession}
+                className="h-8 px-2.5 rounded-xl text-xs gap-1 font-bold"
+                title="گفتگوی جدید"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">جدید</span>
+              </Button>
+            </div>
           </SheetHeader>
+
+          {/* Session History View Drawer/Dropdown */}
+          {showHistory && (
+            <div className="border-b border-border bg-card animate-in fade-in-50 duration-200">
+              <SessionHistorySelect
+                sessions={sessions}
+                activeSessionId={activeSessionId}
+                onSelectSession={handleSelectSession}
+                onCreateNewSession={handleCreateNewSession}
+                onRenameSession={handleRenameSession}
+                onDeleteSession={handleDeleteSession}
+                loading={sessionsLoading}
+              />
+            </div>
+          )}
 
           {/* Quick Prompts Bar */}
           <div className="p-2 border-b border-border/60 flex items-center gap-1.5 overflow-x-auto text-[10px] select-none">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleQuickPrompt("تسک های این ماه من رو نشون بده")}
+              className="h-8 px-2.5 rounded-xl text-xs gap-1 whitespace-nowrap"
+            >
+              <Clock className="h-3 w-3 text-muted-foreground" />
+              وظایف این ماه
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -147,15 +433,6 @@ export function AiAssistantDrawer({ open, onOpenChange }: { open: boolean; onOpe
             >
               <BarChart3 className="h-3 w-3 text-muted-foreground" />
               آمار درآمد
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleQuickPrompt("تسک پیگیری تماس با مشتری")}
-              className="h-8 px-2.5 rounded-xl text-xs gap-1 whitespace-nowrap"
-            >
-              <Clock className="h-3 w-3 text-muted-foreground" />
-              ثبت تسک
             </Button>
           </div>
 
@@ -180,24 +457,83 @@ export function AiAssistantDrawer({ open, onOpenChange }: { open: boolean; onOpe
                       : "bg-muted/50 text-foreground border border-border/70 rounded-bl-sm"
                   }`}
                 >
-                  {msg.text}
+                  {msg.role === "assistant" && msg.reasoning && (
+                    <ReasoningTrace trace={msg.reasoning} />
+                  )}
+
+                  <p className="whitespace-pre-wrap">{msg.text}</p>
 
                   {/* Dynamic Generative UI Widgets */}
+                  {msg.widget === "TASK_LIST_CARD" && (
+                    <div className="mt-2.5">
+                      <TaskListCard
+                        data={msg.data}
+                        onCompleteTask={handleCompleteTask}
+                      />
+                    </div>
+                  )}
+
+                  {(msg.widget === "TASK_ACTION_CARD" || msg.widget === "APPROVAL_ACTION") && (
+                    <div className="mt-2.5">
+                      <TaskActionCard
+                        data={msg.data}
+                        onConfirm={handleConfirmAction}
+                        onCancel={() => handleCancelAction(msg.id)}
+                      />
+                    </div>
+                  )}
+
                   {msg.widget === "LEAD_CARD" && (
-                    <div className="mt-2">
-                      <GenerativeLeadCardList data={msg.data} />
+                    <div className="mt-2.5">
+                      <GenerativeLeadCardList
+                        data={msg.data}
+                        onConvertLead={handleConvertLeadPrompt}
+                        onViewLead={() => handleNavigate("/leads")}
+                      />
+                    </div>
+                  )}
+
+                  {msg.widget === "LEAD_BATCH_CARD" && (
+                    <div className="mt-2.5">
+                      <LeadBatchCard
+                        data={msg.data}
+                        onConvertLead={handleConvertLeadPrompt}
+                        onViewLead={() => handleNavigate("/leads")}
+                      />
+                    </div>
+                  )}
+
+                  {msg.widget === "ACCESS_RESTRICTED_CARD" && (
+                    <div className="mt-2.5">
+                      <AccessRestrictedCard data={msg.data} />
                     </div>
                   )}
 
                   {msg.widget === "PIPELINE_METRIC" && (
-                    <div className="mt-2">
-                      <GenerativeMetricWidget data={msg.data} />
+                    <div className="mt-2.5">
+                      <GenerativeMetricWidget
+                        data={msg.data}
+                        onViewPipeline={() => handleNavigate("/pipeline")}
+                      />
                     </div>
                   )}
 
-                  {msg.widget === "APPROVAL_ACTION" && (
-                    <div className="mt-2">
-                      <GenerativeActionCard data={msg.data} />
+                  {msg.widget === "DEAL_PIPELINE_CARD" && (
+                    <div className="mt-2.5">
+                      <DealPipelineCard
+                        data={msg.data}
+                        onViewDeal={(dealId) => handleNavigate(`/pipeline?dealId=${dealId}`)}
+                        onUpdateDealStage={handleUpdateDealStagePrompt}
+                      />
+                    </div>
+                  )}
+
+                  {msg.widget === "CUSTOMER_SUMMARY_CARD" && (
+                    <div className="mt-2.5">
+                      <CustomerSummaryCard
+                        data={msg.data}
+                        onViewCustomerDossier={() => handleNavigate("/customers")}
+                      />
                     </div>
                   )}
                 </div>

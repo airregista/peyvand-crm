@@ -40,6 +40,7 @@ class Settings(BaseSettings):
 
     # AI Keys (empty = mock agent)
     GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     OPENAI_API_KEY: str = ""
     # Explicit provider selection (gemini | openai); None = first set key wins
     LLM_PROVIDER: str | None = None

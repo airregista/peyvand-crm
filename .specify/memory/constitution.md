@@ -1,9 +1,9 @@
 <!--
 Sync Impact Report:
-- Version change: 1.3.1 → 1.4.0
+- Version change: 1.4.0 → 1.5.0
 - Modified principles:
-  - Principle II (Frontend Architectural Purity & Design System Rules): Added strict prohibition against raw/plain native HTML tags (`<button>`, `<input>`, `<select>`, `<textarea>`, `<table>`, `<dialog>`, etc.), mandating 100% shadcn/ui primitive components from `@/components/ui/` across all layouts, views, and Generative UI widgets.
-  - Principle V (Agentic AI with LangGraph & Generative UI): Re-emphasized that Generative UI widgets MUST NOT render raw plain HTML tags and must strictly compose shadcn/ui primitives.
+  - Principle II (Frontend Architectural Purity & Design System Rules): Added explicit prohibition against emojis across the entire user interface and mandated standardized shadcn/ui Lucide icons (`lucide-react`); formalized on-demand installation and adoption of official shadcn/ui components (`npx shadcn@latest add <component>`) whenever new primitives are required.
+  - Principle V (Agentic AI with LangGraph & Generative UI): Enforced strict zero-emoji policy for AI responses, traces, and Generative UI cards, requiring Lucide icon primitives for all visual cues and status indicators.
 - Added sections: None
 - Removed sections: None
 - Follow-up TODOs: None
@@ -18,6 +18,10 @@ All features, architectural decisions, and data models MUST be specified and pla
 ### II. Frontend Architectural Purity & Design System Rules
 - **Component Reusability & Zero Raw HTML Tags (ممنوعیت مطلق تگ‌های خام و ساده)**: 
   Strictly NO duplicate UI components and strictly NO raw/plain native HTML elements (e.g., bare `<button>`, `<input>`, `<select>`, `<textarea>`, `<table>`, `<tr>`, `<td>`, `<dialog>`, etc.) across any view, form, modal, card, or widget. ALL interactive and structural primitives MUST strictly use the pre-built, accessible shadcn/ui components located in `@/components/ui/` (such as `Button`, `Input`, `Select`, `Textarea`, `Table`, `Badge`, `Card`, `Dialog`, `Sheet`, `Tabs`, `DropdownMenu`). Direct use of unstyled or bare HTML elements without shadcn/ui component encapsulation is treated as an automatic quality gate failure.
+- **Zero Emojis & Mandatory Shadcn/Lucide Icons (ممنوعیت کامل استفاده از ایموجی و الزام آیکون‌های shadcn)**:
+  Strictly NO emojis (e.g., 🚀, 📊, 👤, ⚠️, ❌, ✅, etc.) shall be used in any UI component, button, badge, navigation header, status tag, toast, or message. ALL visual indicators, status signals, actions, and markers MUST strictly use official shadcn/ui icons from `lucide-react` imported as React component objects (e.g., `Check`, `AlertCircle`, `Calendar`, `User`, `TrendingUp`, `Plus`, `Search`).
+- **On-Demand Shadcn Component Installation (امکان و الزام نصب کامپوننت‌های رسمی shadcn)**:
+  Whenever an interface requirement, new view, form control, sheet, dialog, chart, or AI Generative UI card requires a UI primitive not yet installed in `@/components/ui/`, developers and autonomous agents MUST install the official shadcn/ui component via the CLI (`npx shadcn@latest add <component>`) rather than fabricating bespoke custom or unstyled markup.
 - **Zero Hardcoded Styling**: Strictly NO inline styles or hardcoded hex/arbitrary color classes (e.g., `text-[#123456]`, `bg-blue-600`). ALL styling MUST derive from semantic design tokens and CSS variables defined in `globals.css` (Tailwind config mapped to CSS variables).
 - **Mandatory Typography (Vazirmatn Font)**: The entire user interface MUST strictly and exclusively use the **Vazirmatn** font family (`font-vazirmatn`, configured via `next/font/google` with full Persian glyph sets and subsets) across all layouts, dashboards, dialogs, forms, tables, and AI Generative UI widgets. Mixing with unapproved fallback sans-serif or arbitrary system fonts is strictly prohibited.
 - **RTL & Persian Directionality**: Native Right-to-Left (RTL) layout support from the ground up (`dir="rtl"`), utilizing standard logical directional utility classes (`start`, `end`, `ms-`, `me-`), and clean Persian localized date/number formats (Shamsi/Jalali where appropriate).
@@ -37,6 +41,7 @@ Background operations—including SMS sending (Kavenegar/SMS.ir), Email dispatch
 ### V. Agentic AI with LangGraph & Generative UI
 - **Orchestration**: The AI system MUST be built with LangChain and LangGraph to manage complex stateful CRM agent workflows (lead enrichment, task automation, query resolution, communication generation).
 - **Generative UI & Component Purity**: AI responses MUST NOT be limited to raw Markdown text. Responses that return CRM data or actions MUST yield structured tool calls and stream interactive Generative UI widgets that compose shadcn/ui components (`Card`, `Table`, `Badge`, `Button`, etc. from `@/components/ui/`), strictly avoiding raw plain HTML tags.
+- **Zero Emojis in AI Responses & Traces**: AI generated responses, reasoning traces, and Generative UI widgets MUST NEVER use emojis. All visual cues, status indicators, and actions within AI cards and messages MUST utilize official `lucide-react` icons (e.g. `Clock`, `CheckCircle2`, `AlertTriangle`, `TrendingUp`, `Sparkles`).
 
 ### VI. Ponytail Implementation Philosophy (Lazy Senior Dev Mode)
 - **Minimal Code & Maximum Simplicity**: The best code is the code never written. Solve every requirement with the smallest, simplest, and most maintainable diff. Skip speculative abstractions, extra layers, wrappers, and config nobody asked for (YAGNI).
@@ -47,7 +52,7 @@ Background operations—including SMS sending (Kavenegar/SMS.ir), Email dispatch
 
 ## Technology Stack & Constraints
 
-- **Frontend**: Next.js 14+ (App Router), TypeScript, Tailwind CSS, shadcn/ui (mandatory for all UI primitives; no raw HTML tags), Vazirmatn Font (`next/font/google`), Lucide Icons, TanStack Query, Zustand / React Hook Form + Zod.
+- **Frontend**: Next.js 14+ (App Router), TypeScript, Tailwind CSS, shadcn/ui (mandatory for all UI primitives; on-demand installation via shadcn CLI; zero raw HTML tags; zero emojis), Vazirmatn Font (`next/font/google`), Lucide Icons (`lucide-react`), TanStack Query, Zustand / React Hook Form + Zod.
 - **Backend**: Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0 (Async), Alembic.
 - **Databases & In-Memory**: PostgreSQL (Primary Relational Store), Redis (OTP, Rate-Limiting, Caching, Asynchronous Queue Broker).
 - **AI Stack**: LangChain, LangGraph, Generative UI streaming via shadcn/ui widgets.
@@ -59,11 +64,11 @@ Background operations—including SMS sending (Kavenegar/SMS.ir), Email dispatch
 1. **Specify**: Define the user stories, acceptance criteria, and edge cases in `specs/`.
 2. **Clarify & Plan**: Align data model, API contracts, and architecture in `plan.md`.
 3. **Task Breakdown**: Generate atomic, dependency-ordered tasks in `tasks.md`.
-4. **Implementation & Strict Design System Gate**: Execute tasks incrementally, verifying database constraints, RBAC endpoint security, absolute absence of raw/plain HTML tags, and full shadcn/ui & token compliance at each step.
+4. **Implementation & Strict Design System Gate**: Execute tasks incrementally, verifying database constraints, RBAC endpoint security, absolute absence of raw/plain HTML tags, zero emoji usage, standardized Lucide icon usage, and full shadcn/ui & token compliance at each step.
 5. **Session Logging**: Each work session logs progress, resolved gaps, and handoffs in `docs/04-implementation-log/`.
 
 ## Governance
 
-This Constitution supersedes all informal instructions. Any deviation from the core principles (such as bypassing RBAC, hardcoding styles, using raw plain HTML tags, skipping async queues, or single-platform neglect) requires explicit documentation and amendment.
+This Constitution supersedes all informal instructions. Any deviation from the core principles (such as bypassing RBAC, hardcoding styles, using raw plain HTML tags, using emojis instead of shadcn icons, skipping async queues, or single-platform neglect) requires explicit documentation and amendment.
 
-**Version**: 1.4.0 | **Ratified**: 2026-11-18 | **Last Amended**: 2026-11-22
+**Version**: 1.5.0 | **Ratified**: 2026-11-18 | **Last Amended**: 2026-11-24
