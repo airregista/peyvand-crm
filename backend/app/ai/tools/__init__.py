@@ -17,10 +17,12 @@ from app.ai.tools.kpis import (
 from app.ai.tools.leads import (
     SearchLeadsInput,
     StageLeadConvertInput,
+    StageCreateLeadInput,
     CreateLeadInput,
     GetUnassignedLeadsInput,
     search_leads,
     stage_lead_convert,
+    stage_create_lead,
     create_lead,
     get_unassigned_leads,
 )
@@ -39,6 +41,10 @@ from app.ai.tools.customers import (
     GetCustomerDossierInput,
     search_customers,
     get_customer_dossier,
+)
+from app.ai.tools.insights import (
+    SmartRecommendationsInput,
+    get_smart_recommendations,
 )
 
 # 1. Activity Tools
@@ -123,12 +129,23 @@ crm_tool_registry.register(
 
 crm_tool_registry.register(
     CRMToolDefinition(
+        name="stage_create_lead",
+        description="آماده‌سازی و استیجینگ ثبت سرنخ جدید در سیستم CRM پیوند برای تأیید کاربر (Human-in-the-Loop).",
+        args_schema=StageCreateLeadInput,
+        allowed_roles={"admin", "sales_manager", "sales_agent"},
+        is_mutating=True,
+        handler=stage_create_lead,
+    )
+)
+
+crm_tool_registry.register(
+    CRMToolDefinition(
         name="create_lead",
-        description="ثبت مستقیم سرنخ جدید در سیستم CRM پیوند.",
+        description="آماده‌سازی و استیجینگ ثبت سرنخ جدید در سیستم CRM پیوند برای تأیید کاربر (Human-in-the-Loop).",
         args_schema=CreateLeadInput,
         allowed_roles={"admin", "sales_manager", "sales_agent"},
-        is_mutating=False,
-        handler=create_lead,
+        is_mutating=True,
+        handler=stage_create_lead,
     )
 )
 
@@ -208,5 +225,17 @@ crm_tool_registry.register(
         allowed_roles={"admin", "sales_manager", "sales_agent"},
         is_mutating=False,
         handler=get_customer_dossier,
+    )
+)
+
+# 6. Proactive Recommendations & Insights
+crm_tool_registry.register(
+    CRMToolDefinition(
+        name="get_smart_recommendations",
+        description="استخراج توصیه‌ها و پیشنهادات هوشمند CRM بر اساس وظایف معوق و معاملات راکد برای کاربر جاری.",
+        args_schema=SmartRecommendationsInput,
+        allowed_roles={"admin", "sales_manager", "sales_agent"},
+        is_mutating=False,
+        handler=get_smart_recommendations,
     )
 )

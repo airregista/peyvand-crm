@@ -18,4 +18,5 @@ export {
   DealPipelineCard,
 } from "./metric-widgets";
 export { CustomerSummaryCard } from "./customer-widgets";
+export { RecommendationCard } from "./recommendation-widget";
 export type * from "./types";

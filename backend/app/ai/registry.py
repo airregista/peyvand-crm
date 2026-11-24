@@ -3,7 +3,7 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Set, Type
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from langchain_core.tools import BaseTool, StructuredTool
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +25,7 @@ class CRMToolDefinition:
 class CRMToolRegistry:
     def __init__(self) -> None:
         self._tools: Dict[str, CRMToolDefinition] = {}
+        self._audit_logs: List[Dict[str, Any]] = []
 
     def register(self, tool_def: CRMToolDefinition) -> None:
         """Register a CRM tool definition."""
@@ -33,6 +34,23 @@ class CRMToolRegistry:
     def get_tool(self, name: str) -> Optional[CRMToolDefinition]:
         """Get a tool definition by name."""
         return self._tools.get(name)
+
+    def log_audit_event(self, entry: Dict[str, Any]) -> None:
+        """Record an in-memory audit log entry, keeping the latest 200 events."""
+        self._audit_logs.append(entry)
+        if len(self._audit_logs) > 200:
+            self._audit_logs = self._audit_logs[-200:]
+
+    def get_audit_logs(
+        self, limit: int = 20, tool_filter: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
+        """Retrieve latest audit logs, newest first, with optional tool filter."""
+        filtered = self._audit_logs
+        if tool_filter and tool_filter.strip():
+            tf = tool_filter.strip().lower()
+            filtered = [log for log in filtered if tf in log.get("tool", "").lower()]
+        max_items = min(max(1, limit), 50)
+        return list(reversed(filtered))[:max_items]
 
     def get_tools_for_role(self, role: str) -> List[CRMToolDefinition]:
         """Return all tool definitions permitted for a specific user role."""
@@ -107,12 +125,14 @@ class CRMToolRegistry:
                 log_entry["status"] = "success"
                 if state_audit_logs is not None:
                     state_audit_logs.append(log_entry)
+                self.log_audit_event(dict(log_entry))
                 return result
             except Exception as ex:
                 log_entry["status"] = "error"
                 log_entry["error"] = str(ex)
                 if state_audit_logs is not None:
                     state_audit_logs.append(log_entry)
+                self.log_audit_event(dict(log_entry))
                 logger.error("Error executing tool %s: %s", tool_def.name, ex)
                 return {"status": "error", "message": f"خطا در اجرای ابزار {tool_def.name}: {str(ex)}"}
 
@@ -126,3 +146,63 @@ class CRMToolRegistry:
 
 # Global tool registry singleton
 crm_tool_registry = CRMToolRegistry()
+
+
+# -------------------------------------------------------------------------
+# T066: Admin-only Tool Audit Logs Query Tool (US2, FR-017)
+# -------------------------------------------------------------------------
+
+class GetToolAuditLogsInput(BaseModel):
+    limit: Optional[int] = Field(
+        default=20,
+        description="حداکثر تعداد لاگ‌های ممیزی ابزارها برای بازگشت (حداکثر ۵۰)",
+    )
+    tool_filter: Optional[str] = Field(
+        default=None,
+        description="فیلتر اختیاری بر اساس نام ابزار",
+    )
+
+
+async def get_tool_audit_logs(
+    limit: Optional[int] = 20,
+    tool_filter: Optional[str] = None,
+    current_user: Optional[User] = None,
+) -> Dict[str, Any]:
+    """
+    Admin-only tool: Returns audit logs of all AI tool executions across users and sessions.
+    """
+    if current_user is None:
+        return {"error": "کاربر احراز هویت نشده است.", "logs": [], "total_count": 0}
+
+    user_role_str = (
+        current_user.role.value
+        if hasattr(current_user.role, "value")
+        else str(current_user.role)
+    )
+    if user_role_str != "admin":
+        return {
+            "error": "دسترسی به لاگ‌های ممیزی سیستم منحصراً ویژه مدیر ارشد (ادمین) است.",
+            "required_role": "admin",
+            "current_role": user_role_str,
+            "logs": [],
+            "total_count": 0,
+        }
+
+    logs = crm_tool_registry.get_audit_logs(limit=limit or 20, tool_filter=tool_filter)
+    return {
+        "status": "success",
+        "total_count": len(logs),
+        "logs": logs,
+    }
+
+
+crm_tool_registry.register(
+    CRMToolDefinition(
+        name="get_tool_audit_logs",
+        description="گزارش و بازرسی لاگ‌های ممیزی اجرای ابزارهای هوش مصنوعی سیستم. دسترسی منحصراً ویژه ادمین (مدیر ارشد).",
+        args_schema=GetToolAuditLogsInput,
+        allowed_roles={"admin"},
+        is_mutating=False,
+        handler=get_tool_audit_logs,
+    )
+)

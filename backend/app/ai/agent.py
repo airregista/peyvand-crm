@@ -69,6 +69,11 @@ class CrmAiAgent:
                 content = getattr(last_msg, "content", "")
                 final_text = str(content) if content else ""
 
+            if out_state.get("iteration_count", 0) >= 10:
+                advisory = "\n\n(توجه: به سقف مجاز مراحل استدلال رسیدیم. جهت دریافت نتیجه دقیق‌تر، پیشنهاد می‌شود دامنه یا فیلترهای پرسش خود را محدودتر فرمایید.)"
+                if advisory.strip() not in (final_text or ""):
+                    final_text = (final_text or "") + advisory
+
             widget = out_state.get("widget_type")
             data = out_state.get("widget_data")
             reasoning_steps = out_state.get("reasoning_steps", [])

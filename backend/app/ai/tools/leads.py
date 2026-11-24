@@ -26,12 +26,15 @@ class StageLeadConvertInput(BaseModel):
     deal_value: Optional[float] = Field(default=0.0, description="ارزش تخمینی معامله جدید (تومان)")
 
 
-class CreateLeadInput(BaseModel):
+class StageCreateLeadInput(BaseModel):
     full_name: str = Field(..., description="نام و نام خانوادگی سرنخ")
     phone: str = Field(..., description="شماره تماس معتبر سرنخ")
     company_name: Optional[str] = Field(default=None, description="نام شرکت یا سازمان سرنخ")
     source: Optional[str] = Field(default="دستیار هوش مصنوعی", description="منبع سرنخ")
     priority: Optional[str] = Field(default="MEDIUM", description="اولویت: 'LOW', 'MEDIUM', 'HIGH'")
+
+
+CreateLeadInput = StageCreateLeadInput
 
 
 class GetUnassignedLeadsInput(BaseModel):
@@ -120,6 +123,10 @@ async def stage_lead_convert(
     if not lead:
         return {"error": f"سرنخ با شناسه {lead_id} یافت نشد."}
 
+    # Preemptive RLS check (T064)
+    if current_user.role == UserRole.SALES_AGENT and lead.assigned_to_id != current_user.id:
+        return {"error": "شما فقط مجاز به تبدیل سرنخ‌های اختصاص‌یافته به خودتان هستید."}
+
     if lead.status == LeadStatus.CONVERTED:
         return {"error": f"سرنخ «{lead.full_name}» قبلاً به مشتری تبدیل شده است."}
 
@@ -140,7 +147,7 @@ async def stage_lead_convert(
     }
 
 
-async def create_lead(
+async def stage_create_lead(
     full_name: str,
     phone: str,
     company_name: Optional[str] = None,
@@ -150,41 +157,37 @@ async def create_lead(
     current_user: Optional[User] = None,
 ) -> Dict[str, Any]:
     """
-    Create a new lead assigned to the current user or sales team.
+    Stage creating a new lead for user confirmation (Human-in-the-Loop, T061).
+    Returns a TASK_ACTION_CARD payload without writing or committing to database.
     """
-    if db is None or current_user is None:
-        return {"error": "دسترسی به پایگاه داده موجود نیست."}
+    if not full_name or not full_name.strip():
+        return {"error": "نام و نام خانوادگی سرنخ الزامی است."}
+    if not phone or not phone.strip():
+        return {"error": "شماره تماس سرنخ الزامی است."}
 
-    pri_enum = LeadPriority.MEDIUM
-    if priority:
-        try:
-            pri_enum = LeadPriority(priority.lower())
-        except Exception:
-            pri_enum = LeadPriority.MEDIUM
+    clean_pri = (priority or "MEDIUM").upper().strip()
+    if clean_pri not in ["LOW", "MEDIUM", "HIGH"]:
+        clean_pri = "MEDIUM"
 
-    lead = Lead(
-        full_name=full_name.strip(),
-        phone=phone.strip(),
-        company_name=company_name.strip() if company_name else None,
-        source=source or "دستیار هوش مصنوعی",
-        priority=pri_enum,
-        status=LeadStatus.NEW,
-        assigned_to_id=current_user.id,
-    )
-    db.add(lead)
-    await db.commit()
-    await db.refresh(lead)
+    staged_params = {
+        "full_name": full_name.strip(),
+        "phone": phone.strip(),
+        "company_name": company_name.strip() if company_name else None,
+        "source": source or "دستیار هوش مصنوعی",
+        "priority": clean_pri,
+    }
 
     return {
-        "status": "success",
-        "lead": {
-            "id": str(lead.id),
-            "full_name": lead.full_name,
-            "phone": lead.phone,
-            "company_name": lead.company_name,
-            "status": "NEW",
-        },
+        "action_type": "CREATE_LEAD",
+        "title": f"ثبت سرنخ جدید: {full_name.strip()}",
+        "staged_params": staged_params,
+        "action_payload": staged_params,
+        "status": "pending_confirmation",
     }
+
+
+# Backwards compatibility alias
+create_lead = stage_create_lead
 
 
 async def get_unassigned_leads(

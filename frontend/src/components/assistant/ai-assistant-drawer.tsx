@@ -30,6 +30,7 @@ import {
   LeadBatchCard,
   DealPipelineCard,
   CustomerSummaryCard,
+  RecommendationCard,
 } from "@/components/generative-ui/widgets";
 import { ReasoningTrace } from "./reasoning-trace";
 import { SessionHistorySelect } from "./session-history-select";
@@ -229,11 +230,24 @@ export function AiAssistantDrawer({
     setInput(promptText);
   };
 
-  const handleConfirmAction = async (actionType: string, stagedParams: Record<string, any>) => {
+  const handleConfirmAction = async (
+    actionType: string,
+    stagedParams: Record<string, any>,
+    msgId?: string
+  ) => {
     await confirmAiAction({
       action_type: actionType as any,
       params: stagedParams,
     });
+    if (msgId) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === msgId && m.data
+            ? { ...m, data: { ...m.data, status: "confirmed" } }
+            : m
+        )
+      );
+    }
   };
 
   const handleCompleteTask = async (activityId: string, title?: string) => {
@@ -477,7 +491,9 @@ export function AiAssistantDrawer({
                     <div className="mt-2.5">
                       <TaskActionCard
                         data={msg.data}
-                        onConfirm={handleConfirmAction}
+                        onConfirm={(actionType, stagedParams) =>
+                          handleConfirmAction(actionType, stagedParams, msg.id)
+                        }
                         onCancel={() => handleCancelAction(msg.id)}
                       />
                     </div>
@@ -533,6 +549,15 @@ export function AiAssistantDrawer({
                       <CustomerSummaryCard
                         data={msg.data}
                         onViewCustomerDossier={() => handleNavigate("/customers")}
+                      />
+                    </div>
+                  )}
+
+                  {msg.widget === "RECOMMENDATION_CARD" && (
+                    <div className="mt-2.5">
+                      <RecommendationCard
+                        data={msg.data}
+                        onActionClick={handleQuickPrompt}
                       />
                     </div>
                   )}

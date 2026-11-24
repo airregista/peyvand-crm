@@ -251,3 +251,22 @@ description: "Task list for Autonomous Role-Aware AI Assistant & Generative UI i
 4. Add User Story 5 (`T032`-`T036`): Multi-Domain CRM Tools.
 5. Add User Story 6 (`T037`-`T041`): Full Generative UI Suite.
 6. Run Final Gates (`T042`-`T045`).
+
+
+---
+
+## Phase 12: Convergence
+
+**Goal**: Address all gaps, discrepancies, and unbuilt scope identified during the multi-agent convergence audit to achieve 100% convergence across specification, architectural plan, and code implementation.
+
+- [X] T061 Enforce Human-in-the-Loop staging for lead creation by converting `create_lead` into `stage_create_lead` returning `TASK_ACTION_CARD` with `is_mutating=True` in `backend/app/ai/tools/leads.py` and implementing `CREATE_LEAD` handler in `POST /api/v1/ai/confirm-action` per FR-018 and Clarification Option C (contradicts)
+- [X] T062 Implement automatic rolling summarization condensing conversations exceeding 10 turns into `AiChatSession.summary` in `backend/app/services/ai_chat_service.py` per FR-008 and US4 (missing)
+- [X] T063 Implement proactive smart recommendations tool `get_smart_recommendations` in `backend/app/ai/tools/insights.py`, register in `backend/app/ai/registry.py`, map to `RECOMMENDATION_CARD` in `backend/app/ai/graph.py`, and build `RecommendationCard` in `frontend/src/components/generative-ui/recommendation-widget.tsx` per FR-014 and US6 (missing)
+- [X] T064 Add preemptive Row-Level Security permission check in `stage_lead_convert` to prevent sales agents from staging conversion cards for unassigned leads in `backend/app/ai/tools/leads.py` per FR-010 and US2 (partial)
+- [X] T065 Isolate database session lifecycle in `auto_generate_title` background task using `AsyncSessionLocal()` instead of request-scoped dependency in `backend/app/services/ai_chat_service.py` per FR-006 and US4 (partial)
+- [X] T066 Implement persistent tool audit log storage and add admin-restricted `get_tool_audit_logs` tool in `backend/app/ai/registry.py` per FR-017 and US2/AC3 (partial)
+- [X] T067 Emit `LEAD_BATCH_CARD` when `search_leads` returns multiple results in `backend/app/ai/graph.py` per FR-014 and US6 (partial)
+- [X] T068 Append Persian polite advisory note suggesting query scope narrowing when ReAct loop hits 10-iteration limit in `backend/app/ai/graph.py` per FR-001 Edge Cases (partial)
+- [X] T069 Synchronize confirmed status (`status: "confirmed"`) to parent message object in `frontend/src/components/assistant/ai-assistant-drawer.tsx` upon successful action confirmation per FR-021 and US6 (partial)
+- [X] T070 Clean up legacy `backend/app/ai/tools.py` file to avoid shadowing modular package `backend/app/ai/tools/` per Plan Modular Structure (unrequested)
+- [X] T071 Execute complete test suite verification (`pytest tests/test_ai_agent.py -v`, `pytest -q`, `npm run typecheck`, `npm run lint`) and verify all convergence tasks pass quality gates per SC-006 (partial)

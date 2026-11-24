@@ -172,13 +172,14 @@ async def action_node(state: AgentSessionState) -> Dict[str, Any]:
         if tool_name == "list_my_activities":
             detected_widget = "TASK_LIST_CARD"
             detected_data = result
-        elif tool_name in ["stage_create_activity", "stage_complete_activity", "stage_deal_update", "stage_lead_convert"]:
+        elif tool_name in ["stage_create_activity", "stage_complete_activity", "stage_deal_update", "stage_lead_convert", "stage_create_lead", "create_lead"]:
             if isinstance(result, dict) and not result.get("error"):
                 detected_widget = "TASK_ACTION_CARD"
                 detected_data = result
                 staged_action = result
         elif tool_name == "search_leads":
-            detected_widget = "LEAD_CARD"
+            leads_list = result.get("leads", []) if isinstance(result, dict) else []
+            detected_widget = "LEAD_BATCH_CARD" if len(leads_list) > 1 else "LEAD_CARD"
             detected_data = result
         elif tool_name in ["get_manager_kpis", "get_agent_personal_kpis"]:
             if isinstance(result, dict) and result.get("error"):
@@ -196,6 +197,9 @@ async def action_node(state: AgentSessionState) -> Dict[str, Any]:
             detected_data = result
         elif tool_name in ["search_customers", "get_customer_dossier"]:
             detected_widget = "CUSTOMER_SUMMARY_CARD"
+            detected_data = result
+        elif tool_name == "get_smart_recommendations":
+            detected_widget = "RECOMMENDATION_CARD"
             detected_data = result
 
         step_text = f"اجرای ابزار `{tool_name}` با پارامترهای {json.dumps(args, ensure_ascii=False)} و دریافت خروجی."

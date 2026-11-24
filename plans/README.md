@@ -48,6 +48,17 @@ excerpt-based drift checks apply.
 | 031 | Extract hardcoded constants + login validation + kill fake shell user | P2 | M | — | DONE |
 | 032 | Dead ui components (tabs/card): adopt or delete | P3 | S | 029 | DONE |
 | 033 | Select RTL (DirectionProvider + trigger text-start) | P1 | S | — | DONE |
+| 034 | AI agent hardening, session lifecycle, and action staging | P1 | M | — | TODO |
+| 035 | Root verify Vitest gate + Windows runner + compose race fix | P1 | S | — | TODO |
+| 036 | Trash restore collision 409 + Alembic downgrade duplicate fix | P1 | S | — | TODO |
+| 037 | Frontend pipeline optimistic key + error sanitization + shamsi drift | P1 | M | — | TODO |
+| 038 | Auth token revocation on Bearer logout + TanStack cache isolation | P2 | S | — | TODO |
+| 039 | Docs truth pass (README counts/Next 16, Spec 018 migration names) | P3 | S | — | TODO |
+| 040 | Test database isolation + strict CI unreachability failure | P2 | M | 035 | TODO |
+| 041 | Service layer decomposition (activities/trash) + tools.py cleanup | P2 | M | 036 | TODO |
+| 042 | Iranian SMS gateway pattern-based OTP lookup (Kavenegar/SMS.ir) | P2 | M | — | TODO |
+| 043 | Leads & Customers streaming CSV/Excel export endpoints | P2 | M | — | TODO |
+| 044 | Automation builder delayed execution and email action parity | P3 | M | — | TODO |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
 
@@ -61,6 +72,11 @@ Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJE
 - **Wave 6 (session-log follow-ups):** 026 (token revocation), 027 (browser auth smoke — can run in parallel with 026: verification-only vs backend code).
 - **Wave 7 (frontend UX consistency, 2026-11-20 audit):** 028 ∥ 031 (disjoint files) → 029 (after 028: leads page overlap) → 030, 032 (after 029: deal-sheet/customers-page overlap).
 - **Wave 7 bugfix:** 033 (Select RTL) — independent of all Wave 7 plans; run first, it's a P1 user-visible bug.
+- **Wave 8 (P1 AI Core & Verification Gates):** 034 ∥ 035 (AI action hardening vs root verify script).
+- **Wave 9 (P1 Data Integrity & P2 Auth Security):** 036 ∥ 038 (trash collision 409 & alembic downgrade vs bearer revocation & query cache).
+- **Wave 10 (P1 Frontend UX & P3 Docs Truth):** 037 ∥ 039 (pipeline board filter keys & error sanitization vs docs truth pass).
+- **Wave 11 (P2 Architecture & Test Modernization):** 040 → 041 (test DB isolation then service decomposition & dead file deletion).
+- **Wave 12 (Product Direction Deliverables):** 042 ∥ 043 → 044 (SMS pattern lookup and CSV export in parallel, then automation delay).
 
 ## Dependency notes (Wave 7)
 

@@ -599,6 +599,210 @@ async def test_confirm_action_update_deal_stage():
     assert db.commit.called
 
 
+@pytest.mark.asyncio
+async def test_stage_create_lead_does_not_commit():
+    """
+    T061: Verifies that staging a new lead returns TASK_ACTION_CARD with
+    action_type='CREATE_LEAD' without writing to the database.
+    """
+    from app.ai.tools.leads import stage_create_lead
+
+    db = _create_mock_db()
+    user = _create_test_user(UserRole.SALES_AGENT)
+
+    result = await stage_create_lead(
+        full_name="علی محمدی",
+        phone="09129998877",
+        company_name="فولاد شرق",
+        priority="HIGH",
+        db=db,
+        current_user=user,
+    )
+
+    assert result["action_type"] == "CREATE_LEAD"
+    assert result["status"] == "pending_confirmation"
+    assert result["staged_params"]["full_name"] == "علی محمدی"
+    assert result["staged_params"]["priority"] == "HIGH"
+    assert db.add.call_count == 0
+    assert db.commit.call_count == 0
+
+
+@pytest.mark.asyncio
+async def test_confirm_action_create_lead():
+    """
+    T061: Verifies that confirming CREATE_LEAD creates and commits the lead record.
+    """
+    from app.api.ai_agent import confirm_action
+    from app.schemas.ai_chat import ConfirmActionRequest
+
+    db = _create_mock_db()
+    user = _create_test_user(UserRole.SALES_AGENT)
+
+    req = ConfirmActionRequest(
+        action_type="CREATE_LEAD",
+        params={
+            "full_name": "علی محمدی",
+            "phone": "09129998877",
+            "company_name": "فولاد شرق",
+            "priority": "high",
+        },
+    )
+
+    res = await confirm_action(req, db=db, current_user=user)
+    assert res.status == "success"
+    assert res.action_type == "CREATE_LEAD"
+    assert "علی محمدی" in res.message
+    assert db.add.called
+    assert db.commit.called
+
+
+@pytest.mark.asyncio
+async def test_stage_lead_convert_preemptive_rls_guard():
+    """
+    T064: Verifies that stage_lead_convert preemptively blocks sales_agent
+    from staging conversion of a lead assigned to another representative.
+    """
+    from app.ai.tools.leads import stage_lead_convert
+    from app.models.lead import Lead, LeadStatus
+
+    db = _create_mock_db()
+    agent_user = _create_test_user(UserRole.SALES_AGENT)
+
+    other_user_id = uuid_mod.uuid4()
+    mock_lead = Lead(
+        full_name="سرنخ همکار",
+        phone="09125554433",
+        assigned_to_id=other_user_id,
+        status=LeadStatus.NEW,
+    )
+    mock_lead.id = uuid_mod.uuid4()
+
+    res_mock = MagicMock()
+    res_mock.scalar_one_or_none.return_value = mock_lead
+    db.execute = AsyncMock(return_value=res_mock)
+
+    # 1. Blocked for sales_agent on another agent's lead
+    res_blocked = await stage_lead_convert(
+        lead_id=str(mock_lead.id),
+        db=db,
+        current_user=agent_user,
+    )
+    assert "error" in res_blocked
+    assert "شما فقط مجاز به تبدیل سرنخ‌های اختصاص‌یافته به خودتان هستید" in res_blocked["error"]
+
+    # 2. Allowed when lead is assigned to current agent
+    mock_lead.assigned_to_id = agent_user.id
+    res_allowed = await stage_lead_convert(
+        lead_id=str(mock_lead.id),
+        db=db,
+        current_user=agent_user,
+    )
+    assert res_allowed["action_type"] == "CONVERT_LEAD"
+    assert res_allowed["status"] == "pending_confirmation"
+
+
+@pytest.mark.asyncio
+async def test_rolling_summarization_on_long_session():
+    """
+    T062 / FR-019: Tests rolling summarization when message count exceeds 10 turns.
+    Older messages are condensed and saved to session.summary.
+    """
+    from app.services.ai_chat_service import AiChatService
+    from app.models.ai_chat import AiChatSession, AiChatMessage
+
+    db = _create_mock_db()
+    user = _create_test_user(UserRole.SALES_AGENT)
+    service = AiChatService(db)
+
+    session = AiChatSession(id=uuid_mod.uuid4(), user_id=user.id, title="گفتگوی طولانی")
+
+    # Create 12 mock messages
+    messages = []
+    for i in range(12):
+        role = "user" if i % 2 == 0 else "assistant"
+        msg = AiChatMessage(
+            id=uuid_mod.uuid4(),
+            session_id=session.id,
+            role=role,
+            content=f"پیام تستی شماره {i+1} در رابطه با معامله و قرارداد",
+        )
+        messages.append(msg)
+
+    res_msgs = MagicMock()
+    res_msgs.scalars.return_value.all.return_value = messages
+
+    res_session = MagicMock()
+    res_session.scalar_one_or_none.return_value = session
+
+    db.execute = AsyncMock(side_effect=[res_msgs, res_session])
+
+    with patch("app.core.config.settings.GEMINI_API_KEY", None):
+        summary = await service.update_rolling_summary(session.id)
+
+    assert summary is not None
+    assert "خلاصه سوابق" in summary
+    assert session.summary == summary
+    assert db.commit.called
+
+
+@pytest.mark.asyncio
+async def test_auto_generate_title_fallback_and_safety():
+    """
+    T065 / US4: Tests auto_generate_title gracefully extracts Persian title
+    and persists without raising InterfaceError.
+    """
+    from app.services.ai_chat_service import AiChatService
+    from app.models.ai_chat import AiChatSession
+
+    db = _create_mock_db()
+    user = _create_test_user(UserRole.SALES_AGENT)
+    service = AiChatService(db)
+
+    session = AiChatSession(id=uuid_mod.uuid4(), user_id=user.id, title="گفتگوی جدید")
+    res_session = MagicMock()
+    res_session.scalar_one_or_none.return_value = session
+    db.execute = AsyncMock(return_value=res_session)
+
+    with patch("app.core.config.settings.GEMINI_API_KEY", None):
+        title = await service.auto_generate_title(session.id, "بررسی قرارداد سالانه شرکت پتروشیمی")
+
+    assert title is not None
+    assert len(title.split()) <= 4
+    assert session.title == title
+
+
+@pytest.mark.asyncio
+async def test_get_tool_audit_logs_rbac():
+    """
+    T066 / US2 / FR-017: Tests admin-only access to AI tool audit logs.
+    Sales agents are denied access, while admins can inspect audit entries.
+    """
+    from app.ai.registry import crm_tool_registry, get_tool_audit_logs
+
+    agent_user = _create_test_user(UserRole.SALES_AGENT)
+    admin_user = _create_test_user(UserRole.ADMIN)
+
+    # 1. Agent denied
+    res_agent = await get_tool_audit_logs(current_user=agent_user)
+    assert "error" in res_agent
+    assert res_agent["required_role"] == "admin"
+
+    # 2. Admin allowed
+    crm_tool_registry.log_audit_event({
+        "tool": "list_my_activities",
+        "user_id": str(agent_user.id),
+        "role": "sales_agent",
+        "status": "success",
+    })
+
+    res_admin = await get_tool_audit_logs(current_user=admin_user)
+    assert res_admin["status"] == "success"
+    assert res_admin["total_count"] >= 1
+    assert any(log["tool"] == "list_my_activities" for log in res_admin["logs"])
+
+
+
+
 
 
 

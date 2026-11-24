@@ -13,7 +13,7 @@ from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.activity import Activity, ActivityType
 from app.models.deal import Deal, DealStatus
-from app.models.lead import Lead, LeadStatus
+from app.models.lead import Lead, LeadPriority, LeadStatus
 from app.models.user import User, UserRole
 from app.schemas.ai_chat import (
     AiChatMessageResponse,
@@ -104,6 +104,12 @@ async def chat_with_assistant(
             session.id,
             payload.message,
         )
+
+    # 6. Trigger async rolling summarization if message history exceeds sliding window (FR-019, T062)
+    background_tasks.add_task(
+        chat_service.update_rolling_summary,
+        session.id,
+    )
 
     return AiChatResponse(
         session_id=session.id,
@@ -360,6 +366,44 @@ async def confirm_action(
             action_type="UPDATE_DEAL_STAGE",
             message=f"مرحله معامله «{deal.title}» با موفقیت به‌روزرسانی شد.",
             entity_id=str(deal.id),
+        )
+
+    # E: CREATE_LEAD (T061)
+    elif action_type == "CREATE_LEAD":
+        full_name = (params.get("full_name") or "").strip()
+        phone = (params.get("phone") or "").strip()
+        if not full_name or not phone:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="نام و شماره تماس سرنخ الزامی است.",
+            )
+
+        company_name = params.get("company_name")
+        source = params.get("source") or "دستیار هوش مصنوعی"
+        raw_priority = (params.get("priority") or "MEDIUM").lower()
+        try:
+            priority_enum = LeadPriority(raw_priority)
+        except ValueError:
+            priority_enum = LeadPriority.MEDIUM
+
+        lead = Lead(
+            full_name=full_name,
+            phone=phone,
+            company_name=company_name.strip() if company_name else None,
+            source=source,
+            priority=priority_enum,
+            status=LeadStatus.NEW,
+            assigned_to_id=current_user.id,
+        )
+        db.add(lead)
+        await db.commit()
+        await db.refresh(lead)
+
+        return ConfirmActionResponse(
+            status="success",
+            action_type="CREATE_LEAD",
+            message=f"سرنخ «{lead.full_name}» با موفقیت در پایگاه داده پیوند ثبت شد.",
+            entity_id=str(lead.id),
         )
 
     else:
