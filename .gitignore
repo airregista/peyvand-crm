@@ -59,6 +59,8 @@ redis_data/
 .playwright-cli/
 .qa-chrome-profile/
 audit-shots/
+# Demo recording assets: bulky webm/png + auth state files containing tokens
+demo-assets/
 frontend/swc*.tgz
 
 # IDE & OS

@@ -5,8 +5,8 @@
   "main": "index.js",
   "scripts": {
     "rea": "rea",
-    "test:backend": "cd backend && python -m pytest -q",
-    "test:frontend": "cd frontend && npm run typecheck && npm run lint",
+    "test:backend": "node scripts/test-backend.cjs",
+    "test:frontend": "cd frontend && npm run typecheck && npm run lint && npm run test",
     "verify": "npm run test:backend && npm run test:frontend"
   },
   "keywords": [],
