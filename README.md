@@ -2,7 +2,7 @@
 
 ## پروژه (Project)
 
-Peyvand CRM — Persian sales CRM. Frontend: Next.js 14 (App Router), Backend: FastAPI, PostgreSQL, Redis + ARQ worker. Spec-driven repo: features live in `specs/<NNN-feature>/`.
+Peyvand CRM — Persian sales CRM. Frontend: Next.js 16 (App Router), Backend: FastAPI, PostgreSQL, Redis + ARQ worker. Spec-driven repo: features live in `specs/<NNN-feature>/`.
 
 ## ساختار (Layout)
 
@@ -14,20 +14,21 @@ Peyvand CRM — Persian sales CRM. Frontend: Next.js 14 (App Router), Backend: F
 
 ## راه‌اندازی (Setup)
 
-- **Python**: conda env `ai_bootcamp` (Python 3.12) — deps in `backend/requirements.txt`. On this machine: `C:\Users\user\miniconda3\envs\ai_bootcamp\python.exe`. Note: `python` on PATH resolves to base conda (3.13, no pytest), so root `npm run test:backend` fails here — use the explicit interpreter path.
+- **Python**: conda env `ai_bootcamp` (Python 3.12) — runtime deps in `backend/requirements.txt`, test deps in `backend/requirements-dev.txt`. Root `npm run test:backend` automatically discovers virtualenvs and Conda environments via `scripts/test-backend.cjs`.
 - **Frontend**: `cd frontend && npm ci` (lockfile `frontend/package-lock.json` exists)
 - **Infra**: `docker compose up -d postgres redis` (compose file at root; postgres :5432, redis :6379)
-- **DB init**: `cd backend && alembic upgrade head` then `& "C:\Users\user\miniconda3\envs\ai_bootcamp\python.exe" -m app.initial_data` (seed users; dev OTP bypass exists for seeded phones)
+- **DB init**: `cd backend && alembic upgrade head` then `node scripts/test-backend.cjs -m app.initial_data` (seed users; dev OTP bypass exists for seeded phones)
 
 ## گیتهای تأیید (Verification gates)
 
 | Gate | Command | Expected |
 |---|---|---|
-| Backend tests | `cd backend` then `$env:PYTHONIOENCODING="utf-8"; & "C:\Users\user\miniconda3\envs\ai_bootcamp\python.exe" -m pytest -q` | 49+ passed |
+| Backend tests | `npm run test:backend` (or `node scripts/test-backend.cjs`) | 277 passed |
+| Frontend tests | `cd frontend && npm run test` | 101 passed |
 | Frontend typecheck | `cd frontend && npm run typecheck` | exit 0 |
 | Frontend lint | `cd frontend && npm run lint` | exit 0 |
-| One command (root) | `npm run verify` | both sides green |
+| One command (root) | `npm run verify` | all gates green (backend + vitest + typecheck + lint) |
 
-## نکتهی شناخته‌شده (Known caveat)
+## کانتینرها و مایگریشن (Containers & Migrations)
 
-`docker compose up -d` alone starts a backend whose database has no tables unless `alembic upgrade head` has run first (fix tracked in `plans/021`).
+`docker compose up -d` handles database migrations automatically via `backend/entrypoint.sh` before starting the service. The `worker` service waits for `backend` to become healthy before launching the background ARQ worker queue.

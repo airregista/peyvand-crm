@@ -48,17 +48,17 @@ excerpt-based drift checks apply.
 | 031 | Extract hardcoded constants + login validation + kill fake shell user | P2 | M | — | DONE |
 | 032 | Dead ui components (tabs/card): adopt or delete | P3 | S | 029 | DONE |
 | 033 | Select RTL (DirectionProvider + trigger text-start) | P1 | S | — | DONE |
-| 034 | AI agent hardening, session lifecycle, and action staging | P1 | M | — | TODO |
-| 035 | Root verify Vitest gate + Windows runner + compose race fix | P1 | S | — | TODO |
-| 036 | Trash restore collision 409 + Alembic downgrade duplicate fix | P1 | S | — | TODO |
-| 037 | Frontend pipeline optimistic key + error sanitization + shamsi drift | P1 | M | — | TODO |
-| 038 | Auth token revocation on Bearer logout + TanStack cache isolation | P2 | S | — | TODO |
-| 039 | Docs truth pass (README counts/Next 16, Spec 018 migration names) | P3 | S | — | TODO |
-| 040 | Test database isolation + strict CI unreachability failure | P2 | M | 035 | TODO |
-| 041 | Service layer decomposition (activities/trash) + tools.py cleanup | P2 | M | 036 | TODO |
-| 042 | Iranian SMS gateway pattern-based OTP lookup (Kavenegar/SMS.ir) | P2 | M | — | TODO |
-| 043 | Leads & Customers streaming CSV/Excel export endpoints | P2 | M | — | TODO |
-| 044 | Automation builder delayed execution and email action parity | P3 | M | — | TODO |
+| 034 | AI agent hardening, session lifecycle, and action staging | P1 | M | — | DONE |
+| 035 | Root verify Vitest gate + Windows runner + compose race fix | P1 | S | — | DONE |
+| 036 | Trash restore collision 409 + Alembic downgrade duplicate fix | P1 | S | — | DONE |
+| 037 | Frontend pipeline optimistic key + error sanitization + shamsi drift | P1 | M | — | DONE |
+| 038 | Auth token revocation on Bearer logout + TanStack cache isolation | P2 | S | — | DONE |
+| 039 | Docs truth pass (README counts/Next 16, Spec 018 migration names) | P3 | S | — | DONE |
+| 040 | Test database isolation + strict CI unreachability failure | P2 | M | 035 | DONE |
+| 041 | Service layer decomposition (activities/trash) + tools.py cleanup | P2 | M | 036 | DONE |
+| 042 | Iranian SMS gateway pattern-based OTP lookup (Kavenegar/SMS.ir) | P2 | M | — | DONE |
+| 043 | Leads & Customers streaming CSV/Excel export endpoints | P2 | M | — | DONE |
+| 044 | Automation builder delayed execution and email action parity | P3 | M | — | DONE |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
 

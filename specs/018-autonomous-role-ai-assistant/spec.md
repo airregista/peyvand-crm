@@ -238,6 +238,6 @@ The assistant renders visually rich, interactive Generative UI widgets directly 
 ## Assumptions
 
 - The primary LLM engine is Google Gemini (`gemini-3.5-flash-lite` or configured via `GEMINI_MODEL`) using Google AI Studio API key.
-- Chat session tables are created in PostgreSQL via an Alembic migration (`0018_ai_chat_sessions.py`).
+- Chat session tables are created in PostgreSQL via an Alembic migration (`0006_ai_chat_sessions.py`).
 - Offline and unit testing environments without a live Google API key continue to execute successfully using mocked tool-calling harnesses to keep the test suite hermetic and fast.
 - The assistant is accessible across all CRM dashboard views through the existing floating launcher button and responsive drawer.

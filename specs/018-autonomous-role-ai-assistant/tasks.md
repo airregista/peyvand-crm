@@ -38,7 +38,7 @@ description: "Task list for Autonomous Role-Aware AI Assistant & Generative UI i
 **⚠️ CRITICAL**: All user stories depend on these models and base graph infrastructure.
 
 - [X] T005 Create SQLAlchemy models `AiChatSession` (including `summary` column and composite index `ix_ai_chat_sessions_user_updated`) and `AiChatMessage` (including composite index `ix_ai_chat_messages_session_created`) in `backend/app/models/ai_chat.py` with foreign keys, cascading deletes, and UTC datetime defaults (F-12)
-- [X] T006 Create Alembic migration script `backend/alembic/versions/0018_ai_chat_sessions.py` for `ai_chat_sessions` and `ai_chat_messages` tables with composite indexes (`ix_ai_chat_sessions_user_updated`, `ix_ai_chat_messages_session_created`) and `downgrade()` support, and apply it with `alembic upgrade head` (F-12)
+- [X] T006 Create Alembic migration script `backend/alembic/versions/0006_ai_chat_sessions.py` for `ai_chat_sessions` and `ai_chat_messages` tables with composite indexes (`ix_ai_chat_sessions_user_updated`, `ix_ai_chat_messages_session_created`) and `downgrade()` support, and apply it with `alembic upgrade head` (F-12)
 - [X] T007 [P] Define Pydantic v2 schemas in `backend/app/schemas/ai_chat.py` with field aliases (`text`/`content`, `widget`/`widget_type`, `data`/`widget_payload`, `reasoning`/`reasoning_trace`) for session CRUD, chat requests, and Generative UI responses
 - [X] T008 [P] Define `AgentSessionState` TypedDict with `Annotated[list[BaseMessage], add_messages]` reducer, `rolling_summary`, and `tool_audit_logs` in `backend/app/ai/state.py`
 - [X] T009 Implement dynamic tool registry `CRMToolRegistry` with role-based filtering (`allowed_roles`) and tool execution audit logging interceptor (FR-017) in `backend/app/ai/registry.py`

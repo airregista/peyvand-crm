@@ -40,7 +40,7 @@
 
 ### Decision 4: Persistent Multi-Session Memory & Database Schema
 - **Decision**:
-  - Create two dedicated PostgreSQL tables: `ai_chat_sessions` and `ai_chat_messages` via Alembic migration `0018_ai_chat_sessions.py`.
+  - Create two dedicated PostgreSQL tables: `ai_chat_sessions` and `ai_chat_messages` via Alembic migration `0006_ai_chat_sessions.py`.
   - Provide RESTful session CRUD endpoints under `/api/v1/ai/sessions`.
   - Provide asynchronous Persian auto-titling for new sessions using a lightweight 2-4 word prompt after the first conversational turn.
   - Sliding context window: Load the last 10 messages for prompt execution, with a condensed rolling summary of older turns injected into the system prompt.

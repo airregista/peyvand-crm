@@ -31,6 +31,7 @@
 
 ## Notes
 
-- All checklist criteria have passed successfully on the first iteration.
+- All checklist criteria have passed successfully on the first iteration and confirmed after clarification.
+- Clarification session (2026-11-24) resolved 3 key decisions: delayed automation re-evaluation, unlimited streaming export O(1) memory, and DEV vs PROD SMS fallback.
 - The specification directly addresses and consolidates implementation plans 034 through 044 across 10 prioritized user stories.
 - Ready for `/speckit-plan` or next phase.

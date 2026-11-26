@@ -80,7 +80,7 @@ specs/018-autonomous-role-ai-assistant/
 ```text
 backend/
 ├── alembic/versions/
-│   └── 0018_ai_chat_sessions.py             # Migration for ai_chat_sessions and ai_chat_messages
+│   └── 0006_ai_chat_sessions.py             # Migration for ai_chat_sessions and ai_chat_messages
 ├── app/
 │   ├── ai/
 │   │   ├── __init__.py
