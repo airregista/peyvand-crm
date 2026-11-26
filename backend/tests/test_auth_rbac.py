@@ -72,6 +72,24 @@ async def test_otp_max_failed_attempts():
     assert "بیش از ۳ بار" in exc.value.detail
 
 
+@pytest.mark.asyncio
+async def test_otp_delivery_failure_returns_503(monkeypatch):
+    mock_redis = MockRedis()
+    service = OtpService(mock_redis)
+    phone = "09125556677"
+
+    async def _failing_send(p, code):
+        from app.services.providers import SendResult
+        return SendResult(ok=False, error="sms provider not configured")
+
+    monkeypatch.setattr("app.services.providers.send_otp_sms", _failing_send)
+
+    with pytest.raises(HTTPException) as exc:
+        await service.request_otp(phone)
+    assert exc.value.status_code == 503
+    assert "سرویس ارسال پیامک در دسترس نیست" in exc.value.detail
+
+
 def test_jwt_token_generation_and_expiration():
     payload = {"sub": str(uuid.uuid4()), "role": "sales_agent"}
     token = create_access_token(payload)

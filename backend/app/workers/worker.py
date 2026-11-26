@@ -4,6 +4,7 @@ from arq.connections import RedisSettings
 from app.core.config import settings
 from app.workers.tasks import (
     dispatch_campaign_batch,
+    execute_delayed_action_task,
     send_email_task,
     send_sms_task,
 )
@@ -24,6 +25,7 @@ class WorkerSettings:
         send_sms_task,
         send_email_task,
         dispatch_campaign_batch,
+        execute_delayed_action_task,
     ]
     on_startup = startup
     on_shutdown = shutdown

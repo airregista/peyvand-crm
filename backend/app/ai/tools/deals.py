@@ -1,5 +1,5 @@
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,7 +14,7 @@ from app.models.user import User, UserRole
 # -------------------------------------------------------------------------
 
 class GetPipelineSummaryInput(BaseModel):
-    pipeline_id: Optional[str] = Field(default=None, description="شناسه پایپ‌لاین فروش در صورت وجود")
+    pipeline_id: Optional[Union[uuid.UUID, str]] = Field(default=None, description="شناسه پایپ‌لاین فروش (UUID)")
 
 
 class ListDealsByStageInput(BaseModel):
@@ -42,25 +42,32 @@ class StageDealUpdateInput(BaseModel):
 # -------------------------------------------------------------------------
 
 async def get_pipeline_summary(
-    pipeline_id: Optional[str] = None,
+    pipeline_id: Optional[Union[uuid.UUID, str]] = None,
     db: Optional[AsyncSession] = None,
     current_user: Optional[User] = None,
 ) -> Dict[str, Any]:
     """
     Returns pipeline summary grouped by stages with deal counts and values.
     Enforces Row-Level Security: sales_agent sees only their owned deals.
+    Optional pipeline_id scopes metrics to the designated pipeline.
     """
     if db is None or current_user is None:
         return {"stages": [], "total_pipeline_value": 0}
 
-    # Fetch default pipeline with stages
-    query_p = select(Pipeline).options(selectinload(Pipeline.stages))
+    p_uuid: Optional[uuid.UUID] = None
     if pipeline_id:
-        try:
-            p_uuid = uuid.UUID(pipeline_id)
-            query_p = query_p.where(Pipeline.id == p_uuid)
-        except Exception:
-            pass
+        if isinstance(pipeline_id, uuid.UUID):
+            p_uuid = pipeline_id
+        else:
+            try:
+                p_uuid = uuid.UUID(str(pipeline_id))
+            except Exception:
+                p_uuid = None
+
+    # Fetch default or specified pipeline with stages
+    query_p = select(Pipeline).options(selectinload(Pipeline.stages))
+    if p_uuid:
+        query_p = query_p.where(Pipeline.id == p_uuid)
     res_p = await db.execute(query_p)
     pipeline = res_p.scalars().first()
 
@@ -70,8 +77,11 @@ async def get_pipeline_summary(
     stages = sorted(pipeline.stages, key=lambda s: s.order_index)
     total_val = 0.0
 
-    # Query deals
+    # Query deals scoped to pipeline stages and user role
+    stage_ids = [s.id for s in stages]
     deal_query = select(Deal).where(Deal.deleted_at.is_(None))
+    if stage_ids:
+        deal_query = deal_query.where(Deal.stage_id.in_(stage_ids))
     if current_user.role == UserRole.SALES_AGENT:
         deal_query = deal_query.where(Deal.owner_id == current_user.id)
 

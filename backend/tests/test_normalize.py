@@ -30,8 +30,10 @@ def test_garbage_rejected():
     assert normalize_phone("12345") is None
 
 
-def test_landline_rejected():
-    assert normalize_phone("02112345678") is None
+def test_landline_accepted():
+    assert normalize_phone("02112345678") == "02112345678"
+    assert normalize_phone("88776655") == "88776655"
+    assert normalize_phone("+98 21 8877 6655") == "02188776655"
 
 
 def test_empty_rejected():
@@ -48,10 +50,19 @@ def test_customer_create_accepts_persian_digits_and_canonicalizes():
     assert c.phone == "09123456789"
 
 
-def test_customer_create_rejects_landline():
+def test_customer_create_accepts_landline():
+    from app.schemas.customer import CustomerCreate
+
+    c1 = CustomerCreate(name="x", phone="02112345678")
+    assert c1.phone == "02112345678"
+    c2 = CustomerCreate(name="x", phone="88776655")
+    assert c2.phone == "88776655"
+
+
+def test_customer_create_rejects_garbage():
     from pydantic import ValidationError
 
     from app.schemas.customer import CustomerCreate
 
     with pytest.raises(ValidationError):
-        CustomerCreate(name="x", phone="02112345678")
+        CustomerCreate(name="x", phone="12345")

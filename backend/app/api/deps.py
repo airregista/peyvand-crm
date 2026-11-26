@@ -15,13 +15,22 @@ from app.services.otp_service import OtpService
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/otp/verify", auto_error=False)
 
+# SSE streaming endpoints allowed to authenticate via ?token= query parameter (FR-008, T029)
+SSE_STREAMING_PATHS = {
+    "/api/v1/ai/chat/stream",
+    "/api/v1/campaigns/stream",
+    "/api/v1/reporting/stream",
+}
+
 
 async def get_auth_token(
     request: Request,
     token: str | None = Depends(oauth2_scheme),
 ) -> str | None:
     """Token source resolution: Authorization Bearer first (API/script clients),
-    then HttpOnly access cookie (browser sessions), and query param ?token= (SSE / EventSource)."""
+    then HttpOnly access cookie (browser sessions).
+    Query parameter ?token= is strictly restricted to SSE streaming routes (FR-008, T029).
+    """
     if token:
         return token
     cookie_token = request.cookies.get("peyvand_access")
@@ -29,7 +38,9 @@ async def get_auth_token(
         return cookie_token
     query_token = request.query_params.get("token")
     if query_token:
-        return query_token
+        path = request.url.path.rstrip("/")
+        if path in SSE_STREAMING_PATHS or path.endswith("/stream"):
+            return query_token
     return None
 
 

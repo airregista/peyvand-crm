@@ -4,6 +4,7 @@ Sandbox mode (no keys): log-only delivery, returns a fake provider id — dev/te
 import asyncio
 import logging
 import smtplib
+import uuid
 from email.mime.text import MIMEText
 
 import httpx
@@ -73,6 +74,63 @@ async def send_sms(phone: str, message: str) -> SendResult:
         return SendResult(ok=False, error=f"unknown provider {provider}")
     except Exception as exc:
         logger.warning("SMS send via %s failed for %s: %s", provider, masked, exc)
+        return SendResult(ok=False, error=str(exc))
+
+
+async def send_otp_sms(phone: str, code: str) -> SendResult:
+    """Deliver one OTP verification SMS using fast pattern/template endpoints (FR-019, T032-T034).
+    Sandbox (no keys, dev/test only): log OTP code to console/logger and return fake id.
+    In prod, missing keys fail without logging the code (caller raises structured 503).
+    """
+    masked = phone[:4] + "****" + phone[-2:] if len(phone) >= 6 else "***"
+    provider = _active_sms_provider()
+
+    # T034: DEV sandbox fallback logs OTP code so local testing is frictionless;
+    # in prod a missing provider must never leak the code to logs (FR-019)
+    if provider is None:
+        if settings.ENVIRONMENT.lower() in {"development", "dev", "test"}:
+            logger.info("[SMS SANDBOX] OTP for %s: %s", masked, code)
+            print(f"[SMS SANDBOX] OTP for {masked}: {code}")
+            return SendResult(ok=True, provider_message_id=f"sandbox-otp-{uuid.uuid4().hex[:8]}")
+        return SendResult(ok=False, error="sms provider not configured")
+
+    try:
+        if provider == "KAVENEGAR":
+            # T032: Kavenegar VerifyLookup API
+            key = settings.KAVENEGAR_API_KEY
+            template = getattr(settings, "KAVENEGAR_OTP_TEMPLATE", "peyvand-verify") or "peyvand-verify"
+            async with httpx.AsyncClient(timeout=15) as client:
+                r = await client.get(
+                    f"https://api.kavenegar.com/v1/{key}/verify/lookup.json",
+                    params={"receptor": phone, "token": code, "template": template},
+                )
+                r.raise_for_status()
+                data = r.json()
+            mid = str(data.get("entries", [{}])[0].get("messageid", ""))
+            return SendResult(ok=True, provider_message_id=mid)
+
+        if provider == "SMS_IR":
+            # T033: SMS.ir SendVerify Fast Send API
+            key = settings.SMS_IR_API_KEY
+            template_id = int(getattr(settings, "SMS_IR_OTP_TEMPLATE_ID", 100000) or 100000)
+            async with httpx.AsyncClient(timeout=15) as client:
+                r = await client.post(
+                    "https://api.sms.ir/v1/send/verify",
+                    headers={"x-api-key": key, "Accept": "application/json"},
+                    json={
+                        "mobile": phone,
+                        "templateId": template_id,
+                        "parameters": [{"name": "Code", "value": str(code)}],
+                    },
+                )
+                r.raise_for_status()
+                data = r.json()
+            mid = str(data.get("data", {}).get("messageId", ""))
+            return SendResult(ok=True, provider_message_id=mid)
+
+        return SendResult(ok=False, error=f"unknown provider {provider}")
+    except Exception as exc:
+        logger.warning("OTP SMS send via %s failed for %s: %s", provider, masked, exc)
         return SendResult(ok=False, error=str(exc))
 
 

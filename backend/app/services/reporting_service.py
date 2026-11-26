@@ -8,6 +8,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+try:
+    import jdatetime
+except ImportError:  # pragma: no cover
+    jdatetime = None
+
 from app.models.activity import Activity, ActivityType
 from app.models.customer import Customer
 from app.models.deal import Deal, DealStatus, Pipeline, PipelineStage
@@ -43,6 +48,10 @@ def ensure_utc(dt: Optional[datetime]) -> datetime:
 
 
 def gregorian_to_jalali(gy: int, gm: int, gd: int) -> tuple[int, int, int]:
+    """Convert Gregorian date to Jalali (jy, jm, jd). Uses jdatetime when available (FR-027, T045)."""
+    if jdatetime is not None:
+        jdate = jdatetime.date.fromgregorian(year=gy, month=gm, day=gd)
+        return jdate.year, jdate.month, jdate.day
     # shortcut: approximates Jalali month boundaries from UTC timestamps, upgrade if cross-decade reporting needed
     g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
     gy2 = gy + 1 if (gm > 2) else gy
@@ -64,6 +73,10 @@ def gregorian_to_jalali(gy: int, gm: int, gd: int) -> tuple[int, int, int]:
 
 
 def jalali_to_gregorian(jy: int, jm: int, jd: int) -> tuple[int, int, int]:
+    """Convert Jalali date to Gregorian (gy, gm, gd). Uses jdatetime when available (FR-027, T045)."""
+    if jdatetime is not None:
+        gdate = jdatetime.date(jy, jm, jd).togregorian()
+        return gdate.year, gdate.month, gdate.day
     # shortcut: approximates Jalali month boundaries from UTC timestamps, upgrade if cross-decade reporting needed
     jy += 1595
     days = -355668 + (365 * jy) + ((jy // 33) * 8) + (((jy % 33) + 3) // 4) + jd + ((jm - 1) * 31 if jm < 7 else ((jm - 7) * 30) + 186)
@@ -104,36 +117,17 @@ JALALI_MONTH_NAMES = {
     12: "اسفند",
 }
 
-MONTH_LABELS = {
-    1: "دی",
-    2: "بهمن",
-    3: "اسفند",
-    4: "فروردین",
-    5: "اردیبهشت",
-    6: "خرداد",
-    7: "تیر",
-    8: "مرداد",
-    9: "شهریور",
-    10: "مهر",
-    11: "آبان",
-    12: "آذر",
-}
-
-
 def _generate_recent_months(num_months: int = 6) -> List[tuple[str, str]]:
-    """Return list of (period, label) tuples for the last num_months up to current month."""
+    """Return list of (period, label) tuples for the last num_months Jalali months up to the current Jalali month (FR-027)."""
     now = datetime.now(timezone.utc)
+    jy, jm, _ = gregorian_to_jalali(now.year, now.month, now.day)
     months = []
-    y = now.year
-    m = now.month
     for _ in range(num_months):
-        period = f"{y:04d}-{m:02d}"
-        label = MONTH_LABELS.get(m, f"ماه {m}")
-        months.append((period, label))
-        m -= 1
-        if m == 0:
-            m = 12
-            y -= 1
+        months.append((f"{jy}-{jm:02d}", JALALI_MONTH_NAMES.get(jm, f"ماه {jm}")))
+        jm -= 1
+        if jm == 0:
+            jm = 12
+            jy -= 1
     months.reverse()
     return months
 
@@ -273,10 +267,10 @@ class ReportingService:
         total_closed = won_count + lost_count
         win_rate = round((won_count / total_closed * 100), 1) if total_closed > 0 else 0.0
 
-        # 4. Active Leads
+        # 4. New Leads (FR-007)
         leads_res = await self.db.execute(
             select(func.count(Lead.id)).where(
-                Lead.deleted_at.is_(None), Lead.status != LeadStatus.CONVERTED
+                Lead.deleted_at.is_(None), Lead.status == LeadStatus.NEW
             )
         )
         active_leads = leads_res.scalar() or 0
@@ -292,23 +286,28 @@ class ReportingService:
         # without one, it stays the trailing 6-month window.
         if from_date or to_date:
             months_in_range: list[tuple[str, str]] = []
-            cursor = (from_date or to_date).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-            end = (to_date or datetime.now(timezone.utc))
-            while cursor <= end:
-                months_in_range.append((cursor.strftime("%Y-%m"), ""))
-                cursor = (
-                    cursor.replace(month=cursor.month % 12 + 1, year=cursor.year + (1 if cursor.month == 12 else 0))
-                )
+            start_jy, start_jm, _ = gregorian_to_jalali(
+                (from_date or to_date).year, (from_date or to_date).month, (from_date or to_date).day
+            )
+            end_ref = to_date or datetime.now(timezone.utc)
+            end_jy, end_jm, _ = gregorian_to_jalali(end_ref.year, end_ref.month, end_ref.day)
+            jy, jm = start_jy, start_jm
+            while (jy, jm) <= (end_jy, end_jm):
+                months_in_range.append((f"{jy}-{jm:02d}", JALALI_MONTH_NAMES.get(jm, f"ماه {jm}")))
+                jm = jm % 12 + 1
+                if jm == 1:
+                    jy += 1
             month_data = {
                 period: {
                     "period": period,
-                    "label": period,
+                    "label": label,
                     "won_revenue": 0.0,
                     "won_deals_count": 0,
                 }
                 for period, label in months_in_range
             }
-            trend_start = months_in_range[0][0] + "-01"
+            gy, gm, gd = jalali_to_gregorian(start_jy, start_jm, 1)
+            trend_start = datetime(gy, gm, gd, tzinfo=timezone.utc)
         else:
             recent_months = _generate_recent_months(6)
             month_data = {
@@ -320,18 +319,21 @@ class ReportingService:
                 }
                 for period, label in recent_months
             }
-            first_period = recent_months[0][0]
-            trend_start = first_period + "-01"
+            first_jy, first_jm = (int(x) for x in recent_months[0][0].split("-"))
+            gy, gm, gd = jalali_to_gregorian(first_jy, first_jm, 1)
+            trend_start = datetime(gy, gm, gd, tzinfo=timezone.utc)
         trend_deals_res = await self.db.execute(
             select(Deal.value, Deal.created_at).where(
                 Deal.status == DealStatus.WON,
                 Deal.deleted_at.is_(None),
-                Deal.created_at >= datetime.strptime(trend_start, "%Y-%m-%d").replace(tzinfo=timezone.utc),
+                Deal.created_at >= trend_start,
             )
         )
         for deal_val, deal_created in trend_deals_res.all():
             if deal_created:
-                p = deal_created.strftime("%Y-%m")
+                created = ensure_utc(deal_created)
+                djy, djm, _ = gregorian_to_jalali(created.year, created.month, created.day)
+                p = f"{djy}-{djm:02d}"
                 if p in month_data:
                     month_data[p]["won_revenue"] += float(deal_val or 0)
                     month_data[p]["won_deals_count"] += 1
@@ -345,6 +347,7 @@ class ReportingService:
             "lost_deals_count": lost_count,
             "win_rate_percentage": win_rate,
             "active_leads_count": active_leads,
+            "new_leads_count": active_leads,
             "total_customers_count": total_customers,
             "date_range": {
                 "from_date": from_date.isoformat() if from_date else None,
@@ -765,6 +768,11 @@ class ReportingService:
         now = ensure_utc(datetime.now(timezone.utc))
         jy, jm, jd = gregorian_to_jalali(now.year, now.month, now.day)
         days_in_month = 31 if jm <= 6 else (30 if jm <= 11 else 29)
+        if jdatetime is not None and jm == 12:
+            try:
+                days_in_month = 30 if jdatetime.date(jy, 1, 1).isleap() else 29
+            except Exception:
+                pass
 
         start_gy, start_gm, start_gd = jalali_to_gregorian(jy, jm, 1)
         end_gy, end_gm, end_gd = jalali_to_gregorian(jy, jm, days_in_month)
@@ -1012,6 +1020,11 @@ class ReportingService:
         cumulative_rev = 0.0
         for m in range(1, current_jm + 1):
             m_days = 31 if m <= 6 else (30 if m <= 11 else 29)
+            if jdatetime is not None and m == 12:
+                try:
+                    m_days = 30 if jdatetime.date(jy, 1, 1).isleap() else 29
+                except Exception:
+                    pass
             m_start_gy, m_start_gm, m_start_gd = jalali_to_gregorian(jy, m, 1)
             m_end_gy, m_end_gm, m_end_gd = jalali_to_gregorian(jy, m, m_days)
             m_start = datetime(m_start_gy, m_start_gm, m_start_gd, 0, 0, 0, tzinfo=timezone.utc)

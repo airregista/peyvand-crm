@@ -75,10 +75,16 @@ async def dispatch_campaign_batch(ctx: Dict[str, Any], campaign_id_str: str) -> 
                     return rec.phone, False
 
             if (campaign.target_filter or {}).get("target_type") == "leads":
-                res_r = await db.execute(select(Lead).where(Lead.deleted_at.is_(None)))
+                q = select(Lead).where(Lead.deleted_at.is_(None))
+                if campaign.channel == CampaignChannel.EMAIL:
+                    q = q.where(Lead.email.is_not(None), Lead.email != "")
+                res_r = await db.execute(q)
                 recipients = [_recipient(r) for r in res_r.scalars().all()]
             else:
-                res_r = await db.execute(select(Customer).where(Customer.deleted_at.is_(None)))
+                q = select(Customer).where(Customer.deleted_at.is_(None))
+                if campaign.channel == CampaignChannel.EMAIL:
+                    q = q.where(Customer.email.is_not(None), Customer.email != "")
+                res_r = await db.execute(q)
                 recipients = [_recipient(r) for r in res_r.scalars().all()]
 
             sent = failed = 0
@@ -132,3 +138,162 @@ async def dispatch_campaign_batch(ctx: Dict[str, Any], campaign_id_str: str) -> 
 
     logger.info("ARQ Worker: campaign %s dispatch completed successfully.", campaign_id_str)
     return {"status": "completed", "campaign_id": campaign_id_str}
+
+
+async def _log_automation_event(db, rule_id, entity_id, action_type, status, reason) -> None:
+    """Persist an automation history row (spec 019 US9/AC3 — لغو عمل تأخیری در تاریخچه ثبت می‌شود)."""
+    from app.models.automation import AutomationLog
+    db.add(AutomationLog(
+        rule_id=rule_id,
+        entity_id=entity_id,
+        action_type=str(action_type)[:50],
+        status=status,
+        reason=str(reason)[:255] if reason else None,
+    ))
+    await db.commit()
+
+
+async def execute_delayed_action_task(
+    ctx: Dict[str, Any],
+    action: Dict[str, Any],
+    entity_data: Dict[str, Any],
+    initial_stage_id: str | None = None,
+) -> Dict[str, Any]:
+    """Execute a delayed automation action with entity state re-check (FR-022, T048).
+    Cancels execution if entity is soft-deleted or its stage changed during the delay period.
+    """
+    logger.info("ARQ Worker: checking entity state for delayed automation action")
+    import uuid as uuid_mod
+    from sqlalchemy import select
+    from app.core.database import AsyncSessionLocal
+    from app.models.customer import Customer
+    from app.models.deal import Deal
+    from app.models.lead import Lead
+
+    entity_id_str = str(
+        entity_data.get("id")
+        or entity_data.get("deal_id")
+        or entity_data.get("lead_id")
+        or entity_data.get("customer_id")
+        or ""
+    )
+    if not entity_id_str:
+        logger.warning("Delayed automation task: no entity id in entity_data")
+        return {"status": "cancelled", "reason": "no entity id"}
+
+    try:
+        entity_uuid = uuid_mod.UUID(entity_id_str)
+    except ValueError:
+        logger.warning("Delayed automation task: invalid entity id %s", entity_id_str)
+        return {"status": "cancelled", "reason": "invalid entity id"}
+
+    action_type = str(action.get("action_type") or action.get("type") or "send_sms")
+    rule_id_str = str(action.get("rule_id")) if action.get("rule_id") else None
+    rule_uuid = None
+    try:
+        if rule_id_str:
+            rule_uuid = uuid_mod.UUID(rule_id_str)
+    except ValueError:
+        rule_uuid = None
+
+    async with AsyncSessionLocal() as db:
+        # Determine entity type and re-check state
+        if "stage_id" in entity_data or "pipeline_id" in entity_data or entity_data.get("entity_type") == "deal":
+            res = await db.execute(select(Deal).where(Deal.id == entity_uuid))
+            deal = res.scalar_one_or_none()
+            if not deal:
+                logger.info("Delayed automation cancelled: deal %s not found", entity_uuid)
+                await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "cancelled", "entity not found")
+                return {"status": "cancelled", "reason": "entity not found"}
+            if deal.deleted_at is not None:
+                logger.info("Delayed automation cancelled: deal %s is soft-deleted", entity_uuid)
+                await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "cancelled", "entity deleted")
+                return {"status": "cancelled", "reason": "entity deleted"}
+            if initial_stage_id and str(deal.stage_id) != str(initial_stage_id):
+                logger.info(
+                    "Delayed automation cancelled: deal %s stage changed from %s to %s",
+                    entity_uuid,
+                    initial_stage_id,
+                    deal.stage_id,
+                )
+                await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "cancelled", "deal stage changed")
+                return {"status": "cancelled", "reason": "deal stage changed"}
+
+        elif "lead_source" in entity_data or entity_data.get("entity_type") == "lead":
+            res = await db.execute(select(Lead).where(Lead.id == entity_uuid))
+            lead = res.scalar_one_or_none()
+            if not lead:
+                logger.info("Delayed automation cancelled: lead %s not found", entity_uuid)
+                await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "cancelled", "entity not found")
+                return {"status": "cancelled", "reason": "entity not found"}
+            if lead.deleted_at is not None:
+                logger.info("Delayed automation cancelled: lead %s is soft-deleted", entity_uuid)
+                await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "cancelled", "entity deleted")
+                return {"status": "cancelled", "reason": "entity deleted"}
+
+        elif "company_id" in entity_data or entity_data.get("entity_type") == "customer":
+            res = await db.execute(select(Customer).where(Customer.id == entity_uuid))
+            cust = res.scalar_one_or_none()
+            if not cust:
+                logger.info("Delayed automation cancelled: customer %s not found", entity_uuid)
+                await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "cancelled", "entity not found")
+                return {"status": "cancelled", "reason": "entity not found"}
+            if cust.deleted_at is not None:
+                logger.info("Delayed automation cancelled: customer %s is soft-deleted", entity_uuid)
+                await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "cancelled", "entity deleted")
+                return {"status": "cancelled", "reason": "entity deleted"}
+
+        # State re-check passed! Dispatch action.
+        from app.services.automation_service import AutomationEngine
+        engine = AutomationEngine(db)
+
+        try:
+            if action_type == "send_sms":
+                from app.services.providers import send_sms
+                phone = str(entity_data.get("phone", ""))
+                msg = engine._render_template(action.get("message", ""), entity_data)
+                res_sms = await send_sms(phone, msg)
+                if res_sms.ok:
+                    await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "executed", None)
+                    return {"status": "executed", "action_type": action_type, "ok": True}
+                err = getattr(res_sms, "error", None) or "خطا در ارسال پیامک"
+                await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "failed", str(err))
+                return {"status": "failed", "action_type": action_type, "ok": False, "reason": str(err)[:255]}
+
+            elif action_type == "send_email":
+                from app.services.providers import send_email
+                email = str(entity_data.get("email", ""))
+                subject = engine._render_template(action.get("subject", ""), entity_data)
+                msg = engine._render_template(action.get("message", ""), entity_data)
+                res_email = await send_email(email, subject, msg)
+                if res_email.ok:
+                    await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "executed", None)
+                    return {"status": "executed", "action_type": action_type, "ok": True}
+                err = getattr(res_email, "error", None) or "خطا در ارسال ایمیل"
+                await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "failed", str(err))
+                return {"status": "failed", "action_type": action_type, "ok": False, "reason": str(err)[:255]}
+
+            elif action_type == "change_stage":
+                ok = await engine._handle_change_stage(action, entity_data)
+                if ok:
+                    await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "executed", None)
+                    return {"status": "executed", "action_type": action_type}
+                await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "failed", "تغییر مرحله انجام نشد")
+                return {"status": "failed", "action_type": action_type}
+
+            elif action_type == "create_task":
+                ok = await engine._handle_create_task(action, entity_data)
+                if ok:
+                    await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "executed", None)
+                    return {"status": "executed", "action_type": action_type}
+                await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "failed", "ثبت وظیفه انجام نشد")
+                return {"status": "failed", "action_type": action_type}
+
+            await _log_automation_event(
+                db, rule_uuid, entity_uuid, action_type, "failed", f"نوع عملیات پشتیبانی نمی‌شود: {action_type}"
+            )
+            return {"status": "failed", "action_type": action_type}
+        except Exception as exc:
+            await db.rollback()
+            await _log_automation_event(db, rule_uuid, entity_uuid, action_type, "failed", str(exc))
+            return {"status": "failed", "action_type": action_type, "reason": str(exc)[:255]}

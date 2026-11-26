@@ -562,26 +562,59 @@ async def test_deal_search_and_stage_update_by_title():
 
 @pytest.mark.asyncio
 async def test_confirm_action_update_deal_stage():
-    """Test confirming UPDATE_DEAL_STAGE successfully updates deal.stage_id and status."""
+    """Test confirming UPDATE_DEAL_STAGE delegates to DealService and updates deal."""
+    from datetime import datetime, timezone
     from app.api.ai_agent import confirm_action
-    from app.models.deal import Deal, DealStatus
+    from app.models.deal import Deal, DealStatus, PipelineStage
     from app.schemas.ai_chat import ConfirmActionRequest
 
     db = _create_mock_db()
     user = _create_test_user(UserRole.SALES_AGENT)
+
+    target_stage_id = uuid_mod.uuid4()
+    pipeline_id = uuid_mod.uuid4()
+    mock_stage = PipelineStage(
+        id=target_stage_id,
+        pipeline_id=pipeline_id,
+        title="مرحله تست",
+        order_index=1,
+        win_probability=50,
+        rotten_days=14,
+        color_token="blue",
+    )
 
     mock_deal = Deal(
         title="معامله پتروشیمی",
         owner_id=user.id,
         customer_id=uuid_mod.uuid4(),
         status=DealStatus.OPEN,
+        pipeline_id=pipeline_id,
+        value=1000.0,
+        currency="TOMAN",
+        expected_close_date=None,
+        custom_fields={},
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
+        deleted_at=None,
+        last_activity_at=datetime.now(timezone.utc),
+        lost_reason_category=None,
+        lost_reason_notes=None,
     )
     mock_deal.id = uuid_mod.uuid4()
-    target_stage_id = uuid_mod.uuid4()
+    mock_deal.stage = mock_stage
+    mock_deal.owner = user
+    mock_deal.customer = None
+    mock_deal.activities = []
+    mock_deal.attachments = []
 
-    res_mock = MagicMock()
-    res_mock.scalar_one_or_none.return_value = mock_deal
-    db.execute = AsyncMock(return_value=res_mock)
+    res_deal = MagicMock()
+    res_deal.scalar_one_or_none.return_value = mock_deal
+    res_deal.scalar_one.return_value = mock_deal
+
+    res_stages = MagicMock()
+    res_stages.scalars.return_value.all.return_value = [mock_stage]
+
+    db.execute = AsyncMock(side_effect=[res_deal, res_stages, res_deal])
 
     req = ConfirmActionRequest(
         action_type="UPDATE_DEAL_STAGE",
@@ -591,7 +624,10 @@ async def test_confirm_action_update_deal_stage():
             "status": "WON",
         },
     )
-    res = await confirm_action(req, db=db, current_user=user)
+    with patch("app.services.reporting_service.invalidate_reporting_cache", new_callable=AsyncMock), \
+         patch("app.services.automation_service.AutomationEngine.execute_event", new_callable=AsyncMock):
+        res = await confirm_action(req, db=db, current_user=user)
+
     assert res.status == "success"
     assert res.action_type == "UPDATE_DEAL_STAGE"
     assert mock_deal.stage_id == target_stage_id
@@ -632,11 +668,34 @@ async def test_confirm_action_create_lead():
     """
     T061: Verifies that confirming CREATE_LEAD creates and commits the lead record.
     """
+    from datetime import datetime, timezone
     from app.api.ai_agent import confirm_action
+    from app.models.lead import Lead, LeadPriority, LeadStatus
     from app.schemas.ai_chat import ConfirmActionRequest
 
     db = _create_mock_db()
     user = _create_test_user(UserRole.SALES_AGENT)
+
+    now = datetime.now(timezone.utc)
+    mock_lead = Lead(
+        id=uuid_mod.uuid4(),
+        full_name="علی محمدی",
+        phone="09129998877",
+        company_name="فولاد شرق",
+        priority=LeadPriority.HIGH,
+        status=LeadStatus.NEW,
+        created_at=now,
+        updated_at=now,
+        source="دستیار هوش مصنوعی",
+        assigned_to_id=user.id,
+        assigned_to=user,
+        custom_fields={},
+    )
+    res_none = MagicMock()
+    res_none.scalar_one_or_none.return_value = None
+    res_lead = MagicMock()
+    res_lead.scalar_one.return_value = mock_lead
+    db.execute = AsyncMock(side_effect=[res_none, res_none, res_lead])
 
     req = ConfirmActionRequest(
         action_type="CREATE_LEAD",
@@ -648,7 +707,10 @@ async def test_confirm_action_create_lead():
         },
     )
 
-    res = await confirm_action(req, db=db, current_user=user)
+    with patch("app.services.reporting_service.invalidate_reporting_cache", new_callable=AsyncMock), \
+         patch("app.services.reporting_service.publish_reporting_event", new_callable=AsyncMock), \
+         patch("app.services.automation_service.AutomationEngine.execute_event", new_callable=AsyncMock):
+        res = await confirm_action(req, db=db, current_user=user)
     assert res.status == "success"
     assert res.action_type == "CREATE_LEAD"
     assert "علی محمدی" in res.message
@@ -737,7 +799,7 @@ async def test_rolling_summarization_on_long_session():
     db.execute = AsyncMock(side_effect=[res_msgs, res_session])
 
     with patch("app.core.config.settings.GEMINI_API_KEY", None):
-        summary = await service.update_rolling_summary(session.id)
+        summary = await service.update_rolling_summary(session.id, db=db)
 
     assert summary is not None
     assert "خلاصه سوابق" in summary
@@ -764,11 +826,47 @@ async def test_auto_generate_title_fallback_and_safety():
     db.execute = AsyncMock(return_value=res_session)
 
     with patch("app.core.config.settings.GEMINI_API_KEY", None):
-        title = await service.auto_generate_title(session.id, "بررسی قرارداد سالانه شرکت پتروشیمی")
+        title = await service.auto_generate_title(session.id, "بررسی قرارداد سالانه شرکت پتروشیمی", db=db)
 
     assert title is not None
     assert len(title.split()) <= 4
     assert session.title == title
+
+
+@pytest.mark.asyncio
+async def test_auto_generate_title_uses_isolated_session_in_production():
+    """
+    T064 / FR-001: Without an explicit db, the production path persists through
+    the isolated AsyncSessionLocal session (no test-double sniffing on self.db).
+    """
+    from app.services.ai_chat_service import AiChatService
+    from app.models.ai_chat import AiChatSession
+
+    db = _create_mock_db()
+    user = _create_test_user(UserRole.SALES_AGENT)
+    service = AiChatService(db)
+
+    session = AiChatSession(id=uuid_mod.uuid4(), user_id=user.id, title="گفتگوی جدید")
+    res_session = MagicMock()
+    res_session.scalar_one_or_none.return_value = session
+
+    isolated_db = _create_mock_db()
+    isolated_db.execute = AsyncMock(return_value=res_session)
+
+    ctx = MagicMock()
+    ctx.__aenter__ = AsyncMock(return_value=isolated_db)
+    ctx.__aexit__ = AsyncMock(return_value=False)
+    session_factory = MagicMock(return_value=ctx)
+
+    with patch("app.core.config.settings.GEMINI_API_KEY", None), \
+         patch("app.core.database.AsyncSessionLocal", session_factory):
+        title = await service.auto_generate_title(session.id, "بررسی قرارداد سالانه شرکت پتروشیمی")
+
+    assert title is not None
+    assert session.title == title
+    assert session_factory.called
+    assert isolated_db.commit.called
+    assert not db.commit.called
 
 
 @pytest.mark.asyncio
@@ -799,6 +897,216 @@ async def test_get_tool_audit_logs_rbac():
     assert res_admin["status"] == "success"
     assert res_admin["total_count"] >= 1
     assert any(log["tool"] == "list_my_activities" for log in res_admin["logs"])
+
+
+@pytest.mark.asyncio
+async def test_confirm_action_update_deal_stage_rbac_forbidden():
+    """T009 / FR-002: Sales agent cannot update deal owned by another representative."""
+    from fastapi import HTTPException
+    from app.api.ai_agent import confirm_action
+    from app.models.deal import Deal, DealStatus
+    from app.schemas.ai_chat import ConfirmActionRequest
+
+    db = _create_mock_db()
+    current_agent = _create_test_user(UserRole.SALES_AGENT)
+    other_owner_id = uuid_mod.uuid4()
+
+    mock_deal = Deal(
+        title="معامله محرمانه",
+        owner_id=other_owner_id,
+        customer_id=uuid_mod.uuid4(),
+        status=DealStatus.OPEN,
+    )
+    mock_deal.id = uuid_mod.uuid4()
+
+    res_mock = MagicMock()
+    res_mock.scalar_one_or_none.return_value = mock_deal
+    db.execute = AsyncMock(return_value=res_mock)
+
+    req = ConfirmActionRequest(
+        action_type="UPDATE_DEAL_STAGE",
+        params={
+            "deal_id": str(mock_deal.id),
+            "new_stage_id": str(uuid_mod.uuid4()),
+        },
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        await confirm_action(req, db=db, current_user=current_agent)
+
+    assert exc.value.status_code == 403
+    assert "شما مجوز تغییر مرحله این معامله را ندارید" in exc.value.detail
+
+
+@pytest.mark.asyncio
+async def test_get_pipeline_summary_scoping_to_pipeline_id():
+    """T010 / FR-004: get_pipeline_summary scopes query to the specified pipeline_id."""
+    from app.ai.tools.deals import get_pipeline_summary
+    from app.models.deal import Pipeline, PipelineStage
+
+    db = _create_mock_db()
+    user = _create_test_user(UserRole.SALES_MANAGER)
+
+    target_pipeline_id = uuid_mod.uuid4()
+    mock_pipeline = Pipeline(id=target_pipeline_id, title="پایپ‌لاین صادرات")
+    mock_stage = PipelineStage(id=uuid_mod.uuid4(), pipeline_id=target_pipeline_id, title="مرحله ۱", order_index=1)
+    mock_pipeline.stages = [mock_stage]
+
+    res_pipeline = MagicMock()
+    res_pipeline.scalars.return_value.first.return_value = mock_pipeline
+
+    res_deals = MagicMock()
+    res_deals.scalars.return_value.all.return_value = []
+
+    db.execute = AsyncMock(side_effect=[res_pipeline, res_deals])
+
+    res = await get_pipeline_summary(pipeline_id=target_pipeline_id, db=db, current_user=user)
+
+    assert "available_stages" in res
+    assert len(res["available_stages"]) == 1
+    assert res["available_stages"][0]["title"] == "مرحله ۱"
+
+
+def test_prompt_boundary_xml_tags_presence():
+    """T011 / FR-005: Verifies that SYSTEM_PROMPT contains boundary tags."""
+    from app.ai.graph import SYSTEM_PROMPT
+
+    assert "<user_instruction>" in SYSTEM_PROMPT
+    assert "<crm_context>" in SYSTEM_PROMPT
+
+
+@pytest.mark.asyncio
+async def test_stage_create_lead_with_landline():
+    """T008 / FR-003: Staging a lead with valid landline phone succeeds."""
+    from app.ai.tools.leads import stage_create_lead
+
+    db = _create_mock_db()
+    user = _create_test_user(UserRole.SALES_AGENT)
+
+    res = await stage_create_lead(
+        full_name="دفتر مرکزی تجارت",
+        phone="02188776655",
+        company_name="تجارت نوین",
+        db=db,
+        current_user=user,
+    )
+
+    assert res["action_type"] == "CREATE_LEAD"
+    assert res["status"] == "pending_confirmation"
+    assert res["staged_params"]["phone"] == "02188776655"
+
+
+@pytest.mark.asyncio
+async def test_stage_create_lead_rejects_duplicate_active_phone():
+    """T008 / FR-003: Staging a lead with duplicate active phone returns informative error."""
+    from app.ai.tools.leads import stage_create_lead
+    from app.models.lead import Lead
+
+    db = _create_mock_db()
+    user = _create_test_user(UserRole.SALES_AGENT)
+
+    existing_lead = Lead(
+        full_name="سرنخ قبلی",
+        phone="09121234567",
+    )
+    res_existing = MagicMock()
+    res_existing.scalar_one_or_none.return_value = existing_lead
+    db.execute = AsyncMock(return_value=res_existing)
+
+    res = await stage_create_lead(
+        full_name="سرنخ جدید",
+        phone="09121234567",
+        db=db,
+        current_user=user,
+    )
+
+    assert "error" in res
+    assert "در سیستم فعال است" in res["error"]
+
+
+@pytest.mark.asyncio
+async def test_sales_agent_binds_management_schemas_and_blocks_without_db_query():
+    """
+    T045 / T055 / FR-045: Management tool schemas (get_manager_kpis, get_unassigned_leads)
+    are bound for LLM awareness across roles, while BOTH registry and action_node enforce
+    RBAC before executing any DB queries and emit ACCESS_RESTRICTED_CARD.
+    """
+    from app.ai.registry import crm_tool_registry
+
+    db = _create_mock_db()
+    agent_user = _create_test_user(UserRole.SALES_AGENT)
+    agent = CrmAiAgent(db, agent_user)
+
+    # 1. Registry defense-in-depth: even with include_management_schemas=True, invoking
+    #    restricted tools directly as sales_agent blocks without touching db.execute.
+    bound_tools = crm_tool_registry.build_langchain_tools(
+        role="sales_agent",
+        db=db,
+        current_user=agent_user,
+        include_management_schemas=True,
+    )
+    bound_names = {t.name for t in bound_tools}
+    assert "get_manager_kpis" in bound_names
+    assert "get_unassigned_leads" in bound_names
+    assert "get_tool_audit_logs" not in bound_names  # admin-only stays hidden
+
+    tools_by_name = {t.name: t for t in bound_tools}
+    res_kpi_direct = await tools_by_name["get_manager_kpis"].ainvoke({})
+    assert res_kpi_direct["access_restricted"] is True
+    assert db.execute.call_count == 0
+
+    res_leads_direct = await tools_by_name["get_unassigned_leads"].ainvoke({})
+    assert res_leads_direct["access_restricted"] is True
+    assert db.execute.call_count == 0
+
+    # 2. Full ReAct graph: sales_agent LLM calls get_unassigned_leads -> action_node blocks
+    #    and emits ACCESS_RESTRICTED_CARD without running DB queries.
+    tool_call = {"name": "get_unassigned_leads", "args": {"limit": 5}, "id": "call_unassigned_1"}
+    ai_msg_call = AIMessage(content="", tool_calls=[tool_call])
+    ai_msg_final = AIMessage(content="شما دسترسی مشاهده سرنخ‌های بدون مسئول را ندارید.")
+
+    mock_llm_instance = MagicMock()
+    mock_llm_instance.bind_tools = MagicMock(return_value=mock_llm_instance)
+    mock_llm_instance.ainvoke = AsyncMock(side_effect=[ai_msg_call, ai_msg_final])
+
+    with patch("app.ai.graph._resolve_provider", return_value=("gemini", "mock-key")), \
+         patch("app.ai.graph._llm", return_value=mock_llm_instance):
+        out = await agent.process_message("سرنخ‌های بدون مسئول را نشان بده")
+
+    # Verify reason_node bound management schemas onto the LLM
+    reason_bound_names = {t.name for t in mock_llm_instance.bind_tools.call_args[0][0]}
+    assert "get_manager_kpis" in reason_bound_names
+    assert "get_unassigned_leads" in reason_bound_names
+
+    assert out["widget"] == "ACCESS_RESTRICTED_CARD"
+    assert out["data"]["current_role"] == "sales_agent"
+    assert out["data"]["required_role"] == "sales_manager"
+    assert db.execute.call_count == 0
+
+
+@pytest.mark.asyncio
+async def test_admin_never_triggers_access_restricted_on_management_tools():
+    """T055: Admin user is allowed all management tools and never receives ACCESS_RESTRICTED_CARD."""
+    db = _create_mock_db()
+    admin_user = _create_test_user(UserRole.ADMIN)
+    agent = CrmAiAgent(db, admin_user)
+
+    tool_call = {"name": "get_unassigned_leads", "args": {"limit": 5}, "id": "call_admin_1"}
+    ai_msg_call = AIMessage(content="", tool_calls=[tool_call])
+    ai_msg_final = AIMessage(content="فهرست سرنخ‌های بدون مسئول آماده است.")
+
+    mock_llm_instance = MagicMock()
+    mock_llm_instance.bind_tools = MagicMock(return_value=mock_llm_instance)
+    mock_llm_instance.ainvoke = AsyncMock(side_effect=[ai_msg_call, ai_msg_final])
+
+    with patch("app.ai.graph._resolve_provider", return_value=("gemini", "mock-key")), \
+         patch("app.ai.graph._llm", return_value=mock_llm_instance):
+        out = await agent.process_message("سرنخ‌های بدون مسئول را نشان بده")
+
+    assert out["widget"] != "ACCESS_RESTRICTED_CARD"
+    assert out["widget"] == "LEAD_CARD"
+    assert db.execute.called
+
 
 
 

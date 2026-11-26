@@ -5,7 +5,7 @@ from app.models.deal import Deal, DealStatus, CurrencyCode, Pipeline, PipelineSt
 from app.models.activity import Activity, ActivityType
 from app.models.attachment import Attachment, AttachmentEntityType
 from app.models.campaign import Campaign, CampaignLog, CampaignChannel, CampaignStatus
-from app.models.automation import AutomationRule
+from app.models.automation import AutomationRule, AutomationLog
 from app.models.system_setting import SystemSetting
 from app.models.ai_chat import AiChatSession, AiChatMessage
 
@@ -32,6 +32,7 @@ __all__ = [
     "CampaignChannel",
     "CampaignStatus",
     "AutomationRule",
+    "AutomationLog",
     "SystemSetting",
     "AiChatSession",
     "AiChatMessage",

@@ -28,8 +28,10 @@ class Settings(BaseSettings):
     # None = first set key wins; no keys at all = sandbox (log-only delivery)
     SMS_PROVIDER: str | None = None
     KAVENEGAR_API_KEY: str = ""
+    KAVENEGAR_OTP_TEMPLATE: str = "peyvand-verify"
     SMS_IR_API_KEY: str = ""
     SMS_IR_LINE_NUMBER: str = ""
+    SMS_IR_OTP_TEMPLATE_ID: int = 100000
     PAKAT_API_KEY: str = ""
 
     # SMTP (email gateway; empty SMTP_HOST = email sandbox)
@@ -54,8 +56,9 @@ class Settings(BaseSettings):
     COOKIE_SAMESITE: str = "lax"
     COOKIE_DOMAIN: str | None = None
 
+    _root_env = Path(__file__).resolve().parent.parent.parent.parent / ".env"
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(_root_env) if _root_env.exists() else ".env",
         env_file_encoding="utf-8",
         extra="ignore"
     )

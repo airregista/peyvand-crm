@@ -16,9 +16,12 @@ from app.core.config import settings
 from app.core.security import create_access_token
 from app.models.user import User, UserRole
 
+TEST_DB_URL = os.environ.get("TEST_DATABASE_URL") or getattr(settings, "TEST_DATABASE_URL", None) or settings.DATABASE_URL
+IS_CI = os.environ.get("CI", "").lower() in ("true", "1") or bool(os.environ.get("GITHUB_ACTIONS"))
+
 
 def _postgres_available() -> bool:
-    """Detect the dev docker Postgres; DB tests skip cleanly without it."""
+    """Detect test/dev Postgres. In CI, unreachability raises RuntimeError instead of skipping."""
     try:
         import asyncio
         from sqlalchemy import text
@@ -26,7 +29,7 @@ def _postgres_available() -> bool:
 
         async def _probe():
             # SQLAlchemy 2.x: AsyncEngine has no .execute() — go through connect()
-            eng = create_async_engine(settings.DATABASE_URL, pool_pre_ping=True)
+            eng = create_async_engine(TEST_DB_URL, pool_pre_ping=True)
             try:
                 conn = await eng.connect()
                 try:
@@ -38,7 +41,9 @@ def _postgres_available() -> bool:
 
         asyncio.run(_probe())
         return True
-    except Exception:
+    except Exception as exc:
+        if IS_CI:
+            raise RuntimeError(f"CI environment failure: Postgres database at {TEST_DB_URL} is unreachable: {exc}")
         return False
 
 
@@ -154,8 +159,14 @@ async def db_engine():
     if not DB_AVAILABLE:
         pytest.skip("Postgres not available (docker stack down)")
     from sqlalchemy.ext.asyncio import create_async_engine
+    from app.core.database import Base
 
-    engine = create_async_engine(settings.DATABASE_URL)
+    engine = create_async_engine(TEST_DB_URL, pool_pre_ping=True)
+
+    # Session-scoped DDL setup: ensure all tables exist on TEST_DATABASE_URL (T042)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
     yield engine
     await engine.dispose()
 
@@ -229,13 +240,34 @@ async def manager_headers(seeded_users, token_factory):
 
 
 @pytest_asyncio.fixture
-async def client():
-    """ASGI client against the real app (no lifespan — Redis stays untouched;
-    import/attachment flows never need it)."""
+async def client(db_engine):
+    """ASGI client against the real app with get_db overridden to use db_engine (T042)."""
     from app.main import app
+    from app.core.database import get_db
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-        yield c
+    test_sessionmaker = async_sessionmaker(
+        bind=db_engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+        autocommit=False,
+        autoflush=False,
+    )
+
+    async def _get_test_db() -> AsyncGenerator[AsyncSession, None]:
+        async with test_sessionmaker() as session:
+            try:
+                yield session
+            except Exception:
+                await session.rollback()
+                raise
+
+    app.dependency_overrides[get_db] = _get_test_db
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+            yield c
+    finally:
+        app.dependency_overrides.pop(get_db, None)
 
 
 @pytest_asyncio.fixture

@@ -58,3 +58,38 @@ class AutomationRule(Base, TimestampMixin, SoftDeleteMixin):
     @property
     def author_name(self) -> str | None:
         return self.author.full_name if self.author else None
+
+
+class AutomationLog(Base, TimestampMixin):
+    """تاریخچه اجرای اتومیشن — لغو/اجراِ عمل‌های تأخیری باید اینجا ثبت شود (spec 019 US9/AC3)."""
+    __tablename__ = "automation_logs"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+    rule_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("automation_rules.id", ondelete="SET NULL"),
+        nullable=True,  # rule حذف‌شده نباید تاریخچه را پاک کند؛ بعضی لغوها rule_id ندارند
+        index=True,
+    )
+    entity_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        nullable=True,
+        index=True,
+    )
+    action_type: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+    )
+    status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="executed",  # executed, cancelled, failed
+    )
+    reason: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )

@@ -249,7 +249,7 @@ class CustomerService:
                 detail="شما مجوز حذف این مشتری را ندارید.",
             )
 
-        customer.deleted_at = func.now()
+        customer.deleted_at = datetime.now(timezone.utc)
         await self.db.commit()
 
     async def add_timeline_interaction(
@@ -278,6 +278,54 @@ class CustomerService:
         await self.db.commit()
         await self.db.refresh(timeline)
         return CustomerTimelineResponse.model_validate(timeline)
+
+    async def delete_timeline_interaction(
+        self, customer_id: uuid.UUID, timeline_id: uuid.UUID, current_user: User
+    ) -> dict:
+        res = await self.db.execute(
+            select(Customer).where(Customer.id == customer_id, Customer.deleted_at.is_(None))
+        )
+        customer = res.scalar_one_or_none()
+        if not customer:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="مشتری مورد نظر یافت نشد.",
+            )
+
+        if current_user.role == UserRole.SALES_AGENT and customer.owner_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="شما مجوز دسترسی به این مشتری را ندارید.",
+            )
+
+        tl_res = await self.db.execute(
+            select(CustomerTimeline).where(
+                CustomerTimeline.id == timeline_id,
+                CustomerTimeline.customer_id == customer_id,
+            )
+        )
+        timeline = tl_res.scalar_one_or_none()
+        if not timeline:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="رویداد تایم‌لاین یافت نشد",
+            )
+
+        if (timeline.type or "").strip().lower() in {"stage", "system", "audit", "conversion"}:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="رویدادهای سیستمی قابل حذف نیستند",
+            )
+
+        if current_user.role == UserRole.SALES_AGENT and timeline.author_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="شما فقط مجاز به حذف رویدادهای ثبت‌شده توسط خودتان هستید",
+            )
+
+        await self.db.delete(timeline)
+        await self.db.commit()
+        return {"message": "رویداد تایم‌لاین حذف شد"}
 
     async def list_companies(
         self,

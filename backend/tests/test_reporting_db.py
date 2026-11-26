@@ -144,11 +144,11 @@ async def test_rotten_deals_capped_at_five(
 ):
     """Real /notifications/poll endpoint: at most 5 rotten deals surface even when
     more candidates exist (cap lives in notifications.py:82)."""
-    from sqlalchemy import select
+    from sqlalchemy import func, select
 
     from app.models.customer import Customer
     from app.models.deal import Deal, PipelineStage
-    from app.models.user import UserRole
+    from app.services.deal_service import ensure_utc
 
     suffix = uuid_mod.uuid4().hex[:8]
     cust = Customer(
@@ -164,7 +164,19 @@ async def test_rotten_deals_capped_at_five(
         await db_session_commit.execute(select(PipelineStage.id).limit(1))
     ).scalar_one()
 
-    stale = datetime.now(timezone.utc) - timedelta(days=30)
+    oldest_activity = (
+        await db_session_commit.execute(
+            select(func.min(Deal.last_activity_at)).where(
+                Deal.deleted_at.is_(None), Deal.status == "open"
+            )
+        )
+    ).scalar_one_or_none()
+    thirty_days_ago = datetime.now(timezone.utc) - timedelta(days=30)
+    stale = (
+        min(thirty_days_ago, ensure_utc(oldest_activity) - timedelta(days=1))
+        if oldest_activity
+        else thirty_days_ago
+    )
     deals = [
         Deal(
             title=f"معامله فاسد {suffix} {i}",
@@ -184,8 +196,6 @@ async def test_rotten_deals_capped_at_five(
         await db_session_commit.refresh(d)
     cleanup(cust, *deals)
 
-    token = manager_headers["Authorization"].split(" ", 1)[1]
-    _ = UserRole  # roles resolved server-side
     res = await client.get("/api/v1/notifications/poll", headers=manager_headers)
     assert res.status_code == 200, res.text
     rotten = res.json()["rotten_deals"]

@@ -92,10 +92,17 @@ async def test_leads_export_lost_label(client, db_session_commit, seeded_users, 
 
 
 @pytest.mark.asyncio
-async def test_exports_require_manager_role(client, seeded_users):
-    """Sales agent cannot export (RBAC guard at the real endpoint)."""
+async def test_export_blocks_sales_agent(
+    client, db_session_commit, seeded_users, cleanup
+):
+    """Sales agent export returns 403 for both /customers/export and /leads/export (FR-046)."""
     from app.core.security import create_access_token
 
     token = create_access_token(data={"sub": str(seeded_users["agent1"].id), "role": "sales_agent"})
-    res = await client.get("/api/v1/customers/export", headers={"Authorization": f"Bearer {token}"})
-    assert res.status_code == 403
+    headers = {"Authorization": f"Bearer {token}"}
+
+    res_customers = await client.get("/api/v1/customers/export", headers=headers)
+    assert res_customers.status_code == 403
+
+    res_leads = await client.get("/api/v1/leads/export", headers=headers)
+    assert res_leads.status_code == 403

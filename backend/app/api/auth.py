@@ -15,14 +15,16 @@ from app.models.user import User, UserRole
 from app.schemas.auth import (
     OtpRequest,
     OtpVerifyRequest,
+    PaginatedUsersResponse,
     TokenRefreshResponse,
     TokenResponse,
     UserApprovalRequest,
+    UserCreateRequest,
     UserResponse,
     UserUpdateRequest,
 )
 from app.services.otp_service import OtpService
-from app.services.user_service import UserService
+from app.services.user_service import UserService, user_to_response
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -83,7 +85,9 @@ async def verify_otp(
     await otp_service.verify_otp(payload.phone, payload.code)
 
     # Lookup user
-    result = await db.execute(select(User).where(User.phone == payload.phone))
+    result = await db.execute(
+        select(User).where(User.phone == payload.phone, User.deleted_at.is_(None))
+    )
     user = result.scalar_one_or_none()
 
     if not user:
@@ -106,7 +110,7 @@ async def verify_otp(
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="حساب کاربری شما غیرفعال یا در انتظار تایید مدیر سیستم است.",
+            detail="حساب کاربری شما در انتظار تایید مدیر سیستم است.",
         )
 
     # Create tokens — they travel as HttpOnly cookies, never in the body (plan 024)
@@ -114,17 +118,7 @@ async def verify_otp(
     refresh_token = create_refresh_token({"sub": str(user.id)})
     _set_auth_cookies(response, access_token, refresh_token)
 
-    return TokenResponse(
-        user=UserResponse(
-            id=user.id,
-            phone=user.phone,
-            full_name=user.full_name,
-            email=user.email,
-            role=user.role.value if isinstance(user.role, UserRole) else str(user.role),
-            is_active=user.is_active,
-            monthly_quota=float(user.monthly_quota) if user.monthly_quota is not None else None,
-        ),
-    )
+    return TokenResponse(user=user_to_response(user))
 
 
 @router.post("/refresh", response_model=TokenRefreshResponse)
@@ -227,6 +221,18 @@ async def logout(
         except HTTPException:
             continue  # expired or garbage cookie: already unusable, nothing to revoke
         await revoke_token(redis, payload)
+
+    # FR-006, T028: Extract Bearer token from Authorization header and revoke jti in Redis
+    auth_header = request.headers.get("Authorization")
+    if auth_header and auth_header.startswith("Bearer "):
+        token = auth_header[7:].strip()
+        if token:
+            try:
+                payload = decode_token(token)
+                await revoke_token(redis, payload)
+            except HTTPException:
+                pass  # expired or invalid token: already unusable
+
     response.delete_cookie(ACCESS_COOKIE, path="/", **common)
     response.delete_cookie(REFRESH_COOKIE, path="/api/v1/auth", **common)
     return {"ok": True}
@@ -234,15 +240,7 @@ async def logout(
 
 @router.get("/me", response_model=UserResponse)
 async def get_me(current_user: User = Depends(get_current_user)):
-    return UserResponse(
-        id=current_user.id,
-        phone=current_user.phone,
-        full_name=current_user.full_name,
-        email=current_user.email,
-        role=current_user.role.value if isinstance(current_user.role, UserRole) else str(current_user.role),
-        is_active=current_user.is_active,
-        monthly_quota=float(current_user.monthly_quota) if current_user.monthly_quota is not None else None,
-    )
+    return user_to_response(current_user)
 
 
 @router.get("/pending-users", response_model=List[UserResponse])
@@ -253,19 +251,7 @@ async def list_pending_users(
     result = await db.execute(
         select(User).where(User.is_active == False, User.deleted_at.is_(None))
     )
-    users = result.scalars().all()
-    return [
-        UserResponse(
-            id=u.id,
-            phone=u.phone,
-            full_name=u.full_name,
-            email=u.email,
-            role=u.role.value if isinstance(u.role, UserRole) else str(u.role),
-            is_active=u.is_active,
-            monthly_quota=float(u.monthly_quota) if u.monthly_quota is not None else None,
-        )
-        for u in users
-    ]
+    return [user_to_response(u) for u in result.scalars().all()]
 
 
 @router.patch("/users/{user_id}/approve", response_model=UserResponse)
@@ -275,48 +261,35 @@ async def approve_user(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
-    result = await db.execute(select(User).where(User.id == user_id))
-    user = result.scalar_one_or_none()
-
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="کاربر مورد نظر یافت نشد.",
-        )
-
-    user.is_active = payload.is_active
-    if payload.role:
-        try:
-            user.role = UserRole(payload.role)
-        except ValueError:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"نقش نامعتبر است. نقش‌های مجاز: {[r.value for r in UserRole]}",
-            )
-
-    await db.commit()
-    await db.refresh(user)
-
-    return UserResponse(
-        id=user.id,
-        phone=user.phone,
-        full_name=user.full_name,
-        email=user.email,
-        role=user.role.value if isinstance(user.role, UserRole) else str(user.role),
-        is_active=user.is_active,
-        monthly_quota=float(user.monthly_quota) if user.monthly_quota is not None else None,
-    )
+    return await UserService(db).approve_user(user_id, payload)
 
 
-@router.get("/users", response_model=List[UserResponse])
+@router.get("/users", response_model=PaginatedUsersResponse)
 async def list_users_admin(
+    page: int = Query(1, ge=1, description="شماره صفحه"),
+    page_size: int = Query(20, ge=1, le=100, description="تعداد در هر صفحه"),
+    search: Optional[str] = Query(None, description="جستجو در نام، شماره یا ایمیل"),
     role: Optional[UserRole] = Query(None, description="فیلتر نقش کاربر"),
     is_active: Optional[bool] = Query(None, description="فیلتر وضعیت فعال بودن"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
-    service = UserService(db)
-    return await service.get_all_users(role=role, is_active=is_active)
+    return await UserService(db).list_users(
+        page=page,
+        page_size=page_size,
+        search=search,
+        role=role,
+        is_active=is_active,
+    )
+
+
+@router.post("/users", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+async def create_user_admin(
+    payload: UserCreateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
+):
+    return await UserService(db).create_user(payload)
 
 
 @router.patch("/users/{user_id}", response_model=UserResponse)
@@ -326,5 +299,15 @@ async def update_user_admin(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
-    service = UserService(db)
-    return await service.update_user_role_and_status(user_id, payload, current_user=current_user)
+    return await UserService(db).update_user_role_and_status(
+        user_id, payload, current_user=current_user
+    )
+
+
+@router.delete("/users/{user_id}")
+async def delete_user_admin(
+    user_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
+):
+    return await UserService(db).delete_user(user_id=user_id, current_user=current_user)

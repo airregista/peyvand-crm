@@ -185,7 +185,10 @@ class AiChatService:
         return messages
 
     async def auto_generate_title(
-        self, session_id: uuid.UUID, first_user_message: str
+        self,
+        session_id: uuid.UUID,
+        first_user_message: str,
+        db: Optional[AsyncSession] = None,
     ) -> str:
         """
         T065: Generate a concise 2-4 word Persian title based on the first user message.
@@ -232,28 +235,22 @@ class AiChatService:
             words = first_user_message.strip().split()
             generated_title = " ".join(words[:4]) if words else "گفتگوی جدید"
 
-        # T065: Persist using isolated AsyncSessionLocal in production background tasks,
-        # or use self.db if self.db is a test mock or fallback.
-        is_mock_db = hasattr(self.db, "_mock_return_value") or type(self.db).__name__ in ["AsyncMock", "MagicMock"]
-        if is_mock_db:
-            await _save_title(self.db, generated_title)
+        # Persist through the explicitly passed session (tests), or an isolated
+        # AsyncSessionLocal in production background tasks.
+        if db is not None:
+            await _save_title(db, generated_title)
         else:
             try:
                 from app.core.database import AsyncSessionLocal
                 async with AsyncSessionLocal() as session_db:
                     await _save_title(session_db, generated_title)
             except Exception as db_ex:
-                logger.debug("Isolated session title save fallback to self.db: %s", db_ex)
-                if self.db:
-                    try:
-                        await _save_title(self.db, generated_title)
-                    except Exception:
-                        pass
+                logger.error("Isolated session title save failed: %s", db_ex)
 
         return generated_title
 
     async def update_rolling_summary(
-        self, session_id: uuid.UUID
+        self, session_id: uuid.UUID, db: Optional[AsyncSession] = None
     ) -> Optional[str]:
         """
         T062 / FR-019: Rolling summarization for long conversation sessions.
@@ -324,18 +321,15 @@ class AiChatService:
                 await target_db.commit()
             return summary_result
 
-        # Try isolated session first for background task safety in production,
-        # or use self.db if it is a mock session in test harnesses.
-        is_mock_db = hasattr(self.db, "_mock_return_value") or type(self.db).__name__ in ["AsyncMock", "MagicMock"]
-        if is_mock_db:
-            return await _summarize_on_db(self.db)
+        # Use the explicitly passed session (tests), or an isolated
+        # AsyncSessionLocal for background task safety in production.
+        if db is not None:
+            return await _summarize_on_db(db)
 
         try:
             from app.core.database import AsyncSessionLocal
             async with AsyncSessionLocal() as session_db:
                 return await _summarize_on_db(session_db)
         except Exception as db_ex:
-            logger.debug("Isolated session summary fallback to self.db: %s", db_ex)
-            if self.db:
-                return await _summarize_on_db(self.db)
+            logger.error("Isolated session summary failed: %s", db_ex)
             return None

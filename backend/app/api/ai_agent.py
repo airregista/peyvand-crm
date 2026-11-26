@@ -316,7 +316,7 @@ async def confirm_action(
             entity_id=customer_id,
         )
 
-    # D: UPDATE_DEAL_STAGE
+    # D: UPDATE_DEAL_STAGE (FR-002, T009)
     elif action_type == "UPDATE_DEAL_STAGE":
         deal_id_str = params.get("deal_id") or params.get("id")
         new_stage_id_str = params.get("new_stage_id") or params.get("stage_id")
@@ -334,41 +334,38 @@ async def confirm_action(
                 detail="فرمت شناسه معامله یا مرحله نامعتبر است.",
             )
 
-        res = await db.execute(
-            select(Deal).where(Deal.id == deal_uuid, Deal.deleted_at.is_(None))
-        )
-        deal = res.scalar_one_or_none()
-        if not deal:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="معامله مورد نظر یافت نشد.",
-            )
-
-        if current_user.role == UserRole.SALES_AGENT and deal.owner_id != current_user.id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="شما دسترسی لازم برای تغییر این معامله را ندارید.",
-            )
-
-        deal.stage_id = stage_uuid
+        status_enum: Optional[DealStatus] = None
         status_str = params.get("status")
         if status_str:
             try:
-                deal.status = DealStatus(str(status_str).lower())
+                status_enum = DealStatus(str(status_str).lower())
             except ValueError:
                 pass
-        deal.last_activity_at = datetime.now(timezone.utc)
-        await db.commit()
-        await db.refresh(deal)
+
+        from app.schemas.deal import DealStageTransition
+        from app.services.deal_service import DealService
+
+        deal_service = DealService(db)
+        transition_payload = DealStageTransition(
+            stage_id=stage_uuid,
+            status=status_enum,
+            lost_reason_category=params.get("lost_reason_category"),
+            lost_reason_notes=params.get("lost_reason_notes"),
+        )
+        updated_deal = await deal_service.transition_deal_stage(
+            deal_id=deal_uuid,
+            payload=transition_payload,
+            current_user=current_user,
+        )
 
         return ConfirmActionResponse(
             status="success",
             action_type="UPDATE_DEAL_STAGE",
-            message=f"مرحله معامله «{deal.title}» با موفقیت به‌روزرسانی شد.",
-            entity_id=str(deal.id),
+            message=f"مرحله معامله «{updated_deal.title}» با موفقیت به‌روزرسانی شد.",
+            entity_id=str(updated_deal.id),
         )
 
-    # E: CREATE_LEAD (T061)
+    # E: CREATE_LEAD (FR-003, T008, T009)
     elif action_type == "CREATE_LEAD":
         full_name = (params.get("full_name") or "").strip()
         phone = (params.get("phone") or "").strip()
@@ -386,24 +383,28 @@ async def confirm_action(
         except ValueError:
             priority_enum = LeadPriority.MEDIUM
 
-        lead = Lead(
+        from app.schemas.lead import LeadCreate
+        from app.services.lead_service import LeadService
+
+        lead_service = LeadService(db)
+        lead_payload = LeadCreate(
             full_name=full_name,
             phone=phone,
             company_name=company_name.strip() if company_name else None,
             source=source,
             priority=priority_enum,
-            status=LeadStatus.NEW,
-            assigned_to_id=current_user.id,
+            assigned_to_id=current_user.id if current_user.role == UserRole.SALES_AGENT else None,
         )
-        db.add(lead)
-        await db.commit()
-        await db.refresh(lead)
+        lead_res = await lead_service.create_lead(
+            payload=lead_payload,
+            current_user=current_user,
+        )
 
         return ConfirmActionResponse(
             status="success",
             action_type="CREATE_LEAD",
-            message=f"سرنخ «{lead.full_name}» با موفقیت در پایگاه داده پیوند ثبت شد.",
-            entity_id=str(lead.id),
+            message=f"سرنخ «{lead_res.full_name}» با موفقیت در پایگاه داده پیوند ثبت شد.",
+            entity_id=str(lead_res.id),
         )
 
     else:

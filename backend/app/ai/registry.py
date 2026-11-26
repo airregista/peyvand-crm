@@ -23,9 +23,15 @@ class CRMToolDefinition:
 
 
 class CRMToolRegistry:
+    MANAGEMENT_AWARENESS_TOOLS: Set[str] = {"get_manager_kpis", "get_unassigned_leads"}
+
     def __init__(self) -> None:
         self._tools: Dict[str, CRMToolDefinition] = {}
         self._audit_logs: List[Dict[str, Any]] = []
+
+    @staticmethod
+    def is_role_allowed(tool_def: CRMToolDefinition, role: str) -> bool:
+        return role in tool_def.allowed_roles or "all" in tool_def.allowed_roles
 
     def register(self, tool_def: CRMToolDefinition) -> None:
         """Register a CRM tool definition."""
@@ -57,7 +63,7 @@ class CRMToolRegistry:
         return [
             tool
             for tool in self._tools.values()
-            if role in tool.allowed_roles or "all" in tool.allowed_roles
+            if self.is_role_allowed(tool, role)
         ]
 
     def build_langchain_tools(
@@ -66,18 +72,25 @@ class CRMToolRegistry:
         db: AsyncSession,
         current_user: User,
         state_audit_logs: Optional[List[Dict[str, Any]]] = None,
+        include_management_schemas: bool = False,
     ) -> List[BaseTool]:
         """
         Build and return executable LangChain StructuredTools bound to the current
         request session and user, wrapped with FR-017 audit logging interceptors.
         """
-        permitted_defs = self.get_tools_for_role(role)
-        langchain_tools: List[BaseTool] = []
+        selected_defs = self.get_tools_for_role(role)
+        if include_management_schemas:
+            seen = {t.name for t in selected_defs}
+            for name in sorted(self.MANAGEMENT_AWARENESS_TOOLS):
+                tool_def = self._tools.get(name)
+                if tool_def and name not in seen:
+                    selected_defs.append(tool_def)
+                    seen.add(name)
 
-        for tool_def in permitted_defs:
-            langchain_tools.append(self._create_structured_tool(tool_def, db, current_user, role, state_audit_logs))
-
-        return langchain_tools
+        return [
+            self._create_structured_tool(tool_def, db, current_user, role, state_audit_logs)
+            for tool_def in selected_defs
+        ]
 
     def _create_structured_tool(
         self,
@@ -106,6 +119,25 @@ class CRMToolRegistry:
                 role,
                 tool_def.name,
             )
+
+            # Defense-in-depth RBAC guard inside tool execution before any DB query runs
+            effective_role = (
+                current_user.role.value
+                if hasattr(current_user.role, "value")
+                else str(current_user.role)
+            )
+            if not self.is_role_allowed(tool_def, effective_role):
+                required_role = "admin" if tool_def.allowed_roles == {"admin"} else "sales_manager"
+                log_entry["status"] = "denied"
+                if state_audit_logs is not None:
+                    state_audit_logs.append(log_entry)
+                self.log_audit_event(dict(log_entry))
+                return {
+                    "error": f"دسترسی به ابزار {tool_def.name} برای نقش {effective_role} مجاز نیست.",
+                    "access_restricted": True,
+                    "required_role": required_role,
+                    "current_role": effective_role,
+                }
 
             try:
                 sig = inspect.signature(handler)

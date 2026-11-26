@@ -1,7 +1,7 @@
 import uuid
 from typing import Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -21,6 +21,7 @@ from app.schemas.lead import (
     LeadUpdate,
 )
 from app.services.csv_import import MAX_IMPORT_BYTES, run_csv_import, round_robin_iter, write_export_csv, ImportSpec
+from app.services.export_service import ExportService
 from app.services.lead_service import LeadService
 
 router = APIRouter(prefix="/leads", tags=["Leads"])
@@ -30,19 +31,57 @@ def get_lead_service(db: AsyncSession = Depends(get_db)) -> LeadService:
     return LeadService(db)
 
 
-@router.get("/export", response_class=Response)
+@router.get("/export")
 async def export_leads_csv(
+    status_filter: Optional[str] = Query(None, alias="status"),
+    priority_filter: Optional[str] = Query(None, alias="priority"),
+    search: Optional[str] = Query(None),
+    source: Optional[str] = Query(None),
+    owner_id: Optional[uuid.UUID] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.SALES_MANAGER])),
 ):
-    """Export all leads as UTF-8-sig CSV for Excel compatibility (Admin & Manager only)."""
-    res = await db.execute(
+    """Streaming export leads as UTF-8 BOM CSV with role-based filtering (FR-020, T037)."""
+    query = (
         select(Lead)
         .where(Lead.deleted_at.is_(None))
         .options(selectinload(Lead.assigned_to))
         .order_by(Lead.created_at.desc())
     )
-    leads = res.scalars().all()
+
+    # Role-based scoping: sales agents export only their assigned leads
+    if current_user.role == UserRole.SALES_AGENT:
+        query = query.where(Lead.assigned_to_id == current_user.id)
+    elif isinstance(owner_id, uuid.UUID):
+        query = query.where(Lead.assigned_to_id == owner_id)
+
+    if isinstance(status_filter, str) and status_filter.strip():
+        try:
+            st = LeadStatus(status_filter.lower().strip())
+            query = query.where(Lead.status == st)
+        except ValueError:
+            pass
+
+    if isinstance(priority_filter, str) and priority_filter.strip():
+        try:
+            pri = LeadPriority(priority_filter.lower().strip())
+            query = query.where(Lead.priority == pri)
+        except ValueError:
+            pass
+
+    # Free-string equality, exact mirror of lead_service.list_leads source_filter
+    if source:
+        query = query.where(Lead.source == source)
+
+    if isinstance(search, str) and search.strip():
+        q = search.strip()
+        query = query.where(
+            or_(
+                Lead.full_name.ilike(f"%{q}%"),
+                Lead.phone.ilike(f"%{q}%"),
+                Lead.company_name.ilike(f"%{q}%"),
+            )
+        )
 
     status_labels = {
         LeadStatus.NEW: "جدید",
@@ -58,27 +97,40 @@ async def export_leads_csv(
         LeadPriority.URGENT: "فوری",
     }
 
-    rows = []
-    for l in leads:
-        assigned_name = l.assigned_to.full_name if l.assigned_to else "تخصیص‌نیافته"
-        rows.append([
-            sanitize_csv_cell(l.full_name),
-            sanitize_csv_cell(l.phone),
-            sanitize_csv_cell(l.email or ""),
-            sanitize_csv_cell(l.company_name or ""),
-            sanitize_csv_cell(l.source or ""),
-            status_labels.get(l.status, str(l.status)),
-            priority_labels.get(l.priority, str(l.priority)),
-            sanitize_csv_cell(assigned_name),
-            l.created_at.strftime("%Y-%m-%d %H:%M") if l.created_at else "",
-        ])
+    async def lead_row_generator():
+        if hasattr(db, "stream_scalars"):
+            stream_res = await db.stream_scalars(query)
+            async for l in stream_res:
+                assigned_name = l.assigned_to.full_name if l.assigned_to else "تخصیص‌نیافته"
+                yield [
+                    l.full_name,
+                    l.phone,
+                    l.email or "",
+                    l.company_name or "",
+                    l.source or "",
+                    status_labels.get(l.status, str(l.status)),
+                    priority_labels.get(l.priority, str(l.priority)),
+                    assigned_name,
+                    l.created_at.strftime("%Y-%m-%d %H:%M") if l.created_at else "",
+                ]
+        else:
+            res = await db.execute(query)
+            for l in res.scalars().all():
+                assigned_name = l.assigned_to.full_name if l.assigned_to else "تخصیص‌نیافته"
+                yield [
+                    l.full_name,
+                    l.phone,
+                    l.email or "",
+                    l.company_name or "",
+                    l.source or "",
+                    status_labels.get(l.status, str(l.status)),
+                    priority_labels.get(l.priority, str(l.priority)),
+                    assigned_name,
+                    l.created_at.strftime("%Y-%m-%d %H:%M") if l.created_at else "",
+                ]
 
-    # Persian/English headers
-    return write_export_csv(
-        ["نام کامل", "شماره تماس", "ایمیل", "نام شرکت", "منبع", "وضعیت", "اولویت", "کارشناس مسئول", "تاریخ ثبت"],
-        rows,
-        "peyvand_leads.csv",
-    )
+    headers = ["نام کامل", "شماره تماس", "ایمیل", "نام شرکت", "منبع", "وضعیت", "اولویت", "کارشناس مسئول", "تاریخ ثبت"]
+    return ExportService.stream_csv(headers, lead_row_generator(), "peyvand_leads.csv")
 
 
 @router.get("/template", response_class=Response)
@@ -121,11 +173,16 @@ async def _leads_spec(service: LeadService, current_user: User) -> ImportSpec:
     """Lead-specific pipeline steps for the shared CSV importer (plan 014)."""
 
     def build_row(base_row, row, header_map):
+        raw_source = (
+            row[header_map["source"]].strip()
+            if "source" in header_map and len(row) > header_map["source"]
+            else ""
+        )
         return {
             **base_row,
-            "email": row[header_map["email"]].strip() if "email" in header_map and len(row) > header_map["email"] else None,
-            "company": row[header_map["company"]].strip() if "company" in header_map and len(row) > header_map["company"] else None,
-            "source": row[header_map["source"]].strip() if "source" in header_map and len(row) > header_map["source"] else "ورود با فایل CSV",
+            "email": (row[header_map["email"]].strip() or None) if "email" in header_map and len(row) > header_map["email"] else None,
+            "company": (row[header_map["company"]].strip() or None) if "company" in header_map and len(row) > header_map["company"] else None,
+            "source": raw_source or "ورود با فایل CSV",
             "priority_str": (row[header_map["priority"]].strip().lower() if "priority" in header_map and len(row) > header_map["priority"] else "medium"),
         }
 
@@ -203,7 +260,7 @@ async def _leads_spec(service: LeadService, current_user: User) -> ImportSpec:
             "phone": ["phone", "mobile", "شماره", "شماره تماس", "تلفن"],
             "email": ["email", "ایمیل", "پست الکترونیک", "پست الکترونیکی"],
             "company": ["company", "company_name", "شرکت", "نام شرکت"],
-            "source": ["source", "منبع", "کانال ورود"],
+            "source": ["source", "lead_source", "منبع", "منبع جذب", "منبع سرنخ", "کانال ورود"],
             "priority": ["priority", "اولویت"],
         },
         required_error="فایل CSV باید حداقل شامل ستون‌های نام (full_name) و شماره تماس (phone) باشد.",
@@ -280,4 +337,14 @@ async def reject_lead(
     return await service.reject_lead(
         lead_id=lead_id, payload=payload, current_user=current_user
     )
+
+
+@router.delete("/{lead_id}")
+async def delete_lead(
+    lead_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    service: LeadService = Depends(get_lead_service),
+):
+    await service.soft_delete_lead(lead_id=lead_id, current_user=current_user)
+    return {"message": "سرنخ به سطل بازیافت منتقل شد"}
 

@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 import re
 
 from app.models.user import UserRole
+from app.schemas.common import PaginatedResponse
 
 
 def validate_iranian_phone(v: str) -> str:
@@ -46,7 +47,7 @@ class UserResponse(BaseModel):
     email: str | None = None
     role: str
     is_active: bool
-    monthly_quota: Optional[float] = Field(None, gt=0, le=1_000_000_000_000, description="سهمیه ماهانه فروش به تومان")
+    monthly_quota: Optional[float] = Field(None, ge=0, le=1_000_000_000_000, description="سهمیه ماهانه فروش به تومان")
 
 
 class TokenResponse(BaseModel):
@@ -62,6 +63,45 @@ class TokenRefreshResponse(BaseModel):
 
 class UserApprovalRequest(BaseModel):
     is_active: bool = True
+    role: Optional[UserRole] = None
+
+
+class UserCreateRequest(BaseModel):
+    phone: str = Field(..., description="شماره تلفن همراه")
+    full_name: str = Field(..., min_length=1, max_length=100, description="نام و نام خانوادگی")
+    role: UserRole = Field(default=UserRole.SALES_AGENT, description="نقش کاربر")
+    email: Optional[str] = Field(None, max_length=255, description="پست الکترونیکی")
+    monthly_quota: Optional[float] = Field(None, ge=0, le=1_000_000_000_000, description="سهمیه ماهانه فروش به تومان")
+
+    @field_validator("phone")
+    @classmethod
+    def clean_phone(cls, v: str) -> str:
+        return validate_iranian_phone(v)
+
+    @field_validator("full_name")
+    @classmethod
+    def strip_full_name(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("نام و نام خانوادگی الزامی است")
+        return cleaned
+
+    @field_validator("email")
+    @classmethod
+    def empty_email_to_none(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned or None
+
+
+class UserStatusCounts(BaseModel):
+    active: int
+    pending: int
+
+
+class PaginatedUsersResponse(PaginatedResponse[UserResponse]):
+    counts: UserStatusCounts
 
 
 class UserUpdateRequest(BaseModel):

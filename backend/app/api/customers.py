@@ -1,7 +1,7 @@
 import uuid
 from typing import List, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -23,6 +23,7 @@ from app.schemas.customer import (
 )
 from app.services.csv_import import MAX_IMPORT_BYTES, run_csv_import, write_export_csv, ImportSpec, ensure_company_id_uuid
 from app.services.customer_service import CustomerService
+from app.services.export_service import ExportService
 from app.services.pagination import paginate
 
 router = APIRouter(prefix="/customers", tags=["Customers & Companies"])
@@ -32,39 +33,63 @@ def get_customer_service(db: AsyncSession = Depends(get_db)) -> CustomerService:
     return CustomerService(db)
 
 
-@router.get("/export", response_class=Response)
+@router.get("/export")
 async def export_customers_csv(
+    search: Optional[str] = Query(None),
+    owner_id: Optional[uuid.UUID] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.SALES_MANAGER])),
 ):
-    """Export all customers as UTF-8-sig CSV for Excel compatibility (Admin & Manager only)."""
-    res = await db.execute(
+    """Streaming export customers as UTF-8 BOM CSV with role-based filtering (FR-020, T038)."""
+    query = (
         select(Customer)
         .where(Customer.deleted_at.is_(None))
         .options(selectinload(Customer.company), selectinload(Customer.owner))
         .order_by(Customer.created_at.desc())
     )
-    customers = res.scalars().all()
 
-    rows = []
-    for c in customers:
-        comp_name = c.company.name if c.company else ""
-        owner_name = c.owner.full_name if c.owner else ""
-        rows.append([
-            sanitize_csv_cell(c.name),
-            sanitize_csv_cell(c.phone),
-            sanitize_csv_cell(c.email or ""),
-            sanitize_csv_cell(comp_name),
-            sanitize_csv_cell(c.source or ""),
-            sanitize_csv_cell(owner_name),
-            c.created_at.strftime("%Y-%m-%d %H:%M") if c.created_at else "",
-        ])
+    # Role-based scoping: sales agents export only their assigned customers
+    if current_user.role == UserRole.SALES_AGENT:
+        query = query.where(Customer.owner_id == current_user.id)
+    elif isinstance(owner_id, uuid.UUID):
+        query = query.where(Customer.owner_id == owner_id)
 
-    return write_export_csv(
-        ["نام مشتری", "شماره تماس", "ایمیل", "شرکت / سازمان", "منبع آشنایی", "کارشناس مسئول", "تاریخ ثبت"],
-        rows,
-        "peyvand_customers.csv",
-    )
+    if isinstance(search, str) and search.strip():
+        q = search.strip()
+        query = query.where(or_(Customer.name.ilike(f"%{q}%"), Customer.phone.ilike(f"%{q}%")))
+
+    async def customer_row_generator():
+        if hasattr(db, "stream_scalars"):
+            stream_res = await db.stream_scalars(query)
+            async for c in stream_res:
+                comp_name = c.company.name if c.company else ""
+                owner_name = c.owner.full_name if c.owner else ""
+                yield [
+                    c.name,
+                    c.phone,
+                    c.email or "",
+                    comp_name,
+                    c.source or "",
+                    owner_name,
+                    c.created_at.strftime("%Y-%m-%d %H:%M") if c.created_at else "",
+                ]
+        else:
+            res = await db.execute(query)
+            for c in res.scalars().all():
+                comp_name = c.company.name if c.company else ""
+                owner_name = c.owner.full_name if c.owner else ""
+                yield [
+                    c.name,
+                    c.phone,
+                    c.email or "",
+                    comp_name,
+                    c.source or "",
+                    owner_name,
+                    c.created_at.strftime("%Y-%m-%d %H:%M") if c.created_at else "",
+                ]
+
+    headers = ["نام مشتری", "شماره تماس", "ایمیل", "شرکت / سازمان", "منبع آشنایی", "کارشناس مسئول", "تاریخ ثبت"]
+    return ExportService.stream_csv(headers, customer_row_generator(), "peyvand_customers.csv")
 
 
 @router.get("/template", response_class=Response)
@@ -282,6 +307,18 @@ async def add_timeline_interaction(
 ):
     return await service.add_timeline_interaction(
         customer_id=customer_id, payload=payload, current_user=current_user
+    )
+
+
+@router.delete("/{customer_id}/timeline/{timeline_id}")
+async def delete_timeline_interaction(
+    customer_id: uuid.UUID,
+    timeline_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    service: CustomerService = Depends(get_customer_service),
+):
+    return await service.delete_timeline_interaction(
+        customer_id=customer_id, timeline_id=timeline_id, current_user=current_user
     )
 
 

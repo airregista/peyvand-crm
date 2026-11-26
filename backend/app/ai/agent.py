@@ -40,7 +40,10 @@ class CrmAiAgent:
         )
 
         initial_messages = list(prior_messages or [])
-        initial_messages.append(HumanMessage(content=message))
+        # FR-005: wrap the user turn in the boundary tag declared in SYSTEM_PROMPT (graph.py)
+        initial_messages.append(
+            HumanMessage(content=f"<user_instruction>\n{message}\n</user_instruction>")
+        )
 
         initial_state: AgentSessionState = {
             "session_id": str(session_id) if session_id else "",

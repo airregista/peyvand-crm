@@ -5,15 +5,17 @@ import pytest
 from fastapi import HTTPException
 
 from app.api.campaigns import (
+    create_campaign,
     delete_campaign,
     duplicate_campaign,
     get_campaign_logs,
     launch_campaign,
+    preview_audience_count,
     update_campaign,
 )
 from app.models.campaign import Campaign, CampaignChannel, CampaignLog, CampaignStatus
 from app.models.user import User, UserRole
-from app.schemas.campaign import CampaignUpdate
+from app.schemas.campaign import CampaignCreate, CampaignUpdate
 
 
 def _make_user(role: UserRole, user_id: uuid.UUID | None = None) -> User:
@@ -67,15 +69,19 @@ async def test_update_campaign_draft_success():
 
 
 @pytest.mark.asyncio
-async def test_update_campaign_non_draft_409():
-    """T025: Attempting to update a non-draft campaign raises 409 Conflict."""
+@pytest.mark.parametrize(
+    "blocked_status",
+    [CampaignStatus.COMPLETED, CampaignStatus.FAILED, CampaignStatus.SENDING, CampaignStatus.QUEUED],
+)
+async def test_update_campaign_non_draft_409(blocked_status):
+    """T025 / T050: Attempting to update a non-draft campaign raises 409 Conflict."""
     manager = _make_user(UserRole.SALES_MANAGER)
     campaign = Campaign(
         id=uuid.uuid4(),
         title="کمپین فعال",
         channel=CampaignChannel.SMS,
         template_content="متن",
-        status=CampaignStatus.SENDING,
+        status=blocked_status,
         author_id=manager.id,
     )
 
@@ -91,7 +97,7 @@ async def test_update_campaign_non_draft_409():
         await update_campaign(campaign.id, payload, db=MockDB(), current_user=manager)
 
     assert exc.value.status_code == 409
-    assert "فقط کمپین‌های در وضعیت پیش‌نویس قابل ویرایش هستند" in exc.value.detail
+    assert "کمپین ارسال‌شده قابل ویرایش نیست" in exc.value.detail
 
 
 @pytest.mark.asyncio
@@ -169,13 +175,17 @@ async def test_delete_campaign_sending_or_queued_409():
 
 
 @pytest.mark.asyncio
-async def test_delete_campaign_draft_success():
-    """T025: Deleting a draft campaign sets deleted_at and returns 204."""
+@pytest.mark.parametrize(
+    "deletable_status",
+    [CampaignStatus.DRAFT, CampaignStatus.COMPLETED, CampaignStatus.FAILED],
+)
+async def test_delete_campaign_draft_success(deletable_status):
+    """T025 / T050: Soft-deleting draft/completed/failed campaign sets deleted_at and returns Recycle Bin message."""
     manager = _make_user(UserRole.SALES_MANAGER)
     campaign = Campaign(
         id=uuid.uuid4(),
-        title="کمپین پیش‌نویس",
-        status=CampaignStatus.DRAFT,
+        title="کمپین قابل حذف",
+        status=deletable_status,
         author_id=manager.id,
         deleted_at=None,
     )
@@ -190,8 +200,149 @@ async def test_delete_campaign_draft_success():
         async def commit(self):
             pass
 
-    await delete_campaign(campaign.id, db=MockDB(), current_user=manager)
+    res = await delete_campaign(campaign.id, db=MockDB(), current_user=manager)
     assert campaign.deleted_at is not None
+    assert "سطل بازیافت" in res["message"]
+
+
+@pytest.mark.asyncio
+async def test_preview_audience_count_email_and_sms_filtering():
+    """T013 / T018: preview-count filters email IS NOT NULL AND email != '' for email channel."""
+    manager = _make_user(UserRole.SALES_MANAGER)
+    executed_queries = []
+
+    class MockDB:
+        def __init__(self, counts):
+            self._counts = iter(counts)
+
+        async def execute(self, q):
+            executed_queries.append(str(q))
+            val = next(self._counts)
+
+            class MockRes:
+                def scalar(self):
+                    return val
+
+            return MockRes()
+
+    res_email = await preview_audience_count(
+        target_type="customers",
+        channel=CampaignChannel.EMAIL,
+        db=MockDB([14, 3]),
+        current_user=manager,
+    )
+    assert res_email == {
+        "total_target": 14,
+        "eligible_count": 3,
+        "channel": "email",
+        "target_type": "customers",
+    }
+    assert "email IS NOT NULL" in executed_queries[-1]
+    assert "email !=" in executed_queries[-1]
+
+    res_sms = await preview_audience_count(
+        target_type="leads",
+        channel=CampaignChannel.SMS,
+        db=MockDB([8, 7]),
+        current_user=manager,
+    )
+    assert res_sms == {
+        "total_target": 8,
+        "eligible_count": 7,
+        "channel": "sms",
+        "target_type": "leads",
+    }
+    assert "phone IS NOT NULL" in executed_queries[-1]
+
+
+@pytest.mark.asyncio
+async def test_create_and_update_campaign_count_channel_eligible_recipients():
+    """Create and draft update compute total_recipients using channel eligibility filtering (FR-010, FR-029)."""
+    manager = _make_user(UserRole.SALES_MANAGER)
+    now = datetime.now(timezone.utc)
+    queries = []
+
+    class CreateDB:
+        async def execute(self, q):
+            queries.append(str(q))
+
+            class MockRes:
+                def scalar(self):
+                    return 0  # e.g. 0 leads have an email address
+
+            return MockRes()
+
+        def add(self, obj):
+            obj.id = uuid.uuid4()
+            obj.sent_count = 0
+            obj.failed_count = 0
+            obj.created_at = now
+            obj.updated_at = now
+
+        async def commit(self):
+            pass
+
+        async def refresh(self, obj):
+            pass
+
+    created = await create_campaign(
+        CampaignCreate(
+            title="کمپین ایمیل بدون مخاطب",
+            channel=CampaignChannel.EMAIL,
+            template_content="متن",
+            target_filter={"target_type": "leads"},
+        ),
+        db=CreateDB(),
+        current_user=manager,
+    )
+    assert created.total_recipients == 0
+    assert "email IS NOT NULL" in queries[-1]
+    assert "email !=" in queries[-1]
+
+    # Updating channel on an existing draft recomputes total_recipients
+    draft = Campaign(
+        id=uuid.uuid4(),
+        title="پیش‌نویس",
+        channel=CampaignChannel.EMAIL,
+        template_content="متن",
+        target_filter={"target_type": "customers"},
+        status=CampaignStatus.DRAFT,
+        total_recipients=0,
+        sent_count=0,
+        failed_count=0,
+        author_id=manager.id,
+        created_at=now,
+        updated_at=now,
+    )
+    update_queries = []
+
+    class UpdateDB:
+        async def execute(self, q):
+            update_queries.append(str(q))
+
+            class MockRes:
+                def scalar_one_or_none(self):
+                    return draft
+
+                def scalar(self):
+                    return 12
+
+            return MockRes()
+
+        async def commit(self):
+            pass
+
+        async def refresh(self, obj):
+            pass
+
+    updated = await update_campaign(
+        draft.id,
+        CampaignUpdate(channel=CampaignChannel.SMS),
+        db=UpdateDB(),
+        current_user=manager,
+    )
+    assert updated.total_recipients == 12
+    assert "phone IS NOT NULL" in update_queries[-1]
 
 
 @pytest.mark.asyncio

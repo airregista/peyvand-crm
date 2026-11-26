@@ -43,14 +43,14 @@ class OtpService:
         # 3. Store in Redis with TTL 120s
         await self.redis.set(otp_key, json.dumps(payload), ex=settings.OTP_TTL_SECONDS)
 
-        # 4. Deliver via provider (sandbox falls back to log-only). NEVER log the code.
-        from app.services.providers import send_sms
-        result = await send_sms(phone, f"کد ورود شما به پیوند: {code}")
+        # 4. Deliver via fast pattern provider (sandbox falls back to log-only)
+        from app.services.providers import send_otp_sms
+        result = await send_otp_sms(phone, code)
         if not result.ok:
-            # delivery failed — the OTP is useless; surface 502 so the user retries
+            # delivery failed — the OTP is useless; surface 503 so the user retries later
             raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="ارسال پیامک موفق نبود. لطفاً دوباره تلاش کنید.",
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="سرویس ارسال پیامک در دسترس نیست. لطفاً بعداً تلاش کنید یا با پشتیبانی تماس بگیرید.",
             )
 
         return code

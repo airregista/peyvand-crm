@@ -1,5 +1,6 @@
 import logging
 import uuid
+from datetime import datetime, timezone
 from typing import Optional
 from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select
@@ -19,6 +20,13 @@ from app.schemas.lead import (
     LeadUpdate,
 )
 from app.services.pagination import paginate
+
+
+def _to_lead_response(lead: Lead) -> LeadResponse:
+    resp = LeadResponse.model_validate(lead)
+    if lead.assigned_to and not resp.assigned_to_name:
+        resp.assigned_to_name = lead.assigned_to.full_name
+    return resp
 
 
 class LeadService:
@@ -126,7 +134,7 @@ class LeadService:
             query,
             page,
             page_size,
-            mapper=lambda item: LeadResponse.model_validate(item),
+            mapper=_to_lead_response,
         )
 
     async def create_lead(self, payload: LeadCreate, current_user: User) -> LeadResponse:
@@ -216,10 +224,7 @@ class LeadService:
             select(Lead).where(Lead.id == lead.id).options(selectinload(Lead.assigned_to))
         )
         loaded = res.scalar_one()
-        resp = LeadResponse.model_validate(loaded)
-        if loaded.assigned_to:
-            resp.assigned_to_name = loaded.assigned_to.full_name
-        return resp
+        return _to_lead_response(loaded)
 
     async def update_lead(
         self, lead_id: uuid.UUID, payload: LeadUpdate, current_user: User
@@ -259,7 +264,7 @@ class LeadService:
         loaded_res = await self.db.execute(
             select(Lead).where(Lead.id == lead.id).options(selectinload(Lead.assigned_to))
         )
-        return LeadResponse.model_validate(loaded_res.scalar_one())
+        return _to_lead_response(loaded_res.scalar_one())
 
     async def convert_lead_to_customer(
         self, lead_id: uuid.UUID, payload: LeadConvertRequest, current_user: User
@@ -408,5 +413,34 @@ class LeadService:
         loaded_res = await self.db.execute(
             select(Lead).where(Lead.id == lead.id).options(selectinload(Lead.assigned_to))
         )
-        return LeadResponse.model_validate(loaded_res.scalar_one())
+        return _to_lead_response(loaded_res.scalar_one())
+
+    async def soft_delete_lead(self, lead_id: uuid.UUID, current_user: User) -> None:
+        res = await self.db.execute(
+            select(Lead).where(Lead.id == lead_id, Lead.deleted_at.is_(None))
+        )
+        lead = res.scalar_one_or_none()
+        if not lead:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="سرنخ مورد نظر یافت نشد.",
+            )
+
+        if current_user.role == UserRole.SALES_AGENT and lead.assigned_to_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="شما مجوز حذف این سرنخ را ندارید.",
+            )
+
+        if lead.status == LeadStatus.CONVERTED:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="امکان حذف سرنخ تبدیل‌شده به مشتری وجود ندارد",
+            )
+
+        lead.deleted_at = datetime.now(timezone.utc)
+        await self.db.commit()
+
+        from app.services.reporting_service import invalidate_reporting_cache
+        await invalidate_reporting_cache(scope="leads")
 

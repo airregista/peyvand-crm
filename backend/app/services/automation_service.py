@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import Activity, ActivityType
-from app.models.automation import AutomationRule
+from app.models.automation import AutomationLog, AutomationRule
 from app.models.deal import Deal
 
 logger = logging.getLogger(__name__)
@@ -51,7 +51,7 @@ class AutomationEngine:
         for rule in rules:
             # Check conditions
             if self._matches_conditions(rule.conditions, entity_data):
-                action_results = await self._run_actions(rule.actions, entity_data)
+                action_results = await self._run_actions(rule.actions, entity_data, rule_id=str(rule.id))
                 rule.execution_count += 1
                 results.append({"rule_id": str(rule.id), "name": rule.name, "actions": action_results})
 
@@ -282,21 +282,87 @@ class AutomationEngine:
         self.db.add(activity)
         return True
 
-    async def _run_actions(self, actions: List[Dict[str, Any]], entity_data: Dict[str, Any]) -> List[str]:
+    @staticmethod
+    def _parse_uuid(raw: Any) -> uuid.UUID | None:
+        if not raw:
+            return None
+        try:
+            return uuid.UUID(str(raw))
+        except (ValueError, TypeError):
+            return None
+
+    def _record_log(
+        self,
+        rule_id: str | None,
+        entity_data: Dict[str, Any],
+        action_type: str,
+        status: str,
+        reason: str | None = None,
+    ) -> None:
+        if self.db is None:
+            return
+        entity_raw = (
+            entity_data.get("id")
+            or entity_data.get("deal_id")
+            or entity_data.get("lead_id")
+            or entity_data.get("customer_id")
+        )
+        self.db.add(
+            AutomationLog(
+                rule_id=self._parse_uuid(rule_id),
+                entity_id=self._parse_uuid(entity_raw),
+                action_type=str(action_type)[:50],
+                status=status,
+                reason=str(reason)[:255] if reason else None,
+            )
+        )
+
+    async def _run_actions(
+        self, actions: List[Dict[str, Any]], entity_data: Dict[str, Any], rule_id: str | None = None
+    ) -> List[str]:
         executed = []
         arq_redis = None
 
         for action in actions:
-            action_type = action.get("type", "send_sms")
+            action_type = action.get("action_type") or action.get("type", "send_sms")
+            delay = int(action.get("delay_offset_seconds") or 0)
             try:
+                if delay > 0:
+                    if arq_redis is None:
+                        try:
+                            from app.core.arq_pool import get_arq_pool
+
+                            arq_redis = await get_arq_pool()
+                        except Exception:
+                            logger.exception("Automation: ARQ pool unavailable for delayed action")
+                            self._record_log(rule_id, entity_data, action_type, "failed", "صف پردازش در دسترس نیست")
+                            continue
+                    initial_stage_id = str(entity_data.get("stage_id")) if entity_data.get("stage_id") else None
+                    # rule_id حمل می‌شود تا لغوها در تاریخچه اتومیشن قابل ردیابی باشند
+                    await arq_redis.enqueue_job(
+                        "execute_delayed_action_task",
+                        action={**action, "rule_id": rule_id} if rule_id else action,
+                        entity_data=entity_data,
+                        initial_stage_id=initial_stage_id,
+                        _defer_by=timedelta(seconds=delay),
+                    )
+                    executed.append(f"delayed_{action_type}")
+                    continue
+
                 if action_type == "change_stage":
                     ok = await self._handle_change_stage(action, entity_data)
                     if ok:
                         executed.append(action_type)
+                        self._record_log(rule_id, entity_data, action_type, "executed")
+                    else:
+                        self._record_log(rule_id, entity_data, action_type, "failed", "تغییر مرحله انجام نشد")
                 elif action_type == "create_task":
                     ok = await self._handle_create_task(action, entity_data)
                     if ok:
                         executed.append(action_type)
+                        self._record_log(rule_id, entity_data, action_type, "executed")
+                    else:
+                        self._record_log(rule_id, entity_data, action_type, "failed", "ثبت وظیفه انجام نشد")
                 elif action_type in ("send_sms", "send_email"):
                     if arq_redis is None:
                         try:
@@ -305,6 +371,7 @@ class AutomationEngine:
                             arq_redis = await get_arq_pool()
                         except Exception:
                             logger.exception("Automation: ARQ pool unavailable")
+                            self._record_log(rule_id, entity_data, action_type, "failed", "صف پردازش در دسترس نیست")
                             continue
                     if action_type == "send_sms":
                         msg = self._render_template(action.get("message", ""), entity_data)
@@ -314,6 +381,7 @@ class AutomationEngine:
                             str(msg),
                         )
                         executed.append(action_type)
+                        self._record_log(rule_id, entity_data, action_type, "executed")
                     elif action_type == "send_email":
                         msg = self._render_template(action.get("message", ""), entity_data)
                         subject = self._render_template(action.get("subject", ""), entity_data)
@@ -324,9 +392,14 @@ class AutomationEngine:
                             str(msg),
                         )
                         executed.append(action_type)
+                        self._record_log(rule_id, entity_data, action_type, "executed")
                 else:
                     logger.warning("Automation: unsupported action type skipped: %s", action_type)
-            except Exception:
+                    self._record_log(
+                        rule_id, entity_data, action_type, "failed", f"نوع عملیات پشتیبانی نمی‌شود: {action_type}"
+                    )
+            except Exception as exc:
                 logger.exception("Automation: action dispatch failed for %s", action_type)
+                self._record_log(rule_id, entity_data, action_type, "failed", str(exc))
 
         return executed

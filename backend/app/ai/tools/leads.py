@@ -165,13 +165,26 @@ async def stage_create_lead(
     if not phone or not phone.strip():
         return {"error": "شماره تماس سرنخ الزامی است."}
 
+    from app.utils.normalize import normalize_phone
+    canonical_phone = normalize_phone(phone)
+    if not canonical_phone:
+        return {"error": "شماره تماس سرنخ معتبر نیست. نمونه درست: ۰۹۱۲۳۴۵۶۷۸۹ یا ۰۲۱۸۸۸۸۸۸۸۸"}
+
+    if db is not None:
+        existing_res = await db.execute(
+            select(Lead).where(Lead.phone == canonical_phone, Lead.deleted_at.is_(None))
+        )
+        existing_lead = existing_res.scalar_one_or_none()
+        if existing_lead:
+            return {"error": f"سرنخ دیگری با شماره تماس {canonical_phone} در سیستم فعال است (نام: {existing_lead.full_name})."}
+
     clean_pri = (priority or "MEDIUM").upper().strip()
     if clean_pri not in ["LOW", "MEDIUM", "HIGH"]:
         clean_pri = "MEDIUM"
 
     staged_params = {
         "full_name": full_name.strip(),
-        "phone": phone.strip(),
+        "phone": canonical_phone,
         "company_name": company_name.strip() if company_name else None,
         "source": source or "دستیار هوش مصنوعی",
         "priority": clean_pri,
@@ -200,6 +213,12 @@ async def get_unassigned_leads(
     """
     if db is None or current_user is None:
         return {"leads": []}
+
+    if current_user.role not in (UserRole.ADMIN, UserRole.SALES_MANAGER):
+        return {
+            "error": "دسترسی غیرمجاز: مشاهده سرنخ‌های تخصیص‌نیافته فقط برای مدیران مجاز است.",
+            "access_restricted": True,
+        }
 
     query = (
         select(Lead)

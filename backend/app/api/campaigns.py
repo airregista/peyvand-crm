@@ -13,7 +13,7 @@ from starlette.responses import StreamingResponse
 from app.api.deps import require_role
 from app.core.database import get_db
 from app.core.redis import get_redis
-from app.models.campaign import Campaign, CampaignLog, CampaignStatus
+from app.models.campaign import Campaign, CampaignChannel, CampaignLog, CampaignStatus
 from app.models.customer import Customer
 from app.models.lead import Lead
 from app.models.user import User, UserRole
@@ -42,19 +42,44 @@ async def list_campaigns(
     return [CampaignResponse.model_validate(c) for c in campaigns]
 
 
+async def _count_eligible_audience(
+    db: AsyncSession, target_type: str, channel: CampaignChannel
+) -> int:
+    model = Lead if target_type == "leads" else Customer
+    if channel == CampaignChannel.EMAIL:
+        q = select(func.count(model.id)).where(
+            model.deleted_at.is_(None),
+            model.email.is_not(None),
+            model.email != "",
+        )
+    else:
+        q = select(func.count(model.id)).where(
+            model.deleted_at.is_(None),
+            model.phone.is_not(None),
+            model.phone != "",
+        )
+    return (await db.execute(q)).scalar() or 0
+
+
 @router.get("/preview-count")
 async def preview_audience_count(
     target_type: str = Query("customers", description="customers or leads"),
+    channel: CampaignChannel = Query(CampaignChannel.SMS, description="sms or email"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.SALES_MANAGER])),
 ):
-    if target_type == "leads":
-        res = await db.execute(select(func.count(Lead.id)).where(Lead.deleted_at.is_(None)))
-    else:
-        res = await db.execute(select(func.count(Customer.id)).where(Customer.deleted_at.is_(None)))
+    model = Lead if target_type == "leads" else Customer
+    total_target = (
+        await db.execute(select(func.count(model.id)).where(model.deleted_at.is_(None)))
+    ).scalar() or 0
+    eligible_count = await _count_eligible_audience(db, target_type, channel)
 
-    count = res.scalar() or 0
-    return {"target_type": target_type, "recipient_count": count}
+    return {
+        "total_target": total_target,
+        "eligible_count": eligible_count,
+        "channel": channel.value,
+        "target_type": target_type,
+    }
 
 
 @router.get("/stream")
@@ -113,14 +138,7 @@ async def create_campaign(
     if isinstance(payload.target_filter, dict):
         target_type = payload.target_filter.get("target_type", "customers")
 
-    if target_type == "leads":
-        cust_cnt = (
-            await db.execute(select(func.count(Lead.id)).where(Lead.deleted_at.is_(None)))
-        ).scalar() or 0
-    else:
-        cust_cnt = (
-            await db.execute(select(func.count(Customer.id)).where(Customer.deleted_at.is_(None)))
-        ).scalar() or 0
+    cust_cnt = await _count_eligible_audience(db, target_type, payload.channel)
 
     campaign = Campaign(
         title=payload.title,
@@ -154,24 +172,20 @@ async def update_campaign(
     if campaign.status != CampaignStatus.DRAFT:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="فقط کمپین‌های در وضعیت پیش‌نویس قابل ویرایش هستند.",
+            detail="کمپین ارسال‌شده قابل ویرایش نیست",
         )
 
     update_data = payload.model_dump(exclude_unset=True)
     for key, value in update_data.items():
         setattr(campaign, key, value)
 
-    if "target_filter" in update_data and isinstance(payload.target_filter, dict):
-        target_type = payload.target_filter.get("target_type", "customers")
-        if target_type == "leads":
-            cnt = (
-                await db.execute(select(func.count(Lead.id)).where(Lead.deleted_at.is_(None)))
-            ).scalar() or 0
-        else:
-            cnt = (
-                await db.execute(select(func.count(Customer.id)).where(Customer.deleted_at.is_(None)))
-            ).scalar() or 0
-        campaign.total_recipients = cnt
+    if "target_filter" in update_data or "channel" in update_data:
+        target_type = (
+            campaign.target_filter.get("target_type", "customers")
+            if isinstance(campaign.target_filter, dict)
+            else "customers"
+        )
+        campaign.total_recipients = await _count_eligible_audience(db, target_type, campaign.channel)
 
     campaign.updated_at = datetime.now(timezone.utc)
     await db.commit()
@@ -210,7 +224,7 @@ async def duplicate_campaign(
     return CampaignResponse.model_validate(new_campaign)
 
 
-@router.delete("/{campaign_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{campaign_id}")
 async def delete_campaign(
     campaign_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
@@ -231,7 +245,9 @@ async def delete_campaign(
 
     campaign.deleted_at = datetime.now(timezone.utc)
     await db.commit()
-    return None
+    return {
+        "message": "کمپین به سطل بازیافت منتقل شد و از بخش سطل بازیافت قابل بازیابی است."
+    }
 
 
 @router.post("/{campaign_id}/launch", response_model=CampaignResponse)
