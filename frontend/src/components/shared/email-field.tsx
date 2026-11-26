@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { validateEmail } from "@/lib/validations";
 import { cn } from "@/lib/utils";
 
@@ -37,12 +38,12 @@ export function EmailField({
     error || (isInvalidEmail ? "فرمت ایمیل نامعتبر است" : undefined);
 
   return (
-    <div className={cn("space-y-1.5 text-right", className)}>
+    <div className={cn("space-y-1.5 text-start", className)}>
       {label && (
-        <label htmlFor={id} className="text-xs font-bold text-foreground block">
+        <Label htmlFor={id} className="text-xs font-bold text-foreground block">
           {label}
           {required && <span className="text-destructive ms-1">*</span>}
-        </label>
+        </Label>
       )}
       <Input
         id={id}

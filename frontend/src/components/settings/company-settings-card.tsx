@@ -15,7 +15,7 @@ import { MoneyField } from "@/components/shared/money-field";
 import { apiFetch, getApiErrorMessage } from "@/lib/api";
 import { formatJalaliDate, formatMoney } from "@/lib/formatters";
 import { useToast } from "@/lib/use-toast";
-import { Building2, Save, Loader2, CheckCircle2 } from "lucide-react";
+import { Building2, Save, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 
 interface SystemSettingItem {
   key: string;
@@ -32,6 +32,8 @@ export function CompanySettingsCard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [quotaAmount, setQuotaAmount] = useState<number>(50000000);
+  const [quotaError, setQuotaError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const { data: settings = [], isLoading, refetch } = useQuery<SystemSettingItem[]>({
@@ -47,14 +49,19 @@ export function CompanySettingsCard() {
     }
   }, [quotaSetting]);
 
+  const validateQuota = (val: number): boolean => {
+    if (!Number.isFinite(val) || val <= 0) {
+      setQuotaError("مبلغ باید بزرگتر از صفر باشد.");
+      return false;
+    }
+    setQuotaError(null);
+    return true;
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (quotaAmount <= 0) {
-      toast({
-        title: "مبلغ نامعتبر",
-        description: "سهمیه پیش‌فرض فروش باید بزرگتر از صفر باشد.",
-        variant: "destructive",
-      });
+    setFormError(null);
+    if (!validateQuota(quotaAmount)) {
       return;
     }
 
@@ -81,18 +88,14 @@ export function CompanySettingsCard() {
       queryClient.invalidateQueries({ queryKey: ["reporting-personal-target"] });
       refetch();
     } catch (err) {
-      toast({
-        title: "خطا در ذخیره تنظیمات",
-        description: getApiErrorMessage(err, "امکان ذخیره تنظیمات سهمیه وجود ندارد."),
-        variant: "destructive",
-      });
+      setFormError(getApiErrorMessage(err, "امکان ذخیره تنظیمات سهمیه وجود ندارد."));
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <Card className="border-border bg-card font-vazirmatn">
+    <Card id="quota" className="scroll-mt-20 border-border bg-card font-vazirmatn">
       <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4">
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
@@ -122,17 +125,35 @@ export function CompanySettingsCard() {
             در حال بارگذاری تنظیمات سیستمی...
           </div>
         ) : (
-          <form onSubmit={handleSave} className="space-y-5 max-w-lg">
-            <MoneyField
-              id="default-quota-field"
-              label="مبلغ سهمیه پیش‌فرض شرکت"
-              currencyLabel="تومان"
-              value={quotaAmount}
-              onChange={setQuotaAmount}
-              placeholder="مثال: ۵۰,۰۰۰,۰۰۰"
-              required
-              disabled={isSaving}
-            />
+          <form onSubmit={handleSave} noValidate className="space-y-5 max-w-lg">
+            {formError && (
+              <div
+                role="alert"
+                aria-live="polite"
+                className="flex items-center gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-bold"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
+
+            <div onBlur={() => validateQuota(quotaAmount)}>
+              <MoneyField
+                id="default-quota-field"
+                label="مبلغ سهمیه پیش‌فرض شرکت"
+                currencyLabel="تومان"
+                value={quotaAmount}
+                onChange={(val) => {
+                  setQuotaAmount(val);
+                  if (val > 0 && quotaError) setQuotaError(null);
+                  if (formError) setFormError(null);
+                }}
+                error={quotaError || undefined}
+                placeholder="مثال: ۵۰,۰۰۰,۰۰۰"
+                required
+                disabled={isSaving}
+              />
+            </div>
 
             <div className="p-3 rounded-xl bg-muted/40 border border-border/50 text-xs text-muted-foreground space-y-1">
               <span className="font-bold text-foreground block">راهنمای اعمال سهمیه:</span>
@@ -145,7 +166,7 @@ export function CompanySettingsCard() {
             <Button
               type="submit"
               size="sm"
-              disabled={isSaving || quotaAmount <= 0}
+              disabled={isSaving}
               className="gap-1.5 font-bold"
             >
               {isSaving ? (

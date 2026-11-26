@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useSearchParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -20,12 +20,13 @@ import {
   XCircle,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getApiErrorMessage } from "@/lib/api";
 import { formatMoney, toPersianDigits, parsePersianDigits } from "@/lib/formatters";
 import { useToast } from "@/lib/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
 import { MoneyField } from "@/components/shared/money-field";
 import { PIPELINE_CUSTOMERS_PAGE_SIZE } from "@/lib/constants";
 import {
@@ -68,9 +69,13 @@ export default function PipelinePage() {
 
   const stageIdParam = searchParams.get("stage_id");
   const lostReasonParam = searchParams.get("lost_reason");
+  const dealIdParam = searchParams.get("dealId") || searchParams.get("deal_id");
 
   const isManagerOrAdmin =
     user?.role === "admin" || user?.role === "sales_manager";
+
+  // Active query cache key aligned with active status and owner filters (T017)
+  const activeBoardKey = ["pipeline-board", statusFilter, ownerFilter];
 
   // Quick create state
   const [newDealTitle, setNewDealTitle] = useState("");
@@ -80,7 +85,7 @@ export default function PipelinePage() {
 
   // Query Board
   const { data: boardData, isLoading, refetch } = useQuery({
-    queryKey: ["pipeline-board", statusFilter, ownerFilter],
+    queryKey: activeBoardKey,
     queryFn: () => {
       let url = `/deals/board?status=${statusFilter || "open"}`;
       if (ownerFilter && ownerFilter !== "all") {
@@ -89,6 +94,43 @@ export default function PipelinePage() {
       return apiFetch<any>(url);
     },
   });
+
+  // Auto-select deep-linked deal if dealId / deal_id param is present (FR-022)
+  const lastAutoOpenedDealIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!dealIdParam) {
+      lastAutoOpenedDealIdRef.current = null;
+      return;
+    }
+    if (lastAutoOpenedDealIdRef.current === dealIdParam) {
+      return;
+    }
+    if (isLoading && !boardData) {
+      return;
+    }
+    if (boardData?.stages) {
+      for (const st of boardData.stages) {
+        const found = st.deals?.find((d: any) => d.id === dealIdParam);
+        if (found) {
+          lastAutoOpenedDealIdRef.current = dealIdParam;
+          setSelectedDeal(found);
+          return;
+        }
+      }
+    }
+    let cancelled = false;
+    lastAutoOpenedDealIdRef.current = dealIdParam;
+    apiFetch<any>(`/deals/${dealIdParam}`)
+      .then((deal) => {
+        if (!cancelled && deal?.id) setSelectedDeal(deal);
+      })
+      .catch(() => {
+        // Ignore invalid or inaccessible deep-link deal gracefully
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dealIdParam, boardData, isLoading]);
 
   React.useEffect(() => {
     if (boardData?.stages) {
@@ -135,9 +177,9 @@ export default function PipelinePage() {
         body: JSON.stringify({ stage_id: stageId }),
       }),
     onMutate: async ({ dealId, stageId }) => {
-      await queryClient.cancelQueries({ queryKey: ["pipeline-board"] });
-      const prevBoard = queryClient.getQueryData(["pipeline-board"]);
-      queryClient.setQueryData(["pipeline-board"], (old: any) => {
+      await queryClient.cancelQueries({ queryKey: activeBoardKey });
+      const prevBoard = queryClient.getQueryData(activeBoardKey);
+      queryClient.setQueryData(activeBoardKey, (old: any) => {
         if (!old || !old.stages) return old;
         let movedDeal: any = null;
         const newStages = old.stages
@@ -179,7 +221,7 @@ export default function PipelinePage() {
     },
     onError: (_err, _vars, context) => {
       if (context?.prevBoard) {
-        queryClient.setQueryData(["pipeline-board"], context.prevBoard);
+        queryClient.setQueryData(activeBoardKey, context.prevBoard);
       }
       toast({
         title: "خطا در انتقال مرحله معامله",
@@ -193,6 +235,7 @@ export default function PipelinePage() {
       });
     },
     onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: activeBoardKey });
       queryClient.invalidateQueries({ queryKey: ["pipeline-board"] });
     },
   });
@@ -226,6 +269,7 @@ export default function PipelinePage() {
       setNewDealValue(0);
       setNewDealCustomerId("");
       setNewDealStageId("");
+      queryClient.invalidateQueries({ queryKey: activeBoardKey });
       queryClient.invalidateQueries({ queryKey: ["pipeline-board"] });
       toast({
         title: "معامله با موفقیت ثبت شد",
@@ -235,7 +279,7 @@ export default function PipelinePage() {
     } catch (err: any) {
       toast({
         title: "خطا در ثبت معامله",
-        description: err.detail || "مشکلی در ذخیره اطلاعات پیش آمد",
+        description: getApiErrorMessage(err, "مشکلی در ذخیره اطلاعات پیش آمد"),
         variant: "destructive",
       });
     }
@@ -265,8 +309,18 @@ export default function PipelinePage() {
           <div className="flex flex-wrap items-center gap-3">
             <div className="w-40">
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="h-10 rounded-2xl bg-card border-border text-xs">
-                  <SelectValue placeholder="فیلتر وضعیت" />
+                <SelectTrigger
+                  className="h-10 rounded-2xl bg-card border-border text-xs"
+                  aria-label="فیلتر وضعیت معاملات"
+                >
+                  <SelectValue placeholder="فیلتر وضعیت">
+                    {({
+                      open: "معاملات فعال",
+                      won: "موفق / Won",
+                      lost: "ناموفق / Lost",
+                      all: "همه معاملات",
+                    } as Record<string, string>)[statusFilter] || "فیلتر وضعیت"}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -283,8 +337,15 @@ export default function PipelinePage() {
             {isManagerOrAdmin && (
               <div className="w-44">
                 <Select value={ownerFilter} onValueChange={setOwnerFilter}>
-                  <SelectTrigger className="h-10 rounded-2xl bg-card border-border text-xs">
-                    <SelectValue placeholder="همه کارشناسان" />
+                  <SelectTrigger
+                    className="h-10 rounded-2xl bg-card border-border text-xs"
+                    aria-label="فیلتر کارشناس مسئول"
+                  >
+                    <SelectValue placeholder="همه کارشناسان">
+                      {ownerFilter === "all"
+                        ? "همه کارشناسان"
+                        : allOwners.find((o) => o.id === ownerFilter)?.name || "همه کارشناسان"}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -298,6 +359,13 @@ export default function PipelinePage() {
                   </SelectContent>
                 </Select>
               </div>
+            )}
+
+            {/* Lost Reason Deep Link Indicator (T018) */}
+            {lostReasonParam && (
+              <Badge variant="outline" className="text-xs px-2.5 py-1 bg-destructive/10 text-destructive border-destructive/20 gap-1.5 font-bold">
+                <span>علت باخت: {lostReasonParam}</span>
+              </Badge>
             )}
 
             <Button onClick={() => setCreateDealOpen(true)} className="gap-2">
@@ -337,7 +405,13 @@ export default function PipelinePage() {
           >
             {boardData?.stages?.map((stageCol: any, stageIdx: number) => {
               const stage = stageCol.stage;
-              const deals = stageCol.deals;
+              const deals = lostReasonParam
+                ? stageCol.deals?.filter(
+                    (d: any) =>
+                      d.lost_reason_category === lostReasonParam ||
+                      d.lost_reason === lostReasonParam
+                  ) || []
+                : stageCol.deals || [];
               const isDropTarget = dragOverStageId === stage.id;
               // Deep-linked stage from chart click per FR-010 — visually highlighted
               const isDeepLinked = stageIdParam === stage.id;
@@ -382,14 +456,18 @@ export default function PipelinePage() {
                         </h3>
                       </div>
                       <span className="text-[11px] font-black text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
-                        {toPersianDigits(stageCol.deal_count)}
+                        {toPersianDigits(lostReasonParam ? deals.length : stageCol.deal_count)}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                       <span>احتمال برد: {toPersianDigits(stage.win_probability)}٪</span>
                       <span className="font-bold text-foreground">
-                        {formatMoney(stageCol.total_value)}
+                        {formatMoney(
+                          lostReasonParam
+                            ? deals.reduce((sum: number, d: any) => sum + (Number(d.value) || 0), 0)
+                            : stageCol.total_value
+                        )}
                       </span>
                     </div>
                   </div>
@@ -433,7 +511,7 @@ export default function PipelinePage() {
                                 : "cursor-grab active:cursor-grabbing"
                             } ${
                               deal.status === "won"
-                                ? "border-emerald-500/30 bg-emerald-500/5"
+                                ? "border-success/30 bg-success/5"
                                 : deal.status === "lost"
                                 ? "border-destructive/30 bg-destructive/5"
                                 : deal.is_rotten
@@ -511,6 +589,7 @@ export default function PipelinePage() {
                                       }
                                       className="h-11 w-11 rounded-xl bg-muted hover:bg-muted/80 active:scale-95 text-foreground"
                                       title="مرحله قبل"
+                                      aria-label="مرحله قبل"
                                     >
                                       <ArrowRight className="h-5 w-5" />
                                     </Button>
@@ -527,6 +606,7 @@ export default function PipelinePage() {
                                       }
                                       className="h-11 w-11 rounded-xl bg-muted hover:bg-muted/80 active:scale-95 text-foreground"
                                       title="مرحله بعد"
+                                      aria-label="مرحله بعد"
                                     >
                                       <ArrowLeft className="h-5 w-5" />
                                     </Button>
@@ -552,6 +632,7 @@ export default function PipelinePage() {
             stages={boardData?.stages?.map((s: any) => s.stage) || []}
             onClose={() => setSelectedDeal(null)}
             onUpdated={() => {
+              queryClient.invalidateQueries({ queryKey: ["pipeline-board"] });
               refetch();
               setSelectedDeal(null);
             }}
@@ -569,6 +650,7 @@ export default function PipelinePage() {
             open={lostModalOpen}
             onOpenChange={setLostModalOpen}
             onSuccess={() => {
+              queryClient.invalidateQueries({ queryKey: ["pipeline-board"] });
               refetch();
               setDealToMarkLost(null);
             }}
@@ -584,9 +666,9 @@ export default function PipelinePage() {
 
             <form onSubmit={handleCreateDeal} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">
+                <Label className="text-xs font-bold text-foreground">
                   عنوان معامله
-                </label>
+                </Label>
                 <Input
                   value={newDealTitle}
                   onChange={(e) => setNewDealTitle(e.target.value)}
@@ -604,15 +686,17 @@ export default function PipelinePage() {
               />
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">
+                <Label className="text-xs font-bold text-foreground">
                   انتخاب مشتری
-                </label>
+                </Label>
                 <Select
                   value={newDealCustomerId}
                   onValueChange={setNewDealCustomerId}
                 >
-                  <SelectTrigger className="h-11 rounded-2xl">
-                    <SelectValue placeholder="انتخاب از فهرست مشتریان..." />
+                  <SelectTrigger className="h-11 rounded-2xl" aria-label="انتخاب مشتری">
+                    <SelectValue placeholder="انتخاب از فهرست مشتریان...">
+                      {customersData?.items?.find((cust: any) => cust.id === newDealCustomerId)?.name}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -627,15 +711,21 @@ export default function PipelinePage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">
+                <Label className="text-xs font-bold text-foreground">
                   مرحله اولیه
-                </label>
+                </Label>
                 <Select
                   value={newDealStageId || (boardData?.stages?.[0]?.stage?.id ?? "")}
                   onValueChange={setNewDealStageId}
                 >
-                  <SelectTrigger className="h-11 rounded-2xl">
-                    <SelectValue placeholder="انتخاب مرحله..." />
+                  <SelectTrigger className="h-11 rounded-2xl" aria-label="انتخاب مرحله اولیه">
+                    <SelectValue placeholder="انتخاب مرحله...">
+                      {
+                        boardData?.stages?.find(
+                          (s: any) => s.stage.id === (newDealStageId || boardData?.stages?.[0]?.stage?.id)
+                        )?.stage?.title
+                      }
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>

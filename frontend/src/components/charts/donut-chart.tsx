@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { PieChart, Pie, Cell } from "recharts";
 import { formatMoney, toPersianDigits } from "@/lib/formatters";
 import { BarChart2 } from "lucide-react";
@@ -46,6 +46,13 @@ export function DonutChart({
   onSliceClick,
   className,
 }: DonutChartProps) {
+  const chartWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const svg = chartWrapRef.current?.querySelector("svg.recharts-surface");
+    if (svg) svg.setAttribute("data-chart-svg", "true");
+  });
+
   if (!data || data.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-56 text-muted-foreground text-sm font-medium gap-2">
@@ -92,10 +99,18 @@ export function DonutChart({
       aria-label="نمودار دونات توزیع سهم‌ها"
       className={cn("w-full flex flex-col items-center justify-center select-none font-vazirmatn", className)}
     >
-      <div className="relative w-full max-w-[280px] aspect-square flex items-center justify-center">
-        <ChartContainer config={chartConfig} className="w-full h-full aspect-square">
+      <div
+        ref={chartWrapRef}
+        className="relative w-full max-w-[280px] aspect-square flex items-center justify-center"
+      >
+        <ChartContainer
+          config={chartConfig}
+          aspectRatio={1}
+          className="w-full h-full aspect-square"
+        >
           <PieChart>
             <ChartTooltip
+              wrapperStyle={{ pointerEvents: "none", zIndex: 50 }}
               content={
                 <ChartTooltipContent
                   formatter={(val, name) => {
@@ -110,9 +125,12 @@ export function DonutChart({
               data={chartData}
               dataKey="value"
               nameKey="label"
-              innerRadius={62}
-              outerRadius={92}
+              cx="50%"
+              cy="50%"
+              innerRadius="54%"
+              outerRadius="86%"
               paddingAngle={3}
+              isAnimationActive={false}
               onClick={(state) => {
                 if (onSliceClick && state?.payload) {
                   onSliceClick(state.payload as DonutSlice);

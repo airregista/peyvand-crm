@@ -9,16 +9,19 @@ import {
   Users,
   Briefcase,
   Building2,
+  Send,
+  Clock,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { apiFetch } from "@/lib/api";
-import { toPersianDigits } from "@/lib/formatters";
+import { apiFetch, getApiErrorMessage } from "@/lib/api";
+import { formatJalaliDate, toPersianDigits } from "@/lib/formatters";
 import { TrashItem } from "@/lib/types";
 import { useToast } from "@/lib/use-toast";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PaginationFooter } from "@/components/shared/pagination-footer";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,6 +33,39 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { AccessRestrictedView } from "@/components/shared/access-restricted-view";
+
+interface TrashItemRecord extends TrashItem {
+  days_remaining?: number;
+}
+
+interface TrashCounts {
+  all: number;
+  deal: number;
+  customer: number;
+  lead: number;
+  company: number;
+  campaign: number;
+}
+
+interface TrashListResponse {
+  items: TrashItemRecord[];
+  total?: number;
+  page?: number;
+  page_size?: number;
+  total_pages?: number;
+  counts?: Partial<TrashCounts>;
+}
+
+function getDaysRemaining(item: TrashItemRecord): number | null {
+  if (typeof item.days_remaining === "number") {
+    return Math.max(0, item.days_remaining);
+  }
+  if (!item.deleted_at) return null;
+  const deletedMs = new Date(item.deleted_at).getTime();
+  if (Number.isNaN(deletedMs)) return null;
+  const elapsedDays = Math.max(0, Math.floor((Date.now() - deletedMs) / 86_400_000));
+  return Math.max(0, 30 - elapsedDays);
+}
 
 export default function TrashPage() {
   const { user } = useAuth();
@@ -45,21 +81,31 @@ export default function TrashPage() {
     title?: string;
   } | null>(null);
   const [selectedTab, setSelectedTab] = useState<string>("all");
+  const [page, setPage] = useState<number>(1);
 
-  const { data: trashPage, isLoading, refetch } = useQuery<{ items: TrashItem[] }>({
-    queryKey: ["trash-items"],
-    queryFn: () => apiFetch<{ items: TrashItem[] }>("/trash"),
+  const { data: trashPage, isLoading, refetch } = useQuery<TrashListResponse>({
+    queryKey: ["trash-items", selectedTab, page],
+    queryFn: () => {
+      const params = new URLSearchParams({ page: String(page), page_size: "50" });
+      if (selectedTab !== "all") {
+        params.set("entity_type", selectedTab);
+      }
+      return apiFetch<TrashListResponse>(`/trash?${params.toString()}`);
+    },
     enabled: isManagerOrAdmin,
   });
 
-  const trashItems: TrashItem[] = trashPage?.items ?? [];
+  const trashItems: TrashItemRecord[] = trashPage?.items ?? [];
+  const serverCounts = trashPage?.counts;
 
-  const dealsCount = trashItems.filter((i) => i.entity_type === "deal").length;
-  const customersCount = trashItems.filter((i) => i.entity_type === "customer").length;
-  const leadsCount = trashItems.filter((i) => i.entity_type === "lead").length;
-  const companiesCount = trashItems.filter((i) => i.entity_type === "company").length;
+  const allCount = serverCounts?.all ?? trashPage?.total ?? trashItems.length;
+  const dealsCount = serverCounts?.deal ?? trashItems.filter((i) => i.entity_type === "deal").length;
+  const customersCount = serverCounts?.customer ?? trashItems.filter((i) => i.entity_type === "customer").length;
+  const leadsCount = serverCounts?.lead ?? trashItems.filter((i) => i.entity_type === "lead").length;
+  const companiesCount = serverCounts?.company ?? trashItems.filter((i) => i.entity_type === "company").length;
+  const campaignsCount = serverCounts?.campaign ?? trashItems.filter((i) => i.entity_type === "campaign").length;
 
-  const filteredItems: TrashItem[] =
+  const filteredItems: TrashItemRecord[] =
     selectedTab === "all"
       ? trashItems
       : trashItems.filter((item) => item.entity_type === selectedTab);
@@ -73,6 +119,7 @@ export default function TrashPage() {
       queryClient.invalidateQueries({ queryKey: ["customers"] });
       queryClient.invalidateQueries({ queryKey: ["leads"] });
       queryClient.invalidateQueries({ queryKey: ["pipeline-board"] });
+      queryClient.invalidateQueries({ queryKey: ["campaigns"] });
       toast({
         title: "رکورد با موفقیت بازیابی شد",
         variant: "success",
@@ -80,7 +127,7 @@ export default function TrashPage() {
     } catch (err: any) {
       toast({
         title: "خطا در بازیابی رکورد",
-        description: err.detail || "مشکلی پیش آمد",
+        description: getApiErrorMessage(err, "مشکلی پیش آمد"),
         variant: "destructive",
       });
     }
@@ -103,7 +150,7 @@ export default function TrashPage() {
     } catch (err: any) {
       toast({
         title: "خطا در حذف قطعی",
-        description: err.detail || "تنها ادمین مجاز به حذف دائمی است",
+        description: getApiErrorMessage(err, "تنها ادمین مجاز به حذف دائمی است"),
         variant: "destructive",
       });
     }
@@ -114,6 +161,7 @@ export default function TrashPage() {
     lead: { label: "سرنخ فروش", icon: User },
     deal: { label: "معامله پایپ‌لاین", icon: Briefcase },
     company: { label: "شرکت / سازمان", icon: Building2 },
+    campaign: { label: "کمپین تبلیغاتی", icon: Send },
   };
 
   if (!isManagerOrAdmin) {
@@ -143,16 +191,23 @@ export default function TrashPage() {
       </div>
 
       {/* Entity Filter Tabs */}
-      {!isLoading && trashItems.length > 0 && (
-        <Tabs value={selectedTab} onValueChange={setSelectedTab} className="w-full">
-          <TabsList className="bg-muted/60 p-1 rounded-2xl h-11 inline-flex">
+      {!isLoading && (allCount > 0 || selectedTab !== "all") && (
+        <Tabs
+          value={selectedTab}
+          onValueChange={(val) => {
+            setSelectedTab(val);
+            setPage(1);
+          }}
+          className="w-full"
+        >
+          <TabsList className="bg-muted/60 p-1 rounded-2xl h-auto min-h-11 inline-flex flex-wrap gap-1">
             <TabsTrigger
               value="all"
               className="rounded-xl px-3.5 py-1.5 text-xs font-bold gap-1.5 data-[state=active]:bg-background data-[state=active]:text-foreground"
             >
               <span>همه</span>
               <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded-full font-black">
-                {toPersianDigits(trashItems.length)}
+                {toPersianDigits(allCount)}
               </span>
             </TabsTrigger>
             <TabsTrigger
@@ -191,6 +246,15 @@ export default function TrashPage() {
                 {toPersianDigits(companiesCount)}
               </span>
             </TabsTrigger>
+            <TabsTrigger
+              value="campaign"
+              className="rounded-xl px-3.5 py-1.5 text-xs font-bold gap-1.5 data-[state=active]:bg-background data-[state=active]:text-foreground"
+            >
+              <span>کمپین‌ها</span>
+              <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded-full font-black">
+                {toPersianDigits(campaignsCount)}
+              </span>
+            </TabsTrigger>
           </TabsList>
         </Tabs>
       )}
@@ -199,7 +263,7 @@ export default function TrashPage() {
         <div className="text-center py-20 text-xs text-muted-foreground">
           در حال بارگذاری سطل بازیافت...
         </div>
-      ) : trashItems?.length === 0 ? (
+      ) : allCount === 0 && trashItems.length === 0 ? (
         <div className="text-center py-16 rounded-3xl border border-dashed border-border bg-card/40 space-y-3">
           <Trash2 className="mx-auto h-10 w-10 text-muted-foreground opacity-40" />
           <p className="text-xs font-bold text-muted-foreground">
@@ -214,74 +278,105 @@ export default function TrashPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredItems?.map((item: TrashItem) => {
-            const meta = entityTypeMeta[item.entity_type] || {
-              label: item.entity_type,
-              icon: Trash2,
-            };
-            const Icon = meta.icon;
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredItems?.map((item: TrashItemRecord) => {
+              const meta = entityTypeMeta[item.entity_type] || {
+                label: item.entity_type,
+                icon: Trash2,
+              };
+              const Icon = meta.icon;
+              const daysRemaining = getDaysRemaining(item);
+              const deletedAtShamsi = item.deleted_at
+                ? formatJalaliDate(item.deleted_at, { includeTime: true })
+                : "";
 
-            return (
-              <Card
-                key={item.id}
-                className="p-5 space-y-3 shadow-sm select-none"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-9 w-9 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center">
-                      <Icon className="h-4 w-4" />
+              return (
+                <Card
+                  key={item.id}
+                  className="p-5 space-y-3 shadow-sm select-none"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="h-9 w-9 shrink-0 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-xs font-black text-foreground truncate">
+                          {item.title}
+                        </h3>
+                        <span className="text-[10px] text-muted-foreground">
+                          {meta.label}
+                        </span>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="text-xs font-black text-foreground">
-                        {item.title}
-                      </h3>
-                      <span className="text-[10px] text-muted-foreground">
-                        {meta.label}
-                      </span>
-                    </div>
+
+                    <Badge variant="destructive" className="text-[10px] shrink-0">
+                      حذف شده
+                    </Badge>
                   </div>
 
-                  <Badge variant="destructive" className="text-[10px]">
-                    حذف شده
-                  </Badge>
-                </div>
+                  <p className="text-xs text-muted-foreground bg-muted/40 p-2.5 rounded-xl">
+                    {item.detail}
+                  </p>
 
-                <p className="text-xs text-muted-foreground bg-muted/40 p-2.5 rounded-xl">
-                  {item.detail}
-                </p>
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                    <div className="flex items-center gap-1 min-w-0">
+                      <Clock className="h-3 w-3 shrink-0" />
+                      <span className="truncate">
+                        تاریخ حذف: {deletedAtShamsi || "نامشخص"}
+                      </span>
+                    </div>
+                    {daysRemaining !== null && (
+                      <Badge
+                        variant={daysRemaining <= 5 ? "destructive" : "secondary"}
+                        className="text-[10px] shrink-0"
+                      >
+                        {toPersianDigits(daysRemaining)} روز باقی‌مانده
+                      </Badge>
+                    )}
+                  </div>
 
-                <div className="pt-2 border-t border-border/50 flex items-center justify-between">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleRestore(item.entity_type, item.id)}
-                    className="gap-1.5 text-[11px] h-8 min-h-[32px] rounded-xl"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5 text-success" />
-                    <span>بازیابی مجدد</span>
-                  </Button>
-
-                  {user?.role === "admin" && (
+                  <div className="pt-2 border-t border-border/50 flex items-center justify-between">
                     <Button
-                      variant="ghost"
                       size="sm"
-                      onClick={() =>
-                        setPurgeTarget({
-                          entityType: item.entity_type,
-                          itemId: item.id,
-                          title: item.title,
-                        })
-                      }
-                      className="text-[11px] font-bold text-destructive hover:text-destructive hover:bg-destructive/10 h-8 min-h-[32px] rounded-xl"
+                      variant="outline"
+                      onClick={() => handleRestore(item.entity_type, item.id)}
+                      className="gap-1.5 text-[11px] h-8 min-h-[32px] rounded-xl"
                     >
-                      حذف دائمی
+                      <RotateCcw className="h-3.5 w-3.5 text-success" />
+                      <span>بازیابی مجدد</span>
                     </Button>
-                  )}
-                </div>
-              </Card>
-            );
-          })}
+
+                    {user?.role === "admin" && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setPurgeTarget({
+                            entityType: item.entity_type,
+                            itemId: item.id,
+                            title: item.title,
+                          })
+                        }
+                        className="text-[11px] font-bold text-destructive hover:text-destructive hover:bg-destructive/10 h-8 min-h-[32px] rounded-xl"
+                      >
+                        حذف دائمی
+                      </Button>
+                    )}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+
+          <PaginationFooter
+            page={trashPage?.page ?? page}
+            totalPages={trashPage?.total_pages ?? 1}
+            total={trashPage?.total ?? filteredItems.length}
+            onPageChange={setPage}
+            itemLabel="رکورد"
+          />
         </div>
       )}
 

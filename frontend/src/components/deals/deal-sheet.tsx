@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useContext } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import {
   Building2,
   Calendar,
@@ -21,6 +22,7 @@ import { formatMoney, toPersianDigits, parsePersianDigits } from "@/lib/formatte
 import { useToast } from "@/lib/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { MoneyField } from "@/components/shared/money-field";
@@ -73,6 +75,7 @@ export function DealDetailSheet({
 }: DealDetailSheetProps) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const queryClient = useContext(QueryClientContext);
 
   const [title, setTitle] = useState(deal.title);
   const [value, setValue] = useState<number>(Number(deal.value) || 0);
@@ -97,6 +100,7 @@ export function DealDetailSheet({
           stage_id: stageId,
         }),
       });
+      queryClient?.invalidateQueries({ queryKey: ["pipeline-board"] });
       onUpdated();
       onClose();
       toast({
@@ -107,7 +111,7 @@ export function DealDetailSheet({
     } catch (err: any) {
       toast({
         title: "خطا در به‌روزرسانی معامله",
-        description: err.detail || "مشکلی در ذخیره رخ داد",
+        description: getApiErrorMessage(err, "مشکلی در ذخیره رخ داد"),
         variant: "destructive",
       });
     } finally {
@@ -122,6 +126,7 @@ export function DealDetailSheet({
         method: "PATCH",
         body: JSON.stringify({ status: "won" }),
       });
+      queryClient?.invalidateQueries({ queryKey: ["pipeline-board"] });
       onUpdated();
       onClose();
       toast({
@@ -132,7 +137,7 @@ export function DealDetailSheet({
     } catch (err: any) {
       toast({
         title: "خطا در ثبت معامله موفق",
-        description: err.detail || "مشکلی رخ داده است",
+        description: getApiErrorMessage(err, "مشکلی رخ داده است"),
         variant: "destructive",
       });
     } finally {
@@ -146,6 +151,7 @@ export function DealDetailSheet({
       await apiFetch(`/deals/${deal.id}`, {
         method: "DELETE",
       });
+      queryClient?.invalidateQueries({ queryKey: ["pipeline-board"] });
       onUpdated();
       onClose();
       toast({
@@ -171,6 +177,7 @@ export function DealDetailSheet({
         method: "PATCH",
         body: JSON.stringify({ status: "open" }),
       });
+      queryClient?.invalidateQueries({ queryKey: ["pipeline-board"] });
       onUpdated();
       onClose();
       toast({
@@ -181,7 +188,7 @@ export function DealDetailSheet({
     } catch (err: any) {
       toast({
         title: "خطا در بازگشایی معامله",
-        description: err.detail || "مجوز کافی برای بازگشایی ندارید",
+        description: getApiErrorMessage(err, "مجوز کافی برای بازگشایی ندارید"),
         variant: "destructive",
       });
     }
@@ -191,9 +198,9 @@ export function DealDetailSheet({
 
   return (
     <Sheet open={true} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="w-full max-w-lg p-0 flex flex-col h-full bg-card border-s border-border shadow-2xl font-vazirmatn text-right">
+      <SheetContent side="right" className="w-full max-w-lg p-0 flex flex-col h-full max-h-screen overflow-hidden bg-card border-s border-border shadow-2xl font-vazirmatn text-start">
         {/* Header */}
-        <SheetHeader className="p-6 pe-12 border-b border-border flex flex-row items-center justify-between text-right space-y-0">
+        <SheetHeader className="p-6 pe-12 border-b border-border flex flex-row items-center justify-between text-start space-y-0 shrink-0">
           <div>
             <SheetTitle className="text-base font-extrabold text-foreground">{deal.title}</SheetTitle>
             <div className="flex items-center gap-2 mt-1">
@@ -209,7 +216,7 @@ export function DealDetailSheet({
         </SheetHeader>
 
         {/* Body */}
-        <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-6 space-y-5">
+        <form onSubmit={handleSave} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-5">
           {/* Quick Actions & Status Badge */}
           <div className="p-4 rounded-3xl bg-muted/30 border border-border space-y-3">
             <div className="flex items-center justify-between">
@@ -290,7 +297,7 @@ export function DealDetailSheet({
           )}
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">عنوان معامله</label>
+            <Label className="text-xs font-bold text-foreground">عنوان معامله</Label>
             <Input value={title} onChange={(e) => setTitle(e.target.value)} disabled={isLocked} required />
           </div>
 
@@ -304,9 +311,9 @@ export function DealDetailSheet({
           />
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">مرحله پایپ‌لاین</label>
+            <Label className="text-xs font-bold text-foreground">مرحله پایپ‌لاین</Label>
             <Select value={stageId} onValueChange={setStageId} disabled={isLocked}>
-              <SelectTrigger className="h-11 rounded-2xl">
+              <SelectTrigger className="h-11 rounded-2xl" aria-label="انتخاب مرحله پایپ‌لاین">
                 <SelectValue placeholder="انتخاب مرحله..." />
               </SelectTrigger>
               <SelectContent>
@@ -365,7 +372,7 @@ export function DealDetailSheet({
               <AlertDialogCancel>انصراف</AlertDialogCancel>
               <AlertDialogAction
                 onClick={handleMarkWon}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="bg-success hover:bg-success/90 text-success-foreground"
               >
                 تایید و ثبت برد
               </AlertDialogAction>
@@ -463,9 +470,9 @@ export function LostReasonModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">علت اصلی باخت</label>
+            <Label className="text-xs font-bold text-foreground">علت اصلی باخت</Label>
             <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger className="h-11 rounded-2xl">
+              <SelectTrigger className="h-11 rounded-2xl" aria-label="انتخاب علت اصلی باخت">
                 <SelectValue placeholder="انتخاب علت باخت..." />
               </SelectTrigger>
               <SelectContent>
@@ -481,7 +488,7 @@ export function LostReasonModal({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">توضیحات تکمیلی (اختیاری)</label>
+            <Label className="text-xs font-bold text-foreground">توضیحات تکمیلی (اختیاری)</Label>
             <Textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}

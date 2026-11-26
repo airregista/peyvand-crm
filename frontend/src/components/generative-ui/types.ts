@@ -36,7 +36,7 @@ export interface TaskListCardProps {
 
 export interface TaskActionCardProps {
   data: {
-    action_type: "CREATE_ACTIVITY" | "COMPLETE_ACTIVITY" | "CONVERT_LEAD" | "UPDATE_DEAL_STAGE";
+    action_type: "CREATE_ACTIVITY" | "COMPLETE_ACTIVITY" | "CONVERT_LEAD" | "UPDATE_DEAL_STAGE" | "CREATE_LEAD";
     title: string;
     type?: "CALL" | "MEETING" | "TASK";
     due_date?: string;

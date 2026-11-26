@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Phone,
   Mail,
@@ -13,16 +13,18 @@ import {
   Save,
   Trash2,
   Tag,
+  AlertCircle,
 } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
+import { apiFetch, getApiErrorMessage } from "@/lib/api";
 import { toPersianDigits } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -47,23 +49,51 @@ interface CustomerProfileProps {
   onUpdated: () => void;
 }
 
+const SYSTEM_TIMELINE_TYPES = new Set(["stage", "system", "audit", "conversion"]);
+
 export function CustomerProfileSheet({
   customer,
   onClose,
   onUpdated,
 }: CustomerProfileProps) {
+  const { user } = useAuth();
   const { toast } = useToast();
   const [timelineType, setTimelineType] = useState<"note" | "call" | "sms">("note");
   const [timelineTitle, setTimelineTitle] = useState("");
   const [timelineDetail, setTimelineDetail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteCustomerError, setDeleteCustomerError] = useState<string | null>(null);
+  const [deletingCustomer, setDeletingCustomer] = useState(false);
+
+  // Timeline events state & delete confirmation (FR-043)
+  const [interactions, setInteractions] = useState<any[]>(customer.interactions || []);
+  const [timelineToDelete, setTimelineToDelete] = useState<any | null>(null);
+  const [timelineDeleteError, setTimelineDeleteError] = useState<string | null>(null);
+  const [deletingTimeline, setDeletingTimeline] = useState(false);
 
   // Edit fields
   const [name, setName] = useState(customer.name);
   const [phone, setPhone] = useState(customer.phone);
   const [email, setEmail] = useState(customer.email || "");
   const [roleTitle, setRoleTitle] = useState(customer.role_title || "");
+
+  useEffect(() => {
+    setInteractions(customer.interactions || []);
+    setName(customer.name);
+    setPhone(customer.phone);
+    setEmail(customer.email || "");
+    setRoleTitle(customer.role_title || "");
+  }, [customer]);
+
+  const canDeleteTimelineEvent = (event: any): boolean => {
+    if (!event || SYSTEM_TIMELINE_TYPES.has(event.type)) return false;
+    if (user?.role === "admin" || user?.role === "sales_manager") return true;
+    if (user?.role === "sales_agent") {
+      return Boolean(user?.id && event.author_id === user.id);
+    }
+    return false;
+  };
 
   const handleAddTimeline = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,7 +120,7 @@ export function CustomerProfileSheet({
     } catch (err: any) {
       toast({
         title: "خطا در ثبت تعامل",
-        description: err.detail || "مشکلی در ذخیره یادداشت رخ داد",
+        description: getApiErrorMessage(err, "مشکلی در ذخیره یادداشت رخ داد"),
         variant: "destructive",
       });
     } finally {
@@ -119,7 +149,7 @@ export function CustomerProfileSheet({
     } catch (err: any) {
       toast({
         title: "خطا در به‌روزرسانی اطلاعات",
-        description: err.detail || "مشکلی پیش آمد",
+        description: getApiErrorMessage(err, "مشکلی پیش آمد"),
         variant: "destructive",
       });
     } finally {
@@ -128,6 +158,8 @@ export function CustomerProfileSheet({
   };
 
   const handleDeleteCustomer = async () => {
+    setDeleteCustomerError(null);
+    setDeletingCustomer(true);
     try {
       await apiFetch(`/customers/${customer.id}`, {
         method: "DELETE",
@@ -140,19 +172,41 @@ export function CustomerProfileSheet({
         variant: "success",
       });
     } catch (err: any) {
-      toast({
-        title: "خطا در حذف مخاطب",
-        description: err.detail || "امکان حذف مخاطب وجود ندارد",
-        variant: "destructive",
+      setDeleteCustomerError(getApiErrorMessage(err, "امکان حذف مخاطب وجود ندارد"));
+    } finally {
+      setDeletingCustomer(false);
+    }
+  };
+
+  const handleDeleteTimelineEvent = async () => {
+    if (!timelineToDelete) return;
+    setTimelineDeleteError(null);
+    setDeletingTimeline(true);
+    try {
+      await apiFetch(`/customers/${customer.id}/timeline/${timelineToDelete.id}`, {
+        method: "DELETE",
       });
+      setInteractions((prev) => prev.filter((item) => item.id !== timelineToDelete.id));
+      setTimelineToDelete(null);
+      toast({
+        title: "رویداد تایم‌لاین حذف شد",
+        variant: "success",
+      });
+      onUpdated();
+    } catch (err: any) {
+      setTimelineDeleteError(
+        getApiErrorMessage(err, "امکان حذف رویداد تایم‌لاین وجود ندارد")
+      );
+    } finally {
+      setDeletingTimeline(false);
     }
   };
 
   return (
     <Sheet open={true} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="w-full max-w-xl p-0 flex flex-col h-full bg-card border-s border-border shadow-2xl font-vazirmatn text-right">
+      <SheetContent side="right" className="w-full max-w-xl p-0 flex flex-col h-full bg-card border-s border-border shadow-2xl font-vazirmatn text-start">
         {/* Drawer Header */}
-        <SheetHeader className="p-6 border-b border-border flex flex-row items-center justify-between text-right space-y-0">
+        <SheetHeader className="p-6 border-b border-border flex flex-row items-center justify-between text-start space-y-0">
           <div className="flex items-center gap-3">
             <div className="h-12 w-12 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center font-black text-xl shadow-sm">
               {customer.name?.slice(0, 1) || "م"}
@@ -181,7 +235,10 @@ export function CustomerProfileSheet({
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setDeleteConfirmOpen(true)}
+              onClick={() => {
+                setDeleteCustomerError(null);
+                setDeleteConfirmOpen(true);
+              }}
               className="h-11 w-11 min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center text-destructive hover:bg-destructive/10 transition-colors"
               title="انتقال به سطل بازیافت"
               aria-label="حذف مخاطب"
@@ -194,20 +251,83 @@ export function CustomerProfileSheet({
         {/* Delete Confirmation Alert Dialog */}
         <AlertDialog
           open={deleteConfirmOpen}
-          onOpenChange={setDeleteConfirmOpen}
+          onOpenChange={(open) => {
+            setDeleteConfirmOpen(open);
+            if (!open) setDeleteCustomerError(null);
+          }}
         >
-          <AlertDialogContent>
+          <AlertDialogContent dir="rtl" className="text-start">
             <AlertDialogHeader>
               <AlertDialogTitle>انتقال مخاطب به سطل بازیافت</AlertDialogTitle>
               <AlertDialogDescription>
                 آیا از انتقال پرونده «{customer.name}» به سطل بازیافت اطمینان دارید؟ در صورت نیاز بعداً می‌توانید آن را بازیابی کنید.
               </AlertDialogDescription>
             </AlertDialogHeader>
+
+            {deleteCustomerError && (
+              <div
+                role="alert"
+                aria-live="polite"
+                className="flex items-center gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-bold"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{deleteCustomerError}</span>
+              </div>
+            )}
+
             <AlertDialogFooter>
-              <AlertDialogCancel>انصراف</AlertDialogCancel>
-              <AlertDialogAction onClick={handleDeleteCustomer}>
-                انتقال به زباله‌دان
-              </AlertDialogAction>
+              <AlertDialogCancel disabled={deletingCustomer}>انصراف</AlertDialogCancel>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleDeleteCustomer}
+                disabled={deletingCustomer}
+              >
+                {deletingCustomer ? "در حال انتقال..." : "انتقال به زباله‌دان"}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {/* Delete Timeline Event Confirmation AlertDialog (FR-043) */}
+        <AlertDialog
+          open={Boolean(timelineToDelete)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setTimelineToDelete(null);
+              setTimelineDeleteError(null);
+            }
+          }}
+        >
+          <AlertDialogContent dir="rtl" className="text-start">
+            <AlertDialogHeader>
+              <AlertDialogTitle>حذف رویداد تایم‌لاین</AlertDialogTitle>
+              <AlertDialogDescription>
+                آیا از حذف رویداد «{timelineToDelete?.title}» از تاریخچه تعاملات اطمینان دارید؟
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+
+            {timelineDeleteError && (
+              <div
+                role="alert"
+                aria-live="polite"
+                className="flex items-center gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-bold"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{timelineDeleteError}</span>
+              </div>
+            )}
+
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deletingTimeline}>انصراف</AlertDialogCancel>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleDeleteTimelineEvent}
+                disabled={deletingTimeline}
+              >
+                {deletingTimeline ? "در حال حذف..." : "حذف رویداد"}
+              </Button>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
@@ -288,36 +408,60 @@ export function CustomerProfileSheet({
               {/* Timeline Feed */}
               <div className="space-y-4">
                 <h4 className="text-xs font-bold text-muted-foreground">
-                  تاریخچه وقایع ({toPersianDigits(customer.interactions?.length || 0)})
+                  تاریخچه وقایع ({toPersianDigits(interactions.length)})
                 </h4>
 
                 <div className="space-y-3">
-                  {customer.interactions && customer.interactions.length > 0 ? (
-                    customer.interactions.map((event: any) => (
-                      <div
-                        key={event.id}
-                        className="p-3.5 rounded-2xl bg-card border border-border/70 flex items-start gap-3 shadow-xs"
-                      >
-                        <div className="mt-0.5 h-7 w-7 rounded-xl bg-accent text-accent-foreground flex items-center justify-center flex-shrink-0">
-                          {event.type === "call" && <PhoneCall className="h-3.5 w-3.5" />}
-                          {event.type === "sms" && <MessageSquare className="h-3.5 w-3.5" />}
-                          {event.type === "note" && <Clock className="h-3.5 w-3.5" />}
-                        </div>
-                        <div className="flex-1 space-y-1">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-foreground">
-                              {event.title}
-                            </span>
-                            <span className="text-[10px] text-muted-foreground">
-                              {new Date(event.created_at).toLocaleDateString("fa-IR")}
-                            </span>
+                  {interactions.length > 0 ? (
+                    interactions.map((event: any) => {
+                      const canDeleteEvent = canDeleteTimelineEvent(event);
+                      return (
+                        <div
+                          key={event.id}
+                          className="p-3.5 rounded-2xl bg-card border border-border/70 flex items-start gap-3 shadow-xs"
+                        >
+                          <div className="mt-0.5 h-7 w-7 rounded-xl bg-accent text-accent-foreground flex items-center justify-center flex-shrink-0">
+                            {event.type === "call" && <PhoneCall className="h-3.5 w-3.5" />}
+                            {event.type === "sms" && <MessageSquare className="h-3.5 w-3.5" />}
+                            {event.type === "note" && <Clock className="h-3.5 w-3.5" />}
+                            {!["call", "sms", "note"].includes(event.type) && (
+                              <Tag className="h-3.5 w-3.5" />
+                            )}
                           </div>
-                          <p className="text-xs text-muted-foreground leading-relaxed">
-                            {event.detail}
-                          </p>
+                          <div className="flex-1 space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-foreground">
+                                {event.title}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[10px] text-muted-foreground">
+                                  {new Date(event.created_at).toLocaleDateString("fa-IR")}
+                                </span>
+                                {canDeleteEvent && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => {
+                                      setTimelineDeleteError(null);
+                                      setTimelineToDelete(event);
+                                    }}
+                                    aria-label={`حذف رویداد ${event.title}`}
+                                    title="حذف رویداد تایم‌لاین"
+                                    className="h-7 w-7 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                            <p className="text-xs text-muted-foreground leading-relaxed">
+                              {event.detail}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    ))
+                      );
+                    })
                   ) : (
                     <div className="text-center py-8 text-xs text-muted-foreground">
                       هنوز تعاملی برای این مخاطب ثبت نشده است.
@@ -330,7 +474,7 @@ export function CustomerProfileSheet({
             <TabsContent value="edit" className="m-0">
               <form onSubmit={handleSaveProfile} className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-foreground">نام و نام خانوادگی</label>
+                  <Label className="text-xs font-bold text-foreground">نام و نام خانوادگی</Label>
                   <Input value={name} onChange={(e) => setName(e.target.value)} required />
                 </div>
 
@@ -346,7 +490,7 @@ export function CustomerProfileSheet({
                 />
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-foreground">سمت سازمانی</label>
+                  <Label className="text-xs font-bold text-foreground">سمت سازمانی</Label>
                   <Input value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} />
                 </div>
 

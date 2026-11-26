@@ -22,7 +22,7 @@ export interface AiChatResponse {
 }
 
 export interface ConfirmActionRequest {
-  action_type: "CREATE_ACTIVITY" | "COMPLETE_ACTIVITY" | "CONVERT_LEAD" | "UPDATE_DEAL_STAGE";
+  action_type: "CREATE_ACTIVITY" | "COMPLETE_ACTIVITY" | "CONVERT_LEAD" | "UPDATE_DEAL_STAGE" | "CREATE_LEAD";
   params: Record<string, any>;
 }
 

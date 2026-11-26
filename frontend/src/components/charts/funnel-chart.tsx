@@ -42,6 +42,8 @@ export function FunnelChart({ stages, onStageClick, className }: FunnelChartProp
   const maxDeals = Math.max(...stages.map((s) => s.deals_count), 1);
   const minFunnelWidth = 72; // Smooth taper from 100% to 72% for optimal space
   const maxFunnelWidth = 100;
+  const svgStageStep = 76;
+  const svgHeight = Math.max(stages.length * svgStageStep + 24, 160);
 
   return (
     <div
@@ -49,6 +51,58 @@ export function FunnelChart({ stages, onStageClick, className }: FunnelChartProp
       aria-label="نمودار قیف فروش کاریز"
       className={cn("w-full select-none font-vazirmatn space-y-2 py-2", className)}
     >
+      {/* Vector funnel graphic for PNG/SVG export */}
+      <svg
+        data-chart-svg="true"
+        width={640}
+        height={svgHeight}
+        viewBox={`0 0 640 ${svgHeight}`}
+        className="sr-only"
+        aria-hidden="true"
+      >
+        <rect x="0" y="0" width="640" height={svgHeight} fill="hsl(var(--card))" rx="12" />
+        {stages.map((stage, index) => {
+          const topRatio =
+            stages.length > 1
+              ? (maxFunnelWidth - (index * (maxFunnelWidth - minFunnelWidth)) / (stages.length - 1)) / 100
+              : 1;
+          const bottomRatio =
+            stages.length > 1
+              ? (maxFunnelWidth - ((index + 0.7) * (maxFunnelWidth - minFunnelWidth)) / (stages.length - 1)) / 100
+              : 0.92;
+          const maxW = 560;
+          const topW = maxW * topRatio;
+          const botW = maxW * Math.max(bottomRatio, 0.65);
+          const y = 16 + index * svgStageStep;
+          const h = 52;
+          const cx = 320;
+          const points = `${cx - topW / 2},${y} ${cx + topW / 2},${y} ${cx + botW / 2},${y + h} ${cx - botW / 2},${y + h}`;
+
+          return (
+            <g key={`svg-funnel-${stage.stage_id || index}`}>
+              <polygon
+                points={points}
+                fill="hsl(var(--accent))"
+                fillOpacity={0.18}
+                stroke="hsl(var(--accent))"
+                strokeWidth="2"
+              />
+              <text x={cx} y={y + 22} textAnchor="middle" fontSize="13" fontWeight="700" fill="hsl(var(--foreground))">
+                {`${toPersianDigits(index + 1)}. ${stage.stage_name}`}
+              </text>
+              <text x={cx} y={y + 40} textAnchor="middle" fontSize="11" fontWeight="600" fill="hsl(var(--muted-foreground))">
+                {`${toPersianDigits(stage.deals_count)} فرصت | ${formatMoney(stage.total_value)}`}
+              </text>
+              {index < stages.length - 1 && (
+                <text x={cx} y={y + h + 16} textAnchor="middle" fontSize="10" fontWeight="600" fill="hsl(var(--muted-foreground))">
+                  {`تبدیل: ${toPersianDigits(Math.round(stage.pass_through_rate))}٪`}
+                  {stage.drop_off_rate > 0 ? ` | ریزش: ${toPersianDigits(Math.round(stage.drop_off_rate))}٪` : ""}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
       {stages.map((stage, index) => {
         const isLast = index === stages.length - 1;
         // Calculate progressive funnel width tapering down smoothly from 100% to 72%

@@ -17,12 +17,15 @@ import {
   Target,
   UserPlus,
   AlertTriangle,
+  Radio,
+  PauseCircle,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, downloadBlob } from "@/lib/api";
 import { formatMoney, toPersianDigits, formatThousands } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import {
@@ -59,8 +62,13 @@ export default function ReportingPage() {
   const { user } = useAuth();
   const { toast } = useToast();
 
-  // Mount real-time SSE stream hook
-  useReportingStream();
+  // Mount real-time SSE stream hook with independent UI status & toggle (FR-048)
+  const {
+    status: streamStatus,
+    enabled: streamEnabled,
+    setEnabled: setStreamEnabled,
+  } = useReportingStream();
+  const [activeTab, setActiveTab] = useState<string>("pipeline");
 
   const isManagerOrAdmin =
     user?.role === "admin" || user?.role === "sales_manager";
@@ -112,7 +120,7 @@ export default function ReportingPage() {
   };
 
   // Queries
-  const { data: kpiData } = useQuery({
+  const { data: kpiData, isLoading: loadingKpi } = useQuery({
     queryKey: ["reporting-kpi", fromDateStr, toDateStr],
     queryFn: () => apiFetch<any>(buildQueryUrl("/reporting/kpi")),
     enabled: isManagerOrAdmin,
@@ -226,9 +234,9 @@ export default function ReportingPage() {
   return (
     <div className="space-y-6 font-vazirmatn text-start select-none">
       {/* Print-Only Header per Spec */}
-      <div className="hidden print:flex items-end justify-between border-b border-black pb-4 mb-6">
+      <div className="hidden print:flex items-end justify-between border-b border-foreground pb-4 mb-6">
         <PeyvandLogo variant="mono-black" showWordmark size="xl" />
-        <div className="text-left text-[10px] text-muted-foreground">
+        <div className="text-end text-[10px] text-muted-foreground">
           <div>تاریخ چاپ: {toPersianDigits(new Date().toLocaleDateString("fa-IR"))}</div>
           <div>محرمانه - ویژه مدیران</div>
         </div>
@@ -246,7 +254,41 @@ export default function ReportingPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 print:hidden">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-full border border-border bg-card">
+            <Badge
+              variant={
+                !streamEnabled || streamStatus === "paused"
+                  ? "secondary"
+                  : streamStatus === "error"
+                  ? "destructive"
+                  : "success"
+              }
+              className="text-[11px] font-bold gap-1"
+            >
+              {streamEnabled && streamStatus !== "paused" ? (
+                <Radio className="h-3 w-3" />
+              ) : (
+                <PauseCircle className="h-3 w-3" />
+              )}
+              <span>
+                {!streamEnabled || streamStatus === "paused"
+                  ? "به‌روزرسانی زنده متوقف"
+                  : streamStatus === "connected"
+                  ? "به‌روزرسانی زنده فعال"
+                  : streamStatus === "error"
+                  ? "اختلال در استریم زنده"
+                  : "در حال اتصال زنده..."}
+              </span>
+            </Badge>
+            <Switch
+              id="live-stream-switch"
+              checked={streamEnabled}
+              onCheckedChange={setStreamEnabled}
+              aria-label="کنترل استریم زنده گزارش"
+            />
+          </div>
+
           <Button
             variant="outline"
             size="sm"
@@ -286,7 +328,15 @@ export default function ReportingPage() {
             <div className="w-44">
               <Select value={dateRangePreset} onValueChange={setDateRangePreset}>
                 <SelectTrigger className="text-xs">
-                  <SelectValue placeholder="انتخاب بازه تاریخی" />
+                  <SelectValue placeholder="انتخاب بازه تاریخی">
+                    {({
+                      all: "همه زمان‌ها",
+                      today: "امروز",
+                      last7days: "۷ روز اخیر",
+                      current_month: "ماه جاری",
+                      custom: "بازه سفارشی...",
+                    } as Record<string, string>)[dateRangePreset] || "انتخاب بازه تاریخی"}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -327,81 +377,117 @@ export default function ReportingPage() {
               checked={hideZeroActivity}
               onCheckedChange={setHideZeroActivity}
             />
-            <label
+            <Label
               htmlFor="hide-zero-switch"
               className="text-xs font-bold text-foreground cursor-pointer select-none"
             >
               پنهان‌سازی کارشناسان بدون عملکرد
-            </label>
+            </Label>
           </div>
         </div>
       </Card>
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-5 border-border bg-card space-y-2">
+        <Card className="p-5 border-border bg-card space-y-2" aria-busy={loadingKpi}>
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-bold">فروش قطعی (Won)</span>
             <div className="h-8 w-8 rounded-xl bg-success/10 text-success flex items-center justify-center">
               <TrendingUp className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-xl font-black text-foreground">
-            {formatMoney(kpiData?.total_won_revenue || 0)}
-          </div>
-          <p className="text-[11px] text-muted-foreground">
-            از مجموع {formatThousands(kpiData?.won_deals_count || 0)} معامله برنده
-          </p>
+          {loadingKpi ? (
+            <div className="space-y-2 py-1">
+              <div className="h-7 w-28 rounded-lg bg-muted animate-pulse" />
+              <div className="h-3 w-36 rounded bg-muted animate-pulse" />
+            </div>
+          ) : (
+            <>
+              <div className="text-xl font-black text-foreground">
+                {formatMoney(kpiData?.total_won_revenue || 0)}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                از مجموع {formatThousands(kpiData?.won_deals_count || 0)} معامله برنده
+              </p>
+            </>
+          )}
         </Card>
 
-        <Card className="p-5 border-border bg-card space-y-2">
+        <Card className="p-5 border-border bg-card space-y-2" aria-busy={loadingKpi}>
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-bold">ارزش کل پایپ‌لاین</span>
             <div className="h-8 w-8 rounded-xl bg-info/10 text-info flex items-center justify-center">
               <BarChart3 className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-xl font-black text-foreground">
-            {formatMoney(kpiData?.total_pipeline_value || 0)}
-          </div>
-          <p className="text-[11px] text-muted-foreground">
-            فرصت‌های باز در حال مذاکره
-          </p>
+          {loadingKpi ? (
+            <div className="space-y-2 py-1">
+              <div className="h-7 w-28 rounded-lg bg-muted animate-pulse" />
+              <div className="h-3 w-36 rounded bg-muted animate-pulse" />
+            </div>
+          ) : (
+            <>
+              <div className="text-xl font-black text-foreground">
+                {formatMoney(kpiData?.total_pipeline_value || 0)}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                فرصت‌های باز در حال مذاکره
+              </p>
+            </>
+          )}
         </Card>
 
-        <Card className="p-5 border-border bg-card space-y-2">
+        <Card className="p-5 border-border bg-card space-y-2" aria-busy={loadingKpi}>
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-bold">نرخ موفقیت (Win Rate)</span>
             <div className="h-8 w-8 rounded-xl bg-accent text-accent-foreground flex items-center justify-center">
               <Percent className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-xl font-black text-foreground">
-            {toPersianDigits(kpiData?.win_rate_percentage || 0)}٪
-          </div>
-          <p className="text-[11px] text-muted-foreground">
-            نسبت بردهای قطعی به کل پرونده‌ها
-          </p>
+          {loadingKpi ? (
+            <div className="space-y-2 py-1">
+              <div className="h-7 w-16 rounded-lg bg-muted animate-pulse" />
+              <div className="h-3 w-36 rounded bg-muted animate-pulse" />
+            </div>
+          ) : (
+            <>
+              <div className="text-xl font-black text-foreground">
+                {toPersianDigits(kpiData?.win_rate_percentage || 0)}٪
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                نسبت بردهای قطعی به کل پرونده‌ها
+              </p>
+            </>
+          )}
         </Card>
 
-        <Card className="p-5 border-border bg-card space-y-2">
+        <Card className="p-5 border-border bg-card space-y-2" aria-busy={loadingKpi}>
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-bold">مجموع مشتریان رسمی</span>
             <div className="h-8 w-8 rounded-xl bg-secondary text-secondary-foreground flex items-center justify-center">
               <Users className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-xl font-black text-foreground">
-            {formatThousands(kpiData?.total_customers_count || 0)}
-          </div>
-          <p className="text-[11px] text-muted-foreground">
-            و {formatThousands(kpiData?.active_leads_count || 0)} سرنخ در گردش
-          </p>
+          {loadingKpi ? (
+            <div className="space-y-2 py-1">
+              <div className="h-7 w-16 rounded-lg bg-muted animate-pulse" />
+              <div className="h-3 w-36 rounded bg-muted animate-pulse" />
+            </div>
+          ) : (
+            <>
+              <div className="text-xl font-black text-foreground">
+                {formatThousands(kpiData?.total_customers_count || 0)}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                و {formatThousands(kpiData?.new_leads_count ?? kpiData?.active_leads_count ?? 0)} سرنخ جدید
+              </p>
+            </>
+          )}
         </Card>
       </div>
 
       {/* Multi-Tab Analytics Center */}
-      <Tabs defaultValue="pipeline" className="space-y-6">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="grid grid-cols-3 max-w-xl">
           <TabsTrigger value="pipeline">تحلیل کاریز و فروش</TabsTrigger>
           <TabsTrigger value="team">عملکرد تیم و کارشناسان</TabsTrigger>
@@ -409,7 +495,7 @@ export default function ReportingPage() {
         </TabsList>
 
         {/* Tab 1: Pipeline & Sales Analysis */}
-        <TabsContent value="pipeline" forceMount className="space-y-6 data-[state=inactive]:hidden">
+        <TabsContent value="pipeline" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <ChartCard
               title="قیف فروش کاریز"
@@ -427,13 +513,15 @@ export default function ReportingPage() {
               subtitle="تفکیک علل باخت فرصت‌های فروش (کلیک برای فیلتر)"
               exportFilename="reporting-lost-reasons"
             >
-              <DonutChart
-                data={lostReasonSlices}
-                centerLabel="کل باخت‌ها"
-                onSliceClick={(slice) =>
-                  router.push(`/pipeline?status=lost&lost_reason=${encodeURIComponent(slice.label)}`)
-                }
-              />
+              {activeTab === "pipeline" && (
+                <DonutChart
+                  data={lostReasonSlices}
+                  centerLabel="کل باخت‌ها"
+                  onSliceClick={(slice) =>
+                    router.push(`/pipeline?status=lost&lost_reason=${encodeURIComponent(slice.label)}`)
+                  }
+                />
+              )}
             </ChartCard>
           </div>
 
@@ -443,11 +531,13 @@ export default function ReportingPage() {
             subtitle="نمودار روند معاملات برنده بر اساس ماه‌های سال"
             exportFilename="monthly-won-trend"
           >
-            <TrendAreaChart
-              data={trendPoints}
-              primaryLabel="درآمد محقق‌شده"
-              ariaLabel="نمودار روند فروش ماهانه"
-            />
+            {activeTab === "pipeline" && (
+              <TrendAreaChart
+                data={trendPoints}
+                primaryLabel="درآمد محقق‌شده"
+                ariaLabel="نمودار روند فروش ماهانه"
+              />
+            )}
           </ChartCard>
         </TabsContent>
 
@@ -578,20 +668,22 @@ export default function ReportingPage() {
         </TabsContent>
 
         {/* Tab 3: Lead Sources & Marketing Analysis */}
-        <TabsContent value="leads" forceMount className="space-y-6 data-[state=inactive]:hidden">
+        <TabsContent value="leads" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <ChartCard
               title="توزیع منابع ورودی سرنخ‌ها"
               subtitle="سهم هر کانال بازاریابی از کل سرنخ‌ها"
               exportFilename="lead-sources-donut"
             >
-              <DonutChart
-                data={leadSourceSlices}
-                centerLabel="کل سرنخ‌ها"
-                onSliceClick={(slice) =>
-                  router.push(`/leads?source=${encodeURIComponent(slice.label)}`)
-                }
-              />
+              {activeTab === "leads" && (
+                <DonutChart
+                  data={leadSourceSlices}
+                  centerLabel="کل سرنخ‌ها"
+                  onSliceClick={(slice) =>
+                    router.push(`/leads?source=${encodeURIComponent(slice.label)}`)
+                  }
+                />
+              )}
             </ChartCard>
 
             <Card className="p-6 border-border bg-card space-y-4">

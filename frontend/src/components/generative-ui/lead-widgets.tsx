@@ -29,7 +29,7 @@ export function LeadCardList({ data, onConvertLead, onViewLead }: LeadCardProps)
 
   if (leads.length === 0) {
     return (
-      <Card className="w-full font-vazirmatn text-right border-border/80 bg-card/60 shadow-sm" dir="rtl">
+      <Card className="w-full font-vazirmatn text-start border-border/80 bg-card/60 shadow-sm" dir="rtl">
         <CardContent className="p-4 flex flex-col items-center justify-center text-center space-y-2">
           <Users className="h-8 w-8 text-muted-foreground/60" />
           <span className="text-xs font-medium text-muted-foreground">
@@ -41,7 +41,7 @@ export function LeadCardList({ data, onConvertLead, onViewLead }: LeadCardProps)
   }
 
   return (
-    <Card className="w-full font-vazirmatn text-right border-border bg-card shadow-sm" dir="rtl">
+    <Card className="w-full font-vazirmatn text-start border-border bg-card shadow-sm" dir="rtl">
       <CardHeader className="p-3.5 pb-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">

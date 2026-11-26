@@ -5,7 +5,7 @@ import { Download, Image as ImageIcon, FileCode, Printer } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { exportPng, exportSvg } from "@/lib/chart-export";
+import { exportPng, exportSvg, findChartSvg } from "@/lib/chart-export";
 import { cn } from "@/lib/utils";
 
 // FR-011 export naming: {chart-id}-{date-slug} (Gregorian digits, filesystem-safe)
@@ -42,8 +42,7 @@ export function ChartCard({
   const containerRef = useRef<HTMLDivElement>(null);
 
   const getSvgElement = (): SVGSVGElement | null => {
-    if (!containerRef.current) return null;
-    return containerRef.current.querySelector("svg");
+    return findChartSvg(containerRef.current);
   };
 
   const handleExportPng = async () => {

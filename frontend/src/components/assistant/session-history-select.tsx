@@ -77,7 +77,7 @@ export function SessionHistorySelect({
   };
 
   return (
-    <div className="w-full font-vazirmatn text-right" dir="rtl">
+    <div className="w-full font-vazirmatn text-start" dir="rtl">
       {/* Top action row: + New Chat button & Session status */}
       <div className="p-2 border-b border-border/60 flex items-center justify-between gap-2 bg-muted/20">
         <Button
@@ -122,7 +122,7 @@ export function SessionHistorySelect({
                   size="sm"
                   variant="ghost"
                   disabled={actionLoading}
-                  className="h-7 w-7 p-0 text-emerald-600"
+                  className="h-7 w-7 p-0 text-success"
                 >
                   <Check className="h-3.5 w-3.5" />
                 </Button>
@@ -184,7 +184,7 @@ export function SessionHistorySelect({
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={!!deleteConfirmId} onOpenChange={(open) => !open && setDeleteConfirmId(null)}>
-        <DialogContent className="sm:max-w-xs font-vazirmatn text-right" dir="rtl">
+        <DialogContent className="sm:max-w-xs font-vazirmatn text-start" dir="rtl">
           <DialogHeader>
             <DialogTitle className="text-sm font-bold text-foreground">
               حذف نشست گفتگو

@@ -12,6 +12,7 @@ import {
   FileText,
   CheckSquare,
   AlertTriangle,
+  Check,
   ChevronLeft,
   ChevronRight,
   Filter,
@@ -19,7 +20,7 @@ import {
   List,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getApiErrorMessage } from "@/lib/api";
 import { dateKey, jalaliDayInfo, jalaliDayLabel, toPersianDigits } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -34,8 +35,22 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/lib/use-toast";
-import { ShamsiDatePicker } from "@/components/calendar/shamsi-date-picker";
+import { ShamsiDatePicker, stepJalaliMonth } from "@/components/calendar/shamsi-date-picker";
 import { ActivityDialog } from "@/components/calendar/activity-dialog";
+
+const TYPE_FILTER_LABELS: Record<string, string> = {
+  all: "تمام انواع فعالیت‌ها",
+  task: "وظایف",
+  call: "تماس‌ها",
+  meeting: "جلسات",
+  note: "یادداشت‌ها",
+};
+
+const DONE_FILTER_LABELS: Record<string, string> = {
+  all: "تمام وضعیت‌ها",
+  false: "در انتظار انجام",
+  true: "تکمیل شده",
+};
 
 export default function CalendarPage() {
   const { user } = useAuth();
@@ -45,6 +60,7 @@ export default function CalendarPage() {
   const [filterType, setFilterType] = useState<string>("");
   const [filterDone, setFilterDone] = useState<string>("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [currentMonthDate, setCurrentMonthDate] = useState<Date>(() => new Date());
   const [selectedActivity, setSelectedActivity] = useState<any | null>(null);
   const [activityDialogOpen, setActivityDialogOpen] = useState(false);
 
@@ -60,10 +76,14 @@ export default function CalendarPage() {
     }
   };
 
-  const currentJalaliMonthYear = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-    month: "long",
-    year: "numeric",
-  }).format(new Date());
+  const currentJalaliMonthYear = useMemo(
+    () =>
+      new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+        month: "long",
+        year: "numeric",
+      }).format(currentMonthDate),
+    [currentMonthDate]
+  );
 
   const weekDays = [
     { full: "شنبه", medium: "شنبه", short: "ش", isWeekend: false },
@@ -75,18 +95,18 @@ export default function CalendarPage() {
     { full: "جمعه", medium: "جمعه", short: "ج", isWeekend: true },
   ];
 
-  // Real Jalali month grid: walk back to the 1st of the current Persian month,
+  // Real Jalali month grid: walk back to the 1st of the viewed Persian month,
   // forward to the month end, pad to the Saturday-aligned weekday grid.
   // JS getDay(): Sun=0..Sat=6 → Saturday-first column index = (getDay() + 1) % 7.
   const grid = useMemo(() => {
     const today = new Date();
-    const info = jalaliDayInfo(today);
+    const info = jalaliDayInfo(currentMonthDate);
     const isSameJalaliMonth = (d: Date) => {
       const i = jalaliDayInfo(d);
       return i.year === info.year && i.month === info.month;
     };
 
-    const first = new Date(today);
+    const first = new Date(currentMonthDate);
     first.setHours(12, 0, 0, 0);
     while (!isSameJalaliMonth(first) || jalaliDayInfo(first).day !== 1) {
       first.setDate(first.getDate() - 1);
@@ -106,7 +126,7 @@ export default function CalendarPage() {
       cells.push(null);
     }
     return { cells, today };
-  }, []);
+  }, [currentMonthDate]);
 
   const { data: activitiesData, isLoading, refetch } = useQuery({
     queryKey: ["activities", filterType, filterDone],
@@ -149,7 +169,7 @@ export default function CalendarPage() {
     } catch (err: any) {
       toast({
         title: "خطا در تغییر وضعیت کار",
-        description: err.detail || "مشکلی در ذخیره رخ داد",
+        description: getApiErrorMessage(err, "مشکلی در ذخیره رخ داد"),
         variant: "destructive",
       });
     }
@@ -194,8 +214,13 @@ export default function CalendarPage() {
               value={filterType || "all"}
               onValueChange={(val) => setFilterType(val === "all" ? "" : val)}
             >
-              <SelectTrigger className="w-[160px] h-10 rounded-2xl">
-                <SelectValue placeholder="نوع فعالیت" />
+              <SelectTrigger
+                aria-label="فیلتر نوع فعالیت"
+                className="w-[160px] h-10 rounded-2xl"
+              >
+                <SelectValue placeholder="نوع فعالیت">
+                  {TYPE_FILTER_LABELS[filterType || "all"]}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -212,8 +237,13 @@ export default function CalendarPage() {
               value={filterDone === "" ? "all" : filterDone}
               onValueChange={(val) => setFilterDone(val === "all" ? "" : val)}
             >
-              <SelectTrigger className="w-[150px] h-10 rounded-2xl">
-                <SelectValue placeholder="تمام وضعیت‌ها" />
+              <SelectTrigger
+                aria-label="فیلتر وضعیت انجام"
+                className="w-[150px] h-10 rounded-2xl"
+              >
+                <SelectValue placeholder="تمام وضعیت‌ها">
+                  {DONE_FILTER_LABELS[filterDone === "" ? "all" : filterDone]}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -225,7 +255,44 @@ export default function CalendarPage() {
             </Select>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            {viewMode === "grid" && (
+              <div className="flex items-center gap-1.5 bg-muted/40 p-1 rounded-2xl border border-border">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="ماه قبل"
+                  onClick={() => setCurrentMonthDate((d) => stepJalaliMonth(d, -1))}
+                  className="h-8 w-8 rounded-xl"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+                <span className="text-xs font-black text-foreground px-2 min-w-[90px] text-center">
+                  {currentJalaliMonthYear}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentMonthDate(new Date())}
+                  className="h-7 px-2.5 rounded-xl text-[11px] font-bold"
+                >
+                  امروز
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="ماه بعد"
+                  onClick={() => setCurrentMonthDate((d) => stepJalaliMonth(d, 1))}
+                  className="h-8 w-8 rounded-xl"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
+
             {/* View Mode Toggle */}
             <div className="flex items-center p-1 rounded-2xl bg-muted/60 border border-border">
               <Button
@@ -368,11 +435,35 @@ export default function CalendarPage() {
                                 <span className="font-vazirmatn opacity-90 tracking-tight">
                                   {formatPersianTime(act.due_date)}
                                 </span>
-                                {meta.label && (
-                                  <span className="text-[8px] opacity-75 font-normal">
-                                    {meta.label}
-                                  </span>
-                                )}
+                                <div className="flex items-center gap-1">
+                                  {meta.label && (
+                                    <span className="text-[8px] opacity-75 font-normal">
+                                      {meta.label}
+                                    </span>
+                                  )}
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={
+                                      act.is_done
+                                        ? `بازگشایی فعالیت ${act.title}`
+                                        : `انجام شد: ${act.title}`
+                                    }
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleToggleDone(act);
+                                    }}
+                                    className={cn(
+                                      "h-5 w-5 rounded-md border shrink-0",
+                                      act.is_done
+                                        ? "bg-success border-success text-success-foreground"
+                                        : "border-current/25 hover:bg-background/60"
+                                    )}
+                                  >
+                                    <Check className="h-3 w-3" />
+                                  </Button>
+                                </div>
                               </div>
                               <span className="font-vazirmatn font-bold text-[10px] line-clamp-2 leading-tight break-words text-start">
                                 {act.title}
@@ -453,6 +544,11 @@ export default function CalendarPage() {
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label={
+                        act.is_done
+                          ? `بازگشایی فعالیت ${act.title}`
+                          : `انجام شد: ${act.title}`
+                      }
                       onClick={(e) => {
                         e.stopPropagation();
                         handleToggleDone(act);

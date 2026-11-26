@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { XCircle, AlertTriangle } from "lucide-react";
 import { apiFetch, getApiErrorMessage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -110,9 +111,9 @@ export function LeadRejectDialog({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">
+            <Label className="text-xs font-bold text-foreground">
               دلیل رد سرنخ <span className="text-destructive">*</span>
-            </label>
+            </Label>
             <Select value={reasonCategory} onValueChange={setReasonCategory}>
               <SelectTrigger className="text-xs">
                 <SelectValue placeholder="انتخاب دلیل رد" />
@@ -130,9 +131,9 @@ export function LeadRejectDialog({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">
+            <Label className="text-xs font-bold text-foreground">
               یادداشت تکمیلی (اختیاری)
-            </label>
+            </Label>
             <Textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}

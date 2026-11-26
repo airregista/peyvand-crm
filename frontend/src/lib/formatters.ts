@@ -1,5 +1,4 @@
 // Persian Localization & Formatting Utilities matching template/peyvand_crm.tsx
-import { USD_TO_IRR_RATE, EUR_TO_IRR_RATE } from "@/lib/constants";
 
 const PERSIAN_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
 const PERSIAN_ARABIC_DIGIT_MAP: Record<string, string> = {
@@ -63,13 +62,11 @@ export function formatCurrency(
   const curr = String(currency || "TOMAN").toUpperCase();
 
   if (curr === "USD") {
-    const usd = Math.round(num / USD_TO_IRR_RATE);
-    const formatted = toPersianDigits(usd.toLocaleString("en-US"));
+    const formatted = toPersianDigits(Math.round(num).toLocaleString("en-US"));
     return showUnit ? `${formatted} دلار` : formatted;
   }
   if (curr === "EUR") {
-    const eur = Math.round(num / EUR_TO_IRR_RATE);
-    const formatted = toPersianDigits(eur.toLocaleString("en-US"));
+    const formatted = toPersianDigits(Math.round(num).toLocaleString("en-US"));
     return showUnit ? `${formatted} یورو` : formatted;
   }
 

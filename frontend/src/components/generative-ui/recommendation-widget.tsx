@@ -19,9 +19,9 @@ function getSeverityDetails(severity: string) {
     return {
       label: "هشدار اقدام",
       badgeVariant: "destructive" as const,
-      borderClass: "border-amber-500/40 bg-amber-500/5",
+      borderClass: "border-warning/40 bg-warning/5",
       headerIcon: AlertTriangle,
-      iconClass: "text-amber-600 dark:text-amber-400",
+      iconClass: "text-warning",
     };
   }
   if (s === "OPPORTUNITY") {
@@ -58,7 +58,7 @@ export function RecommendationCard({
 
   return (
     <Card
-      className={`w-full font-vazirmatn text-right shadow-sm ${severityInfo.borderClass}`}
+      className={`w-full font-vazirmatn text-start shadow-sm ${severityInfo.borderClass}`}
       dir="rtl"
     >
       <CardHeader className="p-3.5 pb-2">

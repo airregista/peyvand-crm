@@ -2,7 +2,8 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch, logout as apiLogout } from "./api";
+import { useQueryClient } from "@tanstack/react-query";
+import { apiFetch, logout as apiLogout, sanitizeNextPath } from "./api";
 
 export interface User {
   id: string;
@@ -17,7 +18,7 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (userData: any) => void;
+  login: (userData: any, nextPath?: string) => void;
   logout: () => void;
   refreshProfile: () => Promise<void>;
 }
@@ -28,6 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   // plan 024: no token in localStorage — the HttpOnly cookie IS the session.
   // Bootstrap = probe a cheap authed endpoint and see if it 200s.
@@ -53,7 +55,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshProfile();
   }, []);
 
-  const login = (userData: any) => {
+  const login = (userData: any, nextPath?: string) => {
     setUser({
       id: userData.id,
       phone: userData.phone,
@@ -62,11 +64,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       role: userData.role,
       isActive: userData.is_active ?? userData.isActive ?? true,
     });
-    router.push("/dashboard");
+    const rawNext =
+      nextPath ??
+      (typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("next")
+        : null);
+    const safeTarget =
+      (typeof sanitizeNextPath === "function" ? sanitizeNextPath(rawNext) : null) ??
+      "/dashboard";
+    router.push(safeTarget);
   };
 
   const logout = () => {
     apiLogout(); // backend clears the HttpOnly cookies
+    queryClient.clear(); // clear cached data to isolate sessions (T030)
     setUser(null);
     router.push("/login");
   };

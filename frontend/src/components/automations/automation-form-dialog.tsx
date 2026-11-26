@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import {
   Select,
@@ -20,9 +21,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/lib/use-toast";
-import { apiFetch } from "@/lib/api";
-import { toPersianDigits } from "@/lib/formatters";
-import { Zap, Sparkles } from "lucide-react";
+import { apiFetch, getApiErrorMessage } from "@/lib/api";
+import { toAsciiDigits, toPersianDigits } from "@/lib/formatters";
+import { Zap, Sparkles, Clock, ArrowLeft, ArrowRight } from "lucide-react";
 import { AutomationRuleData } from "./automation-flow-canvas";
 
 const ACTION_LABELS: Record<string, string> = {
@@ -30,6 +31,39 @@ const ACTION_LABELS: Record<string, string> = {
   send_email: "ایمیل",
   create_task: "وظیفه",
   change_stage: "مرحله",
+};
+
+const TRIGGER_LABELS: Record<string, string> = {
+  on_lead_created: "ایجاد سرنخ جدید (on_lead_created)",
+  on_deal_created: "ایجاد معامله جدید (on_deal_created)",
+  on_deal_stage_changed: "تغییر مرحله معامله (on_deal_stage_changed)",
+  on_customer_created: "ثبت مشتری جدید (on_customer_created)",
+  on_activity_created: "ایجاد فعالیت جدید (on_activity_created)",
+  on_activity_completed: "انجام و بستن فعالیت (on_activity_completed)",
+};
+
+const COND_FIELD_LABELS: Record<string, string> = {
+  source: "منبع (source)",
+  priority: "اولویت (priority)",
+  value: "مبلغ (value)",
+  stage_id: "مرحله (stage_id)",
+  status: "وضعیت (status)",
+  title: "عنوان (title)",
+};
+
+const COND_OP_LABELS: Record<string, string> = {
+  "==": "برابر با (==)",
+  "!=": "مخالف با (!=)",
+  ">": "بزرگتر از (>)",
+  "<": "کوچکتر از (<)",
+  contains: "شامل می‌شود (contains)",
+};
+
+const ACTION_FULL_LABELS: Record<string, string> = {
+  send_sms: "ارسال خودکار پیامک (send_sms)",
+  send_email: "ارسال خودکار ایمیل (send_email)",
+  create_task: "ایجاد خودکار وظیفه / کار (create_task)",
+  change_stage: "تغییر خودکار مرحله معامله (change_stage)",
 };
 
 interface AutomationFormDialogProps {
@@ -69,8 +103,13 @@ export function AutomationFormDialog({
   const [taskActivityType, setTaskActivityType] = useState("task");
   const [taskOffsetDays, setTaskOffsetDays] = useState(1);
   const [targetStageId, setTargetStageId] = useState("");
+  // Delay duration selector state (T049)
+  const [delayValue, setDelayValue] = useState(0);
+  const [delayUnit, setDelayUnit] = useState<"minutes" | "hours" | "days">("minutes");
   const [submitting, setSubmitting] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
+  const [condValueError, setCondValueError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Refs for cursor-position chip insertion (T027)
   const messageRef = useRef<HTMLTextAreaElement>(null);
@@ -87,6 +126,18 @@ export function AutomationFormDialog({
     setTaskActivityType(act.activity_type || "task");
     setTaskOffsetDays(Number(act.offset_days || act.due_days || 1));
     setTargetStageId(act.stage_id || act.target_stage_id || "");
+    // Derive delay display from stored delay_offset_seconds (T049)
+    const secs = Number(act.delay_offset_seconds ?? 0);
+    if (secs > 0 && secs % 86400 === 0) {
+      setDelayValue(secs / 86400);
+      setDelayUnit("days");
+    } else if (secs > 0 && secs % 3600 === 0) {
+      setDelayValue(secs / 3600);
+      setDelayUnit("hours");
+    } else {
+      setDelayValue(secs > 0 ? Math.round(secs / 60) : 0);
+      setDelayUnit("minutes");
+    }
   }, [actionIndex, actions]);
 
   useEffect(() => {
@@ -129,8 +180,22 @@ export function AutomationFormDialog({
       setTaskActivityType("task");
       setTaskOffsetDays(1);
       setTargetStageId("");
+      setDelayValue(0);
+      setDelayUnit("minutes");
     }
+    setNameError(null);
+    setCondValueError(null);
+    setFormError(null);
   }, [initialRule, mode, isOpen]);
+
+  const handleConditionFieldChange = (nextField: string) => {
+    setCondField(nextField);
+    setCondValue("");
+    setCondValueError(null);
+    if (nextField === "value" && condOp === "contains") {
+      setCondOp("==");
+    }
+  };
 
   const insertVariableChip = (chip: string) => {
     // T027: درج در محل مکان‌نما به‌جای الحاق به انتهای متن
@@ -161,19 +226,42 @@ export function AutomationFormDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setNameError(null);
+    setCondValueError(null);
+    setFormError(null);
+
     if (!name.trim()) {
       setNameError("لطفاً نام قانون اتومیشن را وارد نمایید.");
       return;
     }
 
+    let normalizedCondValue: string | number = condValue.trim();
+    if (hasCondition && condField) {
+      if (!normalizedCondValue) {
+        setCondValueError("لطفاً مقدار شرط را وارد نمایید.");
+        return;
+      }
+      if (condField === "value") {
+        const ascii = toAsciiDigits(normalizedCondValue);
+        if (!/^-?\d+(\.\d+)?$/.test(ascii)) {
+          setCondValueError("مقدار فیلد مبلغ باید یک عدد معتبر باشد.");
+          return;
+        }
+        normalizedCondValue = Number(ascii);
+      }
+    }
+
     setSubmitting(true);
     try {
       const conditions = hasCondition && condField
-        ? { field: condField, op: condOp, value: condValue.trim() }
+        ? { field: condField, op: condOp, value: normalizedCondValue }
         : {};
 
       // Snapshot of the active action editor into its slot
       const editedAction: Record<string, any> = { type: actionType };
+      // Compute delay_offset_seconds from display values (T049)
+      const unitMultiplier = delayUnit === "days" ? 86400 : delayUnit === "hours" ? 3600 : 60;
+      const delaySeconds = delayValue > 0 ? delayValue * unitMultiplier : 0;
+      if (delaySeconds > 0) editedAction.delay_offset_seconds = delaySeconds;
       if (actionType === "send_sms") {
         editedAction.message = message.trim();
       } else if (actionType === "send_email") {
@@ -227,9 +315,11 @@ export function AutomationFormDialog({
       onSuccess();
       onClose();
     } catch (err: any) {
+      const msg = getApiErrorMessage(err, "مشکلی در ذخیره قانون پیش آمد.");
+      setFormError(msg);
       toast({
         title: "خطا در ذخیره قانون",
-        description: err.detail || "مشکلی در ذخیره قانون پیش آمد.",
+        description: msg,
         variant: "destructive",
       });
     } finally {
@@ -255,11 +345,21 @@ export function AutomationFormDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-1">
+          {formError && (
+            <div
+              role="alert"
+              aria-live="polite"
+              className="p-3 rounded-2xl bg-destructive/10 text-destructive text-xs font-bold"
+            >
+              {formError}
+            </div>
+          )}
+
           {/* Rule Name */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">
+            <Label className="text-xs font-bold text-foreground">
               نام قانون <span className="text-destructive">*</span>
-            </label>
+            </Label>
             <Input
               value={name}
               onChange={(e) => {
@@ -276,10 +376,12 @@ export function AutomationFormDialog({
 
           {/* Trigger Event */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">رویداد محرک (Trigger)</label>
+            <Label className="text-xs font-bold text-foreground">رویداد محرک (Trigger)</Label>
             <Select value={trigger} onValueChange={setTrigger}>
-              <SelectTrigger className="h-11 rounded-xl md:h-10">
-                <SelectValue placeholder="انتخاب محرک" />
+              <SelectTrigger aria-label="رویداد محرک" className="h-11 rounded-xl md:h-10">
+                <SelectValue placeholder="انتخاب محرک">
+                  {TRIGGER_LABELS[trigger] || trigger}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -297,12 +399,15 @@ export function AutomationFormDialog({
           {/* Conditions Section */}
           <div className="p-3.5 rounded-2xl border border-border bg-muted/20 space-y-3">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-black text-foreground">شرط اجرای قانون (Condition)</label>
+              <Label className="text-xs font-black text-foreground">شرط اجرای قانون (Condition)</Label>
               <Button
                 variant="ghost"
                 size="sm"
                 type="button"
-                onClick={() => setHasCondition(!hasCondition)}
+                onClick={() => {
+                  setHasCondition(!hasCondition);
+                  setCondValueError(null);
+                }}
                 className="h-auto px-0 text-[11px] font-bold text-primary hover:underline"
               >
                 {hasCondition ? "حذف شرط (همیشه اجرا)" : "+ افزودن شرط"}
@@ -313,9 +418,11 @@ export function AutomationFormDialog({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div className="space-y-1">
                   <span className="text-[10px] text-muted-foreground">فیلد مورد ارزیابی</span>
-                  <Select value={condField} onValueChange={setCondField}>
-                    <SelectTrigger className="h-11 text-xs rounded-lg md:h-9">
-                      <SelectValue placeholder="فیلد" />
+                  <Select value={condField} onValueChange={handleConditionFieldChange}>
+                    <SelectTrigger aria-label="فیلد مورد ارزیابی" className="h-11 text-xs rounded-lg md:h-9">
+                      <SelectValue placeholder="فیلد">
+                        {COND_FIELD_LABELS[condField] || condField}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
@@ -333,8 +440,10 @@ export function AutomationFormDialog({
                 <div className="space-y-1">
                   <span className="text-[10px] text-muted-foreground">عملگر مقایسه</span>
                   <Select value={condOp} onValueChange={setCondOp}>
-                    <SelectTrigger className="h-11 text-xs rounded-lg md:h-9">
-                      <SelectValue placeholder="عملگر" />
+                    <SelectTrigger aria-label="عملگر مقایسه" className="h-11 text-xs rounded-lg md:h-9">
+                      <SelectValue placeholder="عملگر">
+                        {COND_OP_LABELS[condOp] || condOp}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
@@ -342,7 +451,9 @@ export function AutomationFormDialog({
                         <SelectItem value="!=">مخالف با (!=)</SelectItem>
                         <SelectItem value=">">بزرگتر از (&gt;)</SelectItem>
                         <SelectItem value="<">کوچکتر از (&lt;)</SelectItem>
-                        <SelectItem value="contains">شامل می‌شود (contains)</SelectItem>
+                        {condField !== "value" && (
+                          <SelectItem value="contains">شامل می‌شود (contains)</SelectItem>
+                        )}
                       </SelectGroup>
                     </SelectContent>
                   </Select>
@@ -351,12 +462,31 @@ export function AutomationFormDialog({
                 <div className="space-y-1">
                   <span className="text-[10px] text-muted-foreground">مقدار مورد انتظار</span>
                   <Input
-                    className="h-11 text-xs rounded-lg md:h-9"
+                    aria-label="مقدار مورد انتظار"
+                    inputMode={condField === "value" ? "decimal" : "text"}
+                    className={cn(
+                      "h-11 text-xs rounded-lg md:h-9",
+                      condValueError && "border-destructive focus-visible:ring-destructive"
+                    )}
                     value={condValue}
-                    onChange={(e) => setCondValue(e.target.value)}
-                    placeholder="مثال: وب‌سایت یا ۵۰۰۰۰"
+                    onChange={(e) => {
+                      setCondValue(e.target.value);
+                      if (condValueError) setCondValueError(null);
+                    }}
+                    placeholder={
+                      condField === "value"
+                        ? "مثال: 50000000"
+                        : condField === "priority"
+                        ? "مثال: high یا urgent"
+                        : condField === "stage_id"
+                        ? "شناسه مرحله"
+                        : "مثال: وب‌سایت"
+                    }
                     required={hasCondition}
                   />
+                  {condValueError && (
+                    <p className="text-[10px] font-bold text-destructive">{condValueError}</p>
+                  )}
                 </div>
               </div>
             ) : (
@@ -369,7 +499,7 @@ export function AutomationFormDialog({
           {/* Action Section */}
           <div className="p-3.5 rounded-2xl border border-border bg-muted/20 space-y-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-black text-foreground">اقدام خودکار (Action)</label>
+              <Label className="text-xs font-black text-foreground">اقدام خودکار (Action)</Label>
 
               {/* Multi-action sequence bar (T028) */}
               <div className="flex flex-wrap items-center gap-1.5">
@@ -406,7 +536,7 @@ export function AutomationFormDialog({
                       }}
                       className="h-11 w-11 md:h-7 md:w-7 rounded-lg border border-border text-muted-foreground hover:bg-accent disabled:opacity-30"
                     >
-                      ←
+                      <ArrowLeft className="h-4 w-4" />
                     </Button>
                     <Button
                       type="button"
@@ -422,7 +552,7 @@ export function AutomationFormDialog({
                       }}
                       className="h-11 w-11 md:h-7 md:w-7 rounded-lg border border-border text-muted-foreground hover:bg-accent disabled:opacity-30"
                     >
-                      →
+                      <ArrowRight className="h-4 w-4" />
                     </Button>
                   </>
                 )}
@@ -466,8 +596,10 @@ export function AutomationFormDialog({
                   );
                 }}
               >
-                <SelectTrigger className="h-11 rounded-xl md:h-10">
-                  <SelectValue placeholder="نوع اقدام" />
+                <SelectTrigger aria-label="نوع اقدام" className="h-11 rounded-xl md:h-10">
+                  <SelectValue placeholder="نوع اقدام">
+                    {ACTION_FULL_LABELS[actionType] || actionType}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -478,6 +610,41 @@ export function AutomationFormDialog({
                   </SelectGroup>
                 </SelectContent>
               </Select>
+            </div>
+
+            {/* Delay Duration Selector (T049) */}
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-bold text-foreground flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                تأخیر در اجرای اقدام
+              </Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  min={0}
+                  value={delayValue}
+                  onChange={(e) => setDelayValue(Math.max(0, Number(e.target.value) || 0))}
+                  className="h-9 w-24 text-xs rounded-lg"
+                  aria-label="مقدار تأخیر"
+                />
+                <Select value={delayUnit} onValueChange={(v) => setDelayUnit(v as typeof delayUnit)}>
+                  <SelectTrigger aria-label="واحد تأخیر" className="h-9 w-32 text-xs rounded-lg">
+                    <SelectValue>
+                      {delayUnit === "days" ? "روز" : delayUnit === "hours" ? "ساعت" : "دقیقه"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="minutes">دقیقه</SelectItem>
+                      <SelectItem value="hours">ساعت</SelectItem>
+                      <SelectItem value="days">روز</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                {delayValue === 0 && (
+                  <span className="text-[10px] text-muted-foreground">بدون تأخیر (اجرای فوری)</span>
+                )}
+              </div>
             </div>
 
             {/* Variable Chips Helper for Templates */}
@@ -507,7 +674,7 @@ export function AutomationFormDialog({
             {/* Dynamic fields based on action type */}
             {actionType === "send_sms" && (
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-foreground">متن پیامک</label>
+                <Label className="text-[11px] font-bold text-foreground">متن پیامک</Label>
                 <Textarea
                   ref={messageRef}
                   value={message}
@@ -523,7 +690,7 @@ export function AutomationFormDialog({
             {actionType === "send_email" && (
               <div className="space-y-2">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-foreground">موضوع ایمیل</label>
+                  <Label className="text-[11px] font-bold text-foreground">موضوع ایمیل</Label>
                   <Input
                     className="h-11 text-xs rounded-lg md:h-9"
                     value={emailSubject}
@@ -533,7 +700,7 @@ export function AutomationFormDialog({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-foreground">متن پیام ایمیل</label>
+                  <Label className="text-[11px] font-bold text-foreground">متن پیام ایمیل</Label>
                   <Textarea
                     ref={messageRef}
                     value={message}
@@ -550,7 +717,7 @@ export function AutomationFormDialog({
             {actionType === "create_task" && (
               <div className="space-y-2">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-foreground">عنوان وظیفه</label>
+                  <Label className="text-[11px] font-bold text-foreground">عنوان وظیفه</Label>
                   <Input
                     ref={taskTitleRef}
                     className="h-11 text-xs rounded-lg md:h-9"
@@ -564,8 +731,16 @@ export function AutomationFormDialog({
                   <div className="space-y-1">
                     <span className="text-[10px] text-muted-foreground">نوع فعالیت</span>
                     <Select value={taskActivityType} onValueChange={setTaskActivityType}>
-                      <SelectTrigger className="h-11 text-xs rounded-lg md:h-9">
-                        <SelectValue />
+                      <SelectTrigger aria-label="نوع فعالیت" className="h-11 text-xs rounded-lg md:h-9">
+                        <SelectValue>
+                          {taskActivityType === "call"
+                            ? "تماس تلفنی"
+                            : taskActivityType === "meeting"
+                            ? "جلسه حضوری یا آنلاین"
+                            : taskActivityType === "note"
+                            ? "یادداشت داخلی"
+                            : "وظیفه / پیگیری"}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="task">وظیفه / پیگیری</SelectItem>
@@ -592,7 +767,7 @@ export function AutomationFormDialog({
 
             {actionType === "change_stage" && (
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-foreground">شناسه یا مرحله مقصد (Stage ID)</label>
+                <Label className="text-[11px] font-bold text-foreground">شناسه یا مرحله مقصد (Stage ID)</Label>
                 <Input
                   className="h-11 text-xs rounded-lg md:h-9"
                   value={targetStageId}

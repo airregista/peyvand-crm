@@ -76,6 +76,7 @@ export function AiAssistantDrawer({
   const [activeSessionId, setActiveSessionId] = useState<string | undefined>(undefined);
   const [showHistory, setShowHistory] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([DEFAULT_WELCOME_MESSAGE]);
+  const [expandedTextIds, setExpandedTextIds] = useState<Record<string, boolean>>({});
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -361,8 +362,9 @@ export function AiAssistantDrawer({
         variant="ghost"
         size="icon"
         onClick={() => onOpenChange(true)}
-        className="fixed bottom-6 end-6 z-40 h-14 w-14 rounded-full bg-accent text-accent-foreground flex items-center justify-center shadow-2xl hover:scale-105 active:scale-95 group"
+        className="fixed bottom-4 start-4 sm:bottom-6 sm:start-auto sm:end-6 z-40 h-12 w-12 sm:h-14 sm:w-14 rounded-full bg-accent text-accent-foreground flex items-center justify-center shadow-2xl hover:scale-105 active:scale-95 group"
         title="دستیار هوش مصنوعی پیوند"
+        aria-label="باز کردن دستیار هوش مصنوعی"
       >
         <Sparkles className="h-6 w-6 group-hover:rotate-12 transition-transform" />
       </Button>
@@ -371,7 +373,7 @@ export function AiAssistantDrawer({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent side="left" className="w-full sm:max-w-md p-0 font-vazirmatn flex flex-col justify-between" dir="rtl">
           {/* Header */}
-          <SheetHeader className="p-4 pl-14 border-b border-border flex flex-row items-center justify-between text-start" dir="rtl">
+          <SheetHeader className="p-4 pe-14 border-b border-border flex flex-row items-center justify-between text-start" dir="rtl">
             <SheetTitle className="flex items-center gap-2.5">
               <PeyvandLogo size="sm" variant="adaptive" className="h-8 w-8" />
               <div>
@@ -388,6 +390,7 @@ export function AiAssistantDrawer({
                 onClick={() => setShowHistory(!showHistory)}
                 className="h-8 w-8 p-0 rounded-xl"
                 title="تاریخچه گفتگوها"
+                aria-label="تاریخچه گفتگوها"
               >
                 <History className="h-4 w-4" />
               </Button>
@@ -475,7 +478,38 @@ export function AiAssistantDrawer({
                     <ReasoningTrace trace={msg.reasoning} />
                   )}
 
-                  <p className="whitespace-pre-wrap">{msg.text}</p>
+                  {(() => {
+                    const isLongWithWidget =
+                      msg.role === "assistant" &&
+                      !!msg.widget &&
+                      msg.text.length > 180;
+                    const isExpanded = !!expandedTextIds[msg.id];
+                    const shownText =
+                      isLongWithWidget && !isExpanded
+                        ? `${msg.text.slice(0, 180)}...`
+                        : msg.text;
+                    return (
+                      <div>
+                        <p className="whitespace-pre-wrap">{shownText}</p>
+                        {isLongWithWidget && (
+                          <Button
+                            type="button"
+                            variant="link"
+                            size="sm"
+                            onClick={() =>
+                              setExpandedTextIds((prev) => ({
+                                ...prev,
+                                [msg.id]: !isExpanded,
+                              }))
+                            }
+                            className="h-auto p-0 mt-1 text-[11px] font-bold text-primary"
+                          >
+                            {isExpanded ? "نمایش خلاصه" : "مشاهده متن کامل"}
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Dynamic Generative UI Widgets */}
                   {msg.widget === "TASK_LIST_CARD" && (
@@ -588,6 +622,7 @@ export function AiAssistantDrawer({
             <Button
               type="submit"
               disabled={loading || !input.trim()}
+              aria-label="ارسال پیام"
               className="h-11 w-11 min-h-[44px] min-w-[44px] rounded-2xl bg-accent text-accent-foreground flex items-center justify-center hover:opacity-95 disabled:opacity-40 transition-opacity p-0"
             >
               <Send className="h-4 w-4 rotate-180" />

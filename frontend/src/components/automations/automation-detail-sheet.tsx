@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   Zap,
   Power,
@@ -11,8 +11,13 @@ import {
   Edit,
   Trash2,
   Activity,
+  History,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
 } from "lucide-react";
-import { toPersianDigits } from "@/lib/formatters";
+import { apiFetch, getApiErrorMessage } from "@/lib/api";
+import { formatJalaliDate, toPersianDigits } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -21,7 +26,53 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 import { AutomationFlowCanvas, AutomationRuleData } from "./automation-flow-canvas";
+
+interface AutomationLogItem {
+  id: string;
+  rule_id: string;
+  entity_id?: string | null;
+  action_type: string;
+  status: "executed" | "cancelled" | "failed" | string;
+  reason?: string | null;
+  created_at: string;
+}
+
+interface AutomationLogsResponse {
+  items: AutomationLogItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+const LOG_STATUS_META: Record<
+  string,
+  {
+    label: string;
+    variant: "success" | "secondary" | "destructive";
+    icon: React.ComponentType<{ className?: string }>;
+  }
+> = {
+  executed: { label: "اجرا شد", variant: "success", icon: CheckCircle2 },
+  cancelled: { label: "لغو شد", variant: "secondary", icon: XCircle },
+  failed: { label: "ناموفق", variant: "destructive", icon: AlertTriangle },
+};
+
+const ACTION_TYPE_LABELS: Record<string, string> = {
+  send_sms: "ارسال پیامک",
+  send_email: "ارسال ایمیل",
+  create_task: "ایجاد وظیفه",
+  change_stage: "تغییر مرحله",
+};
 
 interface AutomationDetailSheetProps {
   rule: AutomationRuleData | null;
@@ -42,16 +93,48 @@ export function AutomationDetailSheet({
   onDuplicate,
   onDelete,
 }: AutomationDetailSheetProps) {
+  const [logs, setLogs] = useState<AutomationLogItem[]>([]);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logsError, setLogsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !rule?.id) return;
+    let cancelled = false;
+    setLogsLoading(true);
+    setLogsError(null);
+
+    apiFetch<AutomationLogsResponse>(`/automations/${rule.id}/logs?page=1&page_size=20`)
+      .then((res) => {
+        if (!cancelled) {
+          setLogs(res?.items ?? []);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLogsError(getApiErrorMessage(err, "خطا در دریافت تاریخچه‌ی اجرا"));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLogsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, rule?.id]);
+
   if (!rule) return null;
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="right"
-        className="w-full max-w-xl p-0 flex flex-col h-full bg-card border-s border-border shadow-2xl font-vazirmatn text-right"
+        className="w-full max-w-xl p-0 flex flex-col h-full bg-card border-s border-border shadow-2xl font-vazirmatn text-start"
       >
         {/* Header */}
-        <SheetHeader className="p-5 sm:p-6 border-b border-border flex flex-row items-center justify-between gap-3 space-y-0 text-right">
+        <SheetHeader className="p-5 sm:p-6 border-b border-border flex flex-row items-center justify-between gap-3 space-y-0 text-start">
           <div className="flex items-center gap-3 min-w-0">
             <div
               className={`h-11 w-11 shrink-0 rounded-2xl flex items-center justify-center font-black text-xl shadow-sm ${
@@ -84,6 +167,7 @@ export function AutomationDetailSheet({
             <Button
               variant="ghost"
               size="sm"
+              aria-label={rule.is_active ? "غیرفعال کردن قانون" : "فعال کردن قانون"}
               onClick={() => onToggleActive(rule)}
               className={`h-11 px-3 md:h-8 md:px-2.5 rounded-xl text-xs font-bold ${
                 rule.is_active
@@ -171,6 +255,74 @@ export function AutomationDetailSheet({
                 </span>
               </div>
             </div>
+          </div>
+
+          {/* Execution History (FR-041) */}
+          <div className="p-4 rounded-2xl border border-border bg-muted/20 space-y-3">
+            <h4 className="text-xs font-black text-foreground flex items-center gap-2">
+              <History className="h-4 w-4 text-primary" />
+              <span>تاریخچه‌ی اجرای قانون</span>
+            </h4>
+
+            {logsLoading ? (
+              <p className="text-[11px] text-muted-foreground py-3 text-center">
+                در حال دریافت تاریخچه‌ی اجرا...
+              </p>
+            ) : logsError ? (
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-destructive/10 text-destructive text-[11px] font-bold"
+              >
+                {logsError}
+              </div>
+            ) : logs.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground py-3 text-center">
+                هنوز سابقه‌ای برای اجرای این قانون ثبت نشده است.
+              </p>
+            ) : (
+              <div className="rounded-xl border border-border/60 bg-card overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="text-[11px]">زمان اجرا</TableHead>
+                      <TableHead className="text-[11px]">اقدام</TableHead>
+                      <TableHead className="text-[11px]">وضعیت</TableHead>
+                      <TableHead className="text-[11px]">جزئیات / خطا</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {logs.map((log) => {
+                      const statusMeta = LOG_STATUS_META[log.status] || {
+                        label: log.status,
+                        variant: "secondary" as const,
+                        icon: Activity,
+                      };
+                      const StatusIcon = statusMeta.icon;
+
+                      return (
+                        <TableRow key={log.id}>
+                          <TableCell className="text-[11px] text-muted-foreground whitespace-nowrap">
+                            {formatJalaliDate(log.created_at, { includeTime: true }) || "-"}
+                          </TableCell>
+                          <TableCell className="text-[11px] font-bold">
+                            {ACTION_TYPE_LABELS[log.action_type] || log.action_type}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={statusMeta.variant} className="gap-1 text-[10px]">
+                              <StatusIcon className="h-3 w-3" />
+                              <span>{statusMeta.label}</span>
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-[11px] text-muted-foreground max-w-[180px]">
+                            {log.reason || "-"}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
           </div>
         </div>
 

@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { toPersianDigits, parsePersianDigits } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
@@ -39,13 +40,13 @@ export function MoneyField({
   };
 
   return (
-    <div className={cn("space-y-1.5 text-right", className)}>
+    <div className={cn("space-y-1.5 text-start", className)}>
       <div className="flex items-center justify-between">
         {label && (
-          <label htmlFor={id} className="text-xs font-bold text-foreground block">
+          <Label htmlFor={id} className="text-xs font-bold text-foreground block">
             {label}
             {required && <span className="text-destructive ms-1">*</span>}
-          </label>
+          </Label>
         )}
         {currencyLabel && (
           <span className="text-[11px] text-muted-foreground font-medium">

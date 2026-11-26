@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useDeferredValue } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Users,
@@ -15,6 +15,7 @@ import {
   Upload,
   Pencil,
   Trash2,
+  AlertCircle,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch, downloadBlob, getApiErrorMessage } from "@/lib/api";
@@ -24,6 +25,7 @@ import { useListQuery } from "@/lib/use-list-query";
 import { PaginationFooter } from "@/components/shared/pagination-footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -41,7 +43,6 @@ import {
 } from "@/components/ui/select";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -58,6 +59,8 @@ import {
 import { CustomerProfileSheet } from "@/components/customers/customer-profile-sheet";
 import { CompanyDialog } from "@/components/customers/company-dialog";
 import { CsvImportDialog } from "@/components/shared/csv-import-dialog";
+
+const LARGE_CSV_ROW_THRESHOLD = 5000;
 
 export default function CustomersPage() {
   const { user } = useAuth();
@@ -78,21 +81,37 @@ export default function CustomersPage() {
   const [createCustomerOpen, setCreateCustomerOpen] = useState(false);
   const [createCompanyOpen, setCreateCompanyOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [csvWarningOpen, setCsvWarningOpen] = useState(false);
   const [editingCompany, setEditingCompany] = useState<any | null>(null);
   const [companyToDelete, setCompanyToDelete] = useState<any | null>(null);
+  const [deleteCompanyError, setDeleteCompanyError] = useState<string | null>(null);
   const [deletingCompany, setDeletingCompany] = useState(false);
 
-  const handleExportCsv = async () => {
+  const isManagerOrAdmin = user?.role === "admin" || user?.role === "sales_manager";
+
+  const executeCsvDownload = async () => {
     try {
-      await downloadBlob("/customers/export", "peyvand_customers.csv");
+      const params = new URLSearchParams();
+      if (search) params.set("search", search);
+      const qs = params.toString();
+      await downloadBlob(`/customers/export${qs ? `?${qs}` : ""}`, "peyvand_customers.csv");
       toast({ title: "فایل خروجی با موفقیت دریافت شد", variant: "success" });
     } catch (err: any) {
       toast({
         title: "خطا در دانلود خروجی",
-        description: err.message || "امکان دریافت فایل وجود ندارد",
+        description: getApiErrorMessage(err, "امکان دریافت فایل وجود ندارد"),
         variant: "destructive",
       });
     }
+  };
+
+  const handleExportCsv = async () => {
+    const totalRows = customersData?.total ?? 0;
+    if (totalRows > LARGE_CSV_ROW_THRESHOLD) {
+      setCsvWarningOpen(true);
+      return;
+    }
+    await executeCsvDownload();
   };
 
   // Form states
@@ -118,10 +137,15 @@ export default function CustomersPage() {
     setFormError(null);
   };
 
-  // Fetch companies
+  // Fetch companies (filtered server-side when Companies tab search is active per FR-042)
+  const deferredCompanySearch = useDeferredValue(activeTab === "companies" ? search : "");
   const { data: companiesData, isLoading: loadingCompanies, refetch: refetchCompanies } = useQuery({
-    queryKey: ["companies"],
-    queryFn: () => apiFetch<Paginated<CompanyResponse>>("/customers/companies/all"),
+    queryKey: ["companies", deferredCompanySearch],
+    queryFn: () => {
+      const trimmed = deferredCompanySearch.trim();
+      const qs = trimmed ? `?search=${encodeURIComponent(trimmed)}` : "";
+      return apiFetch<Paginated<CompanyResponse>>(`/customers/companies/all${qs}`);
+    },
   });
 
   const companies = companiesData?.items ?? [];
@@ -187,6 +211,7 @@ export default function CustomersPage() {
 
   const handleDeleteCompany = async () => {
     if (!companyToDelete) return;
+    setDeleteCompanyError(null);
     setDeletingCompany(true);
     try {
       await apiFetch(`/customers/companies/${companyToDelete.id}`, {
@@ -201,11 +226,7 @@ export default function CustomersPage() {
       });
       setCompanyToDelete(null);
     } catch (err: any) {
-      toast({
-        title: "خطا در حذف شرکت",
-        description: getApiErrorMessage(err, "امکان حذف شرکت وجود ندارد."),
-        variant: "destructive",
-      });
+      setDeleteCompanyError(getApiErrorMessage(err, "امکان حذف شرکت وجود ندارد."));
     } finally {
       setDeletingCompany(false);
     }
@@ -225,7 +246,7 @@ export default function CustomersPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {(user?.role === "admin" || user?.role === "sales_manager") && (
+            {isManagerOrAdmin && (
               <>
                 <Button
                   variant="outline"
@@ -290,7 +311,11 @@ export default function CustomersPage() {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="جستجو در مخاطبان..."
+              placeholder={
+                activeTab === "companies"
+                  ? "جستجو در شرکت‌ها (نام، صنعت، تلفن)..."
+                  : "جستجو در مخاطبان..."
+              }
               className="w-full h-10 rounded-2xl bg-muted/40 ps-9 pe-4 text-xs font-bold text-foreground"
             />
             <Search className="absolute start-3 top-3 h-4 w-4 text-muted-foreground" />
@@ -380,6 +405,10 @@ export default function CustomersPage() {
               )}
             </div>
           )
+        ) : loadingCompanies ? (
+          <div className="text-center py-16 text-xs text-muted-foreground">
+            در حال دریافت فهرست شرکت‌ها...
+          </div>
         ) : (
           /* Companies Grid */
           companies.length === 0 ? (
@@ -417,15 +446,20 @@ export default function CustomersPage() {
                         onClick={() => setEditingCompany(comp)}
                         className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted"
                         title="ویرایش شرکت"
+                        aria-label={`ویرایش شرکت ${comp.name}`}
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => setCompanyToDelete(comp)}
+                        onClick={() => {
+                          setDeleteCompanyError(null);
+                          setCompanyToDelete(comp);
+                        }}
                         className="h-8 w-8 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                         title="حذف شرکت"
+                        aria-label={`حذف شرکت ${comp.name}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -493,9 +527,9 @@ export default function CustomersPage() {
 
             <form onSubmit={handleCreateCustomer} noValidate className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">
+                <Label className="text-xs font-bold text-foreground">
                   نام و نام خانوادگی <span className="text-destructive">*</span>
-                </label>
+                </Label>
                 <Input
                   value={custName}
                   onChange={(e) => {
@@ -524,7 +558,7 @@ export default function CustomersPage() {
               />
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">سمت شغلی</label>
+                <Label className="text-xs font-bold text-foreground">سمت شغلی</Label>
                 <Input
                   value={custRole}
                   onChange={(e) => setCustRole(e.target.value)}
@@ -533,13 +567,17 @@ export default function CustomersPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">شرکت یا سازمان مرتبط</label>
+                <Label className="text-xs font-bold text-foreground">شرکت یا سازمان مرتبط</Label>
                 <Select
                   value={custCompanyId || "none"}
                   onValueChange={(val) => setCustCompanyId(val === "none" ? "" : val)}
                 >
-                  <SelectTrigger className="h-10 rounded-2xl text-xs font-bold">
-                    <SelectValue placeholder="انتخاب شرکت (اختیاری)..." />
+                  <SelectTrigger className="h-10 rounded-2xl text-xs font-bold" aria-label="انتخاب شرکت یا سازمان">
+                    <SelectValue placeholder="انتخاب شرکت (اختیاری)...">
+                      {custCompanyId
+                        ? companies.find((comp: any) => comp.id === custCompanyId)?.name || "بدون شرکت (مخاطب حقیقی)"
+                        : "بدون شرکت (مخاطب حقیقی)"}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -584,45 +622,88 @@ export default function CustomersPage() {
           }}
         />
 
-        {/* Delete Company Confirmation Alert Dialog */}
+        {/* Delete Company Confirmation Alert Dialog with persistent 409 error (FR-027) */}
         <AlertDialog
           open={Boolean(companyToDelete)}
           onOpenChange={(open) => {
-            if (!open) setCompanyToDelete(null);
+            if (!open) {
+              setCompanyToDelete(null);
+              setDeleteCompanyError(null);
+            }
           }}
         >
-          <AlertDialogContent>
+          <AlertDialogContent dir="rtl" className="text-start">
             <AlertDialogHeader>
               <AlertDialogTitle>حذف شرکت یا سازمان</AlertDialogTitle>
               <AlertDialogDescription>
                 آیا از حذف شرکت «{companyToDelete?.name}» اطمینان دارید؟ در صورت وجود مخاطب فعال در این شرکت، ابتدا باید مخاطبین را منتقل یا حذف نمایید.
               </AlertDialogDescription>
             </AlertDialogHeader>
+
+            {deleteCompanyError && (
+              <div
+                role="alert"
+                aria-live="polite"
+                className="flex items-start gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-bold leading-relaxed"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{deleteCompanyError}</span>
+              </div>
+            )}
+
             <AlertDialogFooter>
-              <AlertDialogCancel>انصراف</AlertDialogCancel>
-              <AlertDialogAction
+              <AlertDialogCancel disabled={deletingCompany}>انصراف</AlertDialogCancel>
+              <Button
+                type="button"
+                variant="destructive"
                 onClick={handleDeleteCompany}
                 disabled={deletingCompany}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               >
                 {deletingCompany ? "در حال حذف..." : "حذف شرکت"}
-              </AlertDialogAction>
+              </Button>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
 
-        {/* CSV Bulk Import Dialog */}
-        <CsvImportDialog
-          open={importModalOpen}
-          onOpenChange={setImportModalOpen}
-          title="ورود گروهی مشتریان از اکسل / CSV"
-          importEndpoint="/customers/import"
-          templateEndpoint="/customers/template"
-          templateFilename="customers_template.csv"
-          onSuccess={() => {
-            queryClient.invalidateQueries({ queryKey: ["customers"] });
-          }}
-        />
+        {/* CSV Bulk Import Dialog (hidden from DOM for sales_agent per FR-046) */}
+        {isManagerOrAdmin && (
+          <CsvImportDialog
+            open={importModalOpen}
+            onOpenChange={setImportModalOpen}
+            title="ورود گروهی مشتریان از اکسل / CSV"
+            importEndpoint="/customers/import"
+            templateEndpoint="/customers/template"
+            templateFilename="customers_template.csv"
+            onSuccess={() => {
+              queryClient.invalidateQueries({ queryKey: ["customers"] });
+            }}
+          />
+        )}
+
+        {/* Large CSV Export Warning AlertDialog (FR-026) */}
+        <AlertDialog open={csvWarningOpen} onOpenChange={setCsvWarningOpen}>
+          <AlertDialogContent dir="rtl" className="text-start">
+            <AlertDialogHeader>
+              <AlertDialogTitle>هشدار حجم بالای خروجی CSV</AlertDialogTitle>
+              <AlertDialogDescription>
+                تعداد رکوردهای قابل دانلود برابر با{" "}
+                {toPersianDigits((customersData?.total ?? 0).toLocaleString("en-US"))} ردیف است (بیش از ۵٬۰۰۰ ردیف). دانلود فایل‌های حجیم ممکن است زمان‌بر باشد. آیا ادامه می‌دهید؟
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>انصراف</AlertDialogCancel>
+              <Button
+                type="button"
+                onClick={async () => {
+                  setCsvWarningOpen(false);
+                  await executeCsvDownload();
+                }}
+              >
+                ادامه و دانلود
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
   );
 }

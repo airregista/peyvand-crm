@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import {
   AreaChart,
   Area,
@@ -44,6 +44,13 @@ export function TrendAreaChart({
   onPointClick,
   className,
 }: TrendAreaChartProps) {
+  const chartWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const svg = chartWrapRef.current?.querySelector("svg.recharts-surface");
+    if (svg) svg.setAttribute("data-chart-svg", "true");
+  });
+
   if (!data || data.length === 0 || data.every((d) => !d.value && !d.secondaryValue)) {
     return (
       <div className="flex flex-col items-center justify-center h-64 text-muted-foreground text-sm font-medium gap-2">
@@ -86,6 +93,7 @@ export function TrendAreaChart({
 
   return (
     <div
+      ref={chartWrapRef}
       role="img"
       aria-label={ariaLabel}
       className={cn("w-full h-80 sm:h-88 flex flex-col select-none font-vazirmatn", className)}

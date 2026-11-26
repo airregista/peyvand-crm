@@ -18,6 +18,7 @@ import { PIPELINE_CUSTOMERS_PAGE_SIZE } from "@/lib/constants";
 import { toPersianDigits } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -246,9 +247,9 @@ export function ActivityDialog({
 
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-foreground">
+              <Label className="text-xs font-bold text-foreground">
                 عنوان فعالیت <span className="text-destructive">*</span>
-              </label>
+              </Label>
               <Input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -259,7 +260,7 @@ export function ActivityDialog({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">نوع فعالیت</label>
+                <Label className="text-xs font-bold text-foreground">نوع فعالیت</Label>
                 <Select value={type} onValueChange={setType}>
                   <SelectTrigger className="text-xs">
                     <SelectValue />
@@ -274,7 +275,7 @@ export function ActivityDialog({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">ساعت انجام</label>
+                <Label className="text-xs font-bold text-foreground">ساعت انجام</Label>
                 <TimePicker
                   value={dueTime}
                   onChange={setDueTime}
@@ -283,7 +284,7 @@ export function ActivityDialog({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-foreground">تاریخ سررسید (شمسی)</label>
+              <Label className="text-xs font-bold text-foreground">تاریخ سررسید (شمسی)</Label>
               <ShamsiDatePicker
                 value={dueDate}
                 onChange={setDueDate}
@@ -365,7 +366,7 @@ export function ActivityDialog({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-foreground">یادداشت و شرح فعالیت</label>
+              <Label className="text-xs font-bold text-foreground">یادداشت و شرح فعالیت</Label>
               <Textarea
                 value={note}
                 onChange={(e) => setNote(e.target.value)}

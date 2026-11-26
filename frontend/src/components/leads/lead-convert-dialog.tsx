@@ -12,6 +12,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { MoneyField } from "@/components/shared/money-field";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -98,9 +99,9 @@ export function LeadConvertDialog({
 
           <div className="flex items-center justify-between p-3 rounded-2xl border border-border bg-card">
             <div className="space-y-0.5">
-              <label className="text-xs font-bold text-foreground block">
+              <Label className="text-xs font-bold text-foreground block">
                 ایجاد معامله اولیه در پایپ‌لاین
-              </label>
+              </Label>
               <p className="text-[11px] text-muted-foreground">
                 همزمان با تشکیل پرونده مشتری، یک کارت معامله ایجاد شود.
               </p>
@@ -115,7 +116,7 @@ export function LeadConvertDialog({
           {createDeal && (
             <div className="space-y-3 pt-1">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">عنوان معامله</label>
+                <Label className="text-xs font-bold text-foreground">عنوان معامله</Label>
                 <Input
                   value={dealTitle}
                   onChange={(e) => setDealTitle(e.target.value)}

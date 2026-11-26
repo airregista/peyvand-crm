@@ -13,7 +13,7 @@ export function AccessRestrictedCard({ data }: AccessRestrictedCardProps) {
 
   return (
     <Card
-      className="w-full font-vazirmatn text-right border-destructive/40 bg-destructive/5 shadow-sm"
+      className="w-full font-vazirmatn text-start border-destructive/40 bg-destructive/5 shadow-sm"
       dir="rtl"
     >
       <CardHeader className="p-3.5 pb-2">

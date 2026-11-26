@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Shell } from "@/components/layout/shell";
 import { AiAssistantDrawer } from "@/components/assistant/ai-assistant-drawer";
 import { useAuth } from "@/lib/auth-context";
+import { sanitizeNextPath } from "@/lib/api";
 
 export default function DashboardLayout({
   children,
@@ -17,7 +18,12 @@ export default function DashboardLayout({
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
-      router.replace("/login");
+      const current =
+        typeof window !== "undefined"
+          ? `${window.location.pathname}${window.location.search || ""}`
+          : "";
+      const safeNext = sanitizeNextPath(current);
+      router.replace(safeNext ? `/login?next=${encodeURIComponent(safeNext)}` : "/login");
     }
   }, [isLoading, isAuthenticated, router]);
 

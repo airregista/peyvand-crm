@@ -1,8 +1,18 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import React from "react";
 import { AutomationFlowCanvas } from "../automation-flow-canvas";
 import { AutomationDetailSheet } from "../automation-detail-sheet";
+import { AutomationFormDialog } from "../automation-form-dialog";
+
+vi.mock("@/lib/api", () => ({
+  apiFetch: vi.fn(),
+  getApiErrorMessage: (err: any, fallback = "خطا") => err?.detail || err?.message || fallback,
+}));
+
+vi.mock("@/lib/use-toast", () => ({
+  useToast: () => ({ toast: vi.fn() }),
+}));
 
 describe("Automation Flow Canvas", () => {
   it("renders trigger, condition, and actions with zero external deps", () => {
@@ -61,6 +71,10 @@ describe("Automation Flow Canvas", () => {
 });
 
 describe("Automation Detail Sheet", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   const testRule = {
     id: "rule-456",
     name: "قانون جزئیات تستی",
@@ -72,6 +86,32 @@ describe("Automation Detail Sheet", () => {
   };
 
   it("renders drawer with 3-layer recursion safeguard and metadata when open", async () => {
+    const { apiFetch } = await import("@/lib/api");
+    (apiFetch as any).mockResolvedValueOnce({
+      items: [
+        {
+          id: "log-1",
+          rule_id: "rule-456",
+          action_type: "send_sms",
+          status: "executed",
+          reason: null,
+          created_at: "2026-11-26T18:00:00Z",
+        },
+        {
+          id: "log-2",
+          rule_id: "rule-456",
+          action_type: "send_email",
+          status: "failed",
+          reason: "خطا در اتصال به سرویس ایمیل",
+          created_at: "2026-11-26T18:05:00Z",
+        },
+      ],
+      total: 2,
+      page: 1,
+      page_size: 20,
+      total_pages: 1,
+    });
+
     const onClose = vi.fn();
     const onToggle = vi.fn();
     const onEdit = vi.fn();
@@ -94,6 +134,14 @@ describe("Automation Detail Sheet", () => {
     expect(document.body.textContent).toContain("قانون جزئیات تستی");
     expect(document.body.textContent).toContain("محافظت ۳ لایه‌ای در برابر حلقه نامتناهی");
     expect(document.body.textContent).toContain("rule-456");
+
+    await waitFor(() => {
+      expect(apiFetch).toHaveBeenCalledWith("/automations/rule-456/logs?page=1&page_size=20");
+      expect(document.body.textContent).toContain("تاریخچه‌ی اجرای قانون");
+      expect(document.body.textContent).toContain("اجرا شد");
+      expect(document.body.textContent).toContain("ناموفق");
+      expect(document.body.textContent).toContain("خطا در اتصال به سرویس ایمیل");
+    });
 
     // FR-012: exactly one close (X) control — the built-in SheetContent close button
     const closeButtons = screen.getAllByRole("button", { name: /بستن/i });
@@ -122,5 +170,75 @@ describe("Automation Detail Sheet", () => {
       />
     );
     expect(container.firstChild).toBeNull();
+  });
+});
+
+describe("Automation Form Dialog (FR-050)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    if (!Element.prototype.scrollIntoView) {
+      Element.prototype.scrollIntoView = vi.fn();
+    }
+    if (!Element.prototype.hasPointerCapture) {
+      Element.prototype.hasPointerCapture = vi.fn(() => false);
+    }
+  });
+
+  it("clears previous expected value and validates numeric type when condition field changes to value", async () => {
+    const { apiFetch } = await import("@/lib/api");
+    (apiFetch as any).mockResolvedValue({ id: "new-rule" });
+
+    const onSuccess = vi.fn();
+    const onClose = vi.fn();
+
+    render(
+      <AutomationFormDialog
+        isOpen={true}
+        mode="create"
+        onClose={onClose}
+        onSuccess={onSuccess}
+      />
+    );
+
+    const nameInput = screen.getByPlaceholderText(/مثال: ارسال پیامک خودکار/);
+    fireEvent.change(nameInput, { target: { value: "قانون مبلغ بالا" } });
+
+    const condValueInput = screen.getByLabelText("مقدار مورد انتظار") as HTMLInputElement;
+    expect(condValueInput.value).toBe("وب‌سایت");
+
+    // Change condition field from source -> value
+    const condFieldTrigger = screen.getByRole("combobox", { name: "فیلد مورد ارزیابی" });
+    fireEvent.click(condFieldTrigger);
+    const valueOption = await screen.findByRole("option", { name: "مبلغ (value)" });
+    fireEvent.click(valueOption);
+
+    await waitFor(() => {
+      expect((screen.getByLabelText("مقدار مورد انتظار") as HTMLInputElement).value).toBe("");
+    });
+
+    // Submitting non-numeric text for numeric field `value` shows Persian validation error
+    fireEvent.change(screen.getByLabelText("مقدار مورد انتظار"), {
+      target: { value: "متن نامعتبر" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "ذخیره و فعال‌سازی قانون" }));
+
+    expect(await screen.findByText("مقدار فیلد مبلغ باید یک عدد معتبر باشد.")).toBeTruthy();
+    expect(apiFetch).not.toHaveBeenCalled();
+
+    // Enter valid numeric amount and submit
+    fireEvent.change(screen.getByLabelText("مقدار مورد انتظار"), {
+      target: { value: "50000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "ذخیره و فعال‌سازی قانون" }));
+
+    await waitFor(() => {
+      expect(apiFetch).toHaveBeenCalledWith(
+        "/automations",
+        expect.objectContaining({
+          method: "POST",
+          body: expect.stringContaining('"value":50000'),
+        })
+      );
+    });
   });
 });

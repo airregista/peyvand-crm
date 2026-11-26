@@ -91,7 +91,10 @@ export function GaugeChart({
     >
       <div className="relative w-full max-w-[320px] aspect-[320/200] flex items-center justify-center">
         <svg
+          data-chart-svg="true"
           viewBox="0 0 320 180"
+          width={320}
+          height={180}
           className="w-full h-auto overflow-visible"
         >
           {/* Background Track Arc (180 degrees from left to right) */}

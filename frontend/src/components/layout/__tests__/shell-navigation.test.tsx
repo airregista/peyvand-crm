@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import React from "react";
 import { Shell } from "../shell";
 
@@ -16,6 +16,11 @@ vi.mock("@/components/shared/peyvand-logo", () => ({
 }));
 
 describe("Shell Navigation RBAC & Aria-Current (T049, T053)", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    document.documentElement.classList.remove("dark");
+  });
+
   it("hides campaigns, automations, reporting, trash, and admin/users for sales_agent", () => {
     const agentUser = {
       fullName: "کارشناس تست",
@@ -99,5 +104,45 @@ describe("Shell Navigation RBAC & Aria-Current (T049, T053)", () => {
     const activeLinks = screen.getAllByRole("link", { current: "page" });
     expect(activeLinks.length).toBeGreaterThan(0);
     expect(activeLinks[0].getAttribute("href")).toBe("/dashboard");
+  });
+
+  it("persists dark/light theme under localStorage peyvand_theme (FR-032)", () => {
+    window.localStorage.setItem("peyvand_theme", "dark");
+
+    render(
+      <Shell user={{ fullName: "کاربر", role: "admin" }}>
+        <div>محتوا</div>
+      </Shell>
+    );
+
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+
+    const themeButtons = screen.getAllByRole("button", { name: "تغییر پوسته" });
+    fireEvent.click(themeButtons[0]);
+
+    expect(window.localStorage.getItem("peyvand_theme")).toBe("light");
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+  });
+
+  it("exposes AI assistant and theme toggle inside mobile Sheet drawer (FR-033)", () => {
+    const onOpenAiAssistant = vi.fn();
+
+    render(
+      <Shell
+        user={{ fullName: "کاربر", role: "sales_agent" }}
+        onOpenAiAssistant={onOpenAiAssistant}
+      >
+        <div>محتوا</div>
+      </Shell>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "منوی ناوبری" }));
+
+    const drawer = screen.getByRole("dialog");
+    expect(within(drawer).getByRole("button", { name: "تغییر پوسته" })).toBeTruthy();
+    const aiBtn = within(drawer).getByRole("button", { name: /دستیار هوش مصنوعی/i });
+    expect(aiBtn).toBeTruthy();
+    fireEvent.click(aiBtn);
+    expect(onOpenAiAssistant).toHaveBeenCalledTimes(1);
   });
 });

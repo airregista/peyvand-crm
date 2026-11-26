@@ -95,7 +95,7 @@ describe("apiFetch 401 → refresh → retry", () => {
     await expect(apiFetch("/customers")).rejects.toBeTruthy();
     // one refresh attempt only, then redirect — no retry loop, no token cleanup (none exists)
     expect(refreshCalls).toBe(1);
-    expect(hrefSetter).toHaveBeenCalledWith("/login");
+    expect(hrefSetter).toHaveBeenCalledWith("/login?next=%2Fdashboard");
   });
 
   it("downloadBlob falls back to /login redirect when refresh dies", async () => {
@@ -121,7 +121,16 @@ describe("apiFetch 401 → refresh → retry", () => {
 
     const { downloadBlob } = await import("../api");
     await expect(downloadBlob("/customers/export", "f.csv")).rejects.toBeTruthy();
-    expect(hrefSetter).toHaveBeenCalledWith("/login");
+    expect(hrefSetter).toHaveBeenCalledWith("/login?next=%2Fdashboard");
+  });
+
+  it("sanitizeNextPath only accepts safe same-origin relative paths (FR-004)", async () => {
+    const { sanitizeNextPath } = await import("../api");
+    expect(sanitizeNextPath("/leads?source=instagram")).toBe("/leads?source=instagram");
+    expect(sanitizeNextPath("//evil.example/phish")).toBeNull();
+    expect(sanitizeNextPath("https://evil.example")).toBeNull();
+    expect(sanitizeNextPath("/login")).toBeNull();
+    expect(sanitizeNextPath("")).toBeNull();
   });
 
   it("formatMoney: NaN coalesces to 0 and formats toman", async () => {
@@ -188,10 +197,34 @@ describe("apiFetch 401 → refresh → retry", () => {
     expect(formatCurrency(1000000, "TOMAN")).toBe("۱,۰۰۰,۰۰۰ تومان");
     expect(formatCurrency(1000000, "IRT")).toBe("۱,۰۰۰,۰۰۰ تومان");
     expect(formatMoney(1000000)).toBe("۱,۰۰۰,۰۰۰ تومان");
+    // T022: Foreign currencies formatted nominally without division by exchange rate
+    expect(formatCurrency(1000, "USD")).toBe("۱,۰۰۰ دلار");
+    expect(formatCurrency(2500, "EUR")).toBe("۲,۵۰۰ یورو");
     expect(formatCurrency(600000, "USD")).toContain("دلار");
     expect(formatCurrency(650000, "EUR")).toContain("یورو");
 
     const jalali = formatJalaliDate(new Date(2026, 2, 21)); // 2026-03-21 -> 1405/01/01
     expect(jalali).toBeTruthy();
+  });
+
+  it("getApiErrorMessage parses array validation errors cleanly (T019)", async () => {
+    const { getApiErrorMessage, ApiError } = await import("../api");
+
+    // FastAPI 422 array of validation errors
+    const arrayError = new ApiError(422, [
+      { loc: ["body", "phone"], msg: "شماره معتبر نیست" },
+      { loc: ["body", "title"], msg: "عنوان الزامی است" },
+    ]);
+
+    const msg = getApiErrorMessage(arrayError);
+    expect(msg).toBe("شماره معتبر نیست، عنوان الزامی است");
+
+    // String array
+    const stringArrayError = { detail: ["خطای اول", "خطای دوم"] };
+    expect(getApiErrorMessage(stringArrayError)).toBe("خطای اول، خطای دوم");
+
+    // Single object with msg
+    const objMsgError = { detail: { msg: "پیام خطای تستی" } };
+    expect(getApiErrorMessage(objMsgError)).toBe("پیام خطای تستی");
   });
 });

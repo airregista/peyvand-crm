@@ -2,14 +2,16 @@
 
 import React, { useState, useEffect } from "react";
 import { Phone, ArrowRight, ShieldCheck, RefreshCw, AlertTriangle } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { toPersianDigits } from "@/lib/formatters";
 import { normalizePhone, validateIranianPhone, toAsciiDigits } from "@/lib/validations";
 import { OTP_RESEND_DELAY_SECONDS, OTP_CODE_LENGTH } from "@/lib/constants";
 import { PhoneField } from "@/components/shared/phone-field";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { PeyvandLogo } from "@/components/shared/peyvand-logo";
 
 export default function LoginPage() {
@@ -22,6 +24,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingApproval, setPendingApproval] = useState(false);
+  const [pendingMessage, setPendingMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
@@ -62,7 +65,7 @@ export default function LoginPage() {
       setTimer(OTP_RESEND_DELAY_SECONDS);
       setCode("");
     } catch (err: any) {
-      setError(err.detail || "خطا در برقراری ارتباط با سرور. لطفاً مجدداً تلاش کنید.");
+      setError(getApiErrorMessage(err, "خطا در برقراری ارتباط با سرور. لطفاً مجدداً تلاش کنید."));
     } finally {
       setLoading(false);
     }
@@ -97,10 +100,13 @@ export default function LoginPage() {
       // Tokens ride HttpOnly cookies set by the backend — nothing stored client-side
       login(res.user);
     } catch (err: any) {
-      if (err.status === 403) {
+      if (err?.status === 403) {
+        setPendingMessage(
+          getApiErrorMessage(err, "حساب کاربری شما در انتظار تایید مدیر سیستم است.")
+        );
         setPendingApproval(true);
       } else {
-        setError(err.detail || "کد وارد شده نادرست یا منقضی شده است.");
+        setError(getApiErrorMessage(err, "کد وارد شده نادرست یا منقضی شده است."));
       }
     } finally {
       setLoading(false);
@@ -119,7 +125,7 @@ export default function LoginPage() {
       setTimer(OTP_RESEND_DELAY_SECONDS);
       setCode("");
     } catch (err: any) {
-      setError(err.detail || "خطا در ارسال مجدد کد پیامکی.");
+      setError(getApiErrorMessage(err, "خطا در ارسال مجدد کد پیامکی."));
     } finally {
       setLoading(false);
     }
@@ -162,23 +168,28 @@ export default function LoginPage() {
           )}
 
           {pendingApproval ? (
-            <div className="text-center space-y-4 py-4">
-              <div className="mx-auto h-12 w-12 rounded-full bg-warning/10 text-warning flex items-center justify-center">
-                <ShieldCheck className="h-6 w-6" />
-              </div>
-              <div className="space-y-1">
-                <h3 className="text-sm font-bold text-foreground">
-                  درخواست ثبت نام ثبت شد
-                </h3>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  حساب کاربری شما ایجاد گردید و به محض تایید توسط مدیر سیستم،
-                  فعال و قابل استفاده خواهد بود.
-                </p>
-              </div>
+            <div className="space-y-4 py-2">
+              <Alert variant="warning" className="text-start">
+                <ShieldCheck className="h-4 w-4" />
+                <AlertTitle className="text-sm font-bold">
+                  {pendingMessage?.includes("ثبت نام")
+                    ? "درخواست ثبت نام ثبت شد"
+                    : "حساب در انتظار تایید مدیر"}
+                </AlertTitle>
+                <AlertDescription
+                  role="status"
+                  className="text-xs text-muted-foreground leading-relaxed"
+                >
+                  {pendingMessage ||
+                    "حساب کاربری شما در انتظار تایید مدیر سیستم است."}
+                </AlertDescription>
+              </Alert>
               <Button
                 type="button"
                 onClick={() => {
                   setPendingApproval(false);
+                  setPendingMessage(null);
+                  setError(null);
                   setStep("phone");
                 }}
                 className="w-full min-h-[44px] rounded-full"
@@ -188,7 +199,7 @@ export default function LoginPage() {
             </div>
           ) : step === "phone" ? (
             <form onSubmit={handleRequestOtp} noValidate className="space-y-4">
-              <div className="space-y-1 text-right">
+              <div className="space-y-1 text-start">
                 <PhoneField
                   value={phone}
                   onChange={(val) => {
@@ -205,10 +216,10 @@ export default function LoginPage() {
                 </p>
               </div>
 
-              <div className="space-y-1.5 text-right">
-                <label className="text-xs font-bold text-foreground block">
+              <div className="space-y-1.5 text-start">
+                <Label className="text-xs font-bold text-foreground block">
                   نام و نام خانوادگی (اختیاری برای اولین ورود)
-                </label>
+                </Label>
                 <Input
                   type="text"
                   value={fullName}
@@ -240,7 +251,11 @@ export default function LoginPage() {
                 <Button
                   type="button"
                   variant="link"
-                  onClick={() => setStep("phone")}
+                  onClick={() => {
+                    setError(null);
+                    setCode("");
+                    setStep("phone");
+                  }}
                   className="h-auto p-0 inline-flex items-center gap-1 text-primary hover:underline font-bold text-xs"
                 >
                   <span>ویرایش شماره</span>
@@ -249,9 +264,9 @@ export default function LoginPage() {
               </div>
 
               <div className="space-y-2 text-center">
-                <label className="text-xs font-bold text-foreground block">
+                <Label className="text-xs font-bold text-foreground block">
                   کد {toPersianDigits(OTP_CODE_LENGTH)} رقمی تایید را وارد کنید
-                </label>
+                </Label>
                 <Input
                   type="text"
                   dir="ltr"

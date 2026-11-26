@@ -128,4 +128,42 @@ describe("ReportingPage (T073-T077)", () => {
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(screen.getByText("دسترسی محدود شده است")).toBeTruthy();
   });
+
+  it("renders live stream badge + toggle switch and pauses/resumes stream (FR-048)", async () => {
+    class MockEventSource {
+      onopen: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onmessage: ((ev: MessageEvent) => void) | null = null;
+      constructor() {
+        setTimeout(() => this.onopen?.(), 0);
+      }
+      addEventListener() {}
+      close() {}
+    }
+    vi.stubGlobal("EventSource", MockEventSource as any);
+
+    mockApiFetch.mockImplementation((url: string) => {
+      if (url.includes("/reporting/kpi")) return Promise.resolve(mockKpiData);
+      if (url.includes("/reporting/agent-performance")) return Promise.resolve(mockLeaderboard);
+      return Promise.resolve({});
+    });
+
+    renderWithClient(<ReportingPage />);
+
+    const streamSwitch = screen.getByRole("switch", { name: "کنترل استریم زنده گزارش" });
+    expect(streamSwitch).toBeTruthy();
+    expect(await screen.findByText("به‌روزرسانی زنده فعال")).toBeTruthy();
+
+    fireEvent.click(streamSwitch);
+    expect(await screen.findByText("به‌روزرسانی زنده متوقف")).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
+  it("renders uniform Print buttons on visible ChartCards (FR-024)", () => {
+    mockApiFetch.mockResolvedValue({});
+    renderWithClient(<ReportingPage />);
+
+    const printButtons = screen.getAllByRole("button", { name: "چاپ نمودار" });
+    expect(printButtons.length).toBeGreaterThanOrEqual(3);
+  });
 });

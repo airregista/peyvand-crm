@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -61,6 +61,8 @@ const navItems: NavItem[] = [
   { href: "/admin/settings", label: "تنظیمات سامانه", icon: Settings, roles: ["admin"] },
 ];
 
+const THEME_STORAGE_KEY = "peyvand_theme";
+
 export function Shell({
   children,
   user = null,
@@ -71,6 +73,17 @@ export function Shell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
 
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      const dark = saved === "dark";
+      setIsDark(dark);
+      document.documentElement.classList.toggle("dark", dark);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
   const visibleNavItems = navItems.filter((item) => {
     if (!item.roles) return true;
     if (!user?.role) return false;
@@ -78,11 +91,13 @@ export function Shell({
   });
 
   const toggleDarkMode = () => {
-    setIsDark(!isDark);
-    if (!isDark) {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
+    const next = !isDark;
+    setIsDark(next);
+    document.documentElement.classList.toggle("dark", next);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, next ? "dark" : "light");
+    } catch {
+      // ignore storage errors
     }
   };
 
@@ -150,7 +165,7 @@ export function Shell({
                 <div className="h-9 w-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-black">
                   {user.fullName?.slice(0, 1) || "ک"}
                 </div>
-                <div className="text-right">
+                <div className="text-start">
                   <p className="text-xs font-bold text-foreground leading-tight">{user.fullName || "کاربر"}</p>
                   <p className="text-[10px] text-muted-foreground">{roleLabelMap[user.role || ""] || user.role}</p>
                 </div>
@@ -242,6 +257,33 @@ export function Shell({
           </div>
 
           <div className="pt-4 border-t border-border space-y-3">
+            <div className="flex flex-col gap-2">
+              {onOpenAiAssistant && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenAiAssistant();
+                  }}
+                  className="w-full min-h-[44px] flex items-center justify-start gap-2 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-accent/20 to-accent/10 border border-accent/40 text-foreground hover:bg-accent/30 text-xs font-bold"
+                >
+                  <Sparkles className="h-4 w-4 text-accent-foreground" />
+                  <span>دستیار هوش مصنوعی</span>
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={toggleDarkMode}
+                aria-label="تغییر پوسته"
+                className="w-full min-h-[44px] flex items-center justify-start gap-2 px-3.5 py-2 rounded-2xl text-xs font-bold"
+              >
+                {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                <span>{isDark ? "پوسته روشن" : "پوسته تیره"}</span>
+              </Button>
+            </div>
+
             {user ? (
               <div className="p-3 rounded-2xl bg-muted/40 border border-border flex items-center justify-between">
                 <div>
@@ -307,7 +349,7 @@ export function Shell({
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 overflow-y-auto p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8">
           <div className="mx-auto max-w-7xl">{children}</div>
         </main>
       </div>

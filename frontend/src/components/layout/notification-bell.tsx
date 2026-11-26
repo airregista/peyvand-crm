@@ -52,7 +52,7 @@ export function NotificationBell() {
         >
           <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 h-5 min-w-[20px] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-black flex items-center justify-center animate-pulse shadow-sm">
+            <span className="absolute -top-1 -end-1 h-5 min-w-[20px] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-black flex items-center justify-center animate-pulse shadow-sm">
               {toPersianDigits(unreadCount)}
             </span>
           )}
@@ -61,7 +61,7 @@ export function NotificationBell() {
 
       <PopoverContent
         align="end"
-        className="w-80 sm:w-96 rounded-3xl border border-border bg-card shadow-2xl p-4 space-y-3 font-vazirmatn text-right"
+        className="w-80 sm:w-96 rounded-3xl border border-border bg-card shadow-2xl p-4 space-y-3 font-vazirmatn text-start"
       >
         <div className="flex items-center justify-between pb-2 border-b border-border/60">
           <div className="flex items-center gap-2">
@@ -83,7 +83,7 @@ export function NotificationBell() {
           </Button>
         </div>
 
-        <div className="max-h-80 overflow-y-auto space-y-2.5">
+        <div className="max-h-80 overflow-y-auto overscroll-contain space-y-2.5">
           {unreadCount === 0 ? (
             <div className="text-center py-8 text-xs text-muted-foreground">
               هیچ اعلان یا وظیفه سررسید نشده‌ای ندارید.

@@ -4,9 +4,13 @@ import React from "react";
 import LoginPage from "../page";
 
 const mockApiFetch = vi.fn();
-vi.mock("@/lib/api", () => ({
-  apiFetch: (...args: any[]) => mockApiFetch(...args),
-}));
+vi.mock("@/lib/api", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
+  return {
+    ...actual,
+    apiFetch: (...args: any[]) => mockApiFetch(...args),
+  };
+});
 
 const mockLogin = vi.fn();
 vi.mock("@/lib/auth-context", () => ({
@@ -89,5 +93,47 @@ describe("LoginPage US6 Remediation (T080)", () => {
     const alertEl = await screen.findByRole("alert");
     expect(alertEl.textContent).toContain("لطفاً کد تایید ۵ رقمی را وارد فرمایید.");
     expect(alertEl.getAttribute("aria-live")).toBe("assertive");
+  });
+
+  it("clears OTP error when clicking ویرایش شماره (FR-012)", async () => {
+    mockApiFetch.mockResolvedValueOnce({ success: true });
+
+    render(<LoginPage />);
+
+    fireEvent.change(screen.getByPlaceholderText("۰۹۱۲۳۴۵۶۷۸۹"), {
+      target: { value: "09123456789" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "دریافت کد تایید یکبار مصرف" }));
+
+    await screen.findByPlaceholderText("۱۲۳۴۵");
+    fireEvent.click(screen.getByRole("button", { name: "تایید و ورود به سامانه" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /ویرایش شماره/i }));
+    await screen.findByPlaceholderText("۰۹۱۲۳۴۵۶۷۸۹");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("surfaces exact server pending message on 403 for pending accounts (FR-013)", async () => {
+    mockApiFetch
+      .mockResolvedValueOnce({ success: true })
+      .mockRejectedValueOnce({
+        status: 403,
+        detail: "حساب کاربری شما در انتظار تایید مدیر سیستم است.",
+      });
+
+    render(<LoginPage />);
+
+    fireEvent.change(screen.getByPlaceholderText("۰۹۱۲۳۴۵۶۷۸۹"), {
+      target: { value: "09123456789" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "دریافت کد تایید یکبار مصرف" }));
+
+    const otpInput = await screen.findByPlaceholderText("۱۲۳۴۵");
+    fireEvent.change(otpInput, { target: { value: "12345" } });
+    fireEvent.click(screen.getByRole("button", { name: "تایید و ورود به سامانه" }));
+
+    expect(await screen.findByText("حساب در انتظار تایید مدیر")).toBeTruthy();
+    expect(screen.getByText("حساب کاربری شما در انتظار تایید مدیر سیستم است.")).toBeTruthy();
   });
 });

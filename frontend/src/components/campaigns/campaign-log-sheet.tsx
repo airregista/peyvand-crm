@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, AlertTriangle, FileText, Filter } from "lucide-react";
+import { CheckCircle2, AlertTriangle, FileText } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { CAMPAIGN_LOGS_PAGE_SIZE } from "@/lib/constants";
 import { toPersianDigits, formatJalaliDate } from "@/lib/formatters";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { PaginationFooter } from "@/components/shared/pagination-footer";
 import {
   Sheet,
   SheetContent,
@@ -38,6 +38,11 @@ export function CampaignLogSheet({
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
 
+  useEffect(() => {
+    setPage(1);
+    setStatusFilter("all");
+  }, [campaign?.id, open]);
+
   const { data: logsData, isLoading } = useQuery({
     queryKey: ["campaign-logs", campaign?.id, statusFilter, page],
     queryFn: () => {
@@ -51,15 +56,18 @@ export function CampaignLogSheet({
 
   const logs = logsData?.items ?? [];
   const totalLogs = logsData?.total ?? 0;
+  const totalPages =
+    logsData?.total_pages ??
+    Math.max(1, Math.ceil(totalLogs / CAMPAIGN_LOGS_PAGE_SIZE));
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full max-w-2xl p-0 flex flex-col h-full bg-card border-s border-border shadow-2xl font-vazirmatn text-right"
+        className="w-full max-w-2xl p-0 flex flex-col h-full bg-card border-s border-border shadow-2xl font-vazirmatn text-start"
       >
         {/* Header */}
-        <SheetHeader className="p-6 pe-12 border-b border-border flex flex-row items-center justify-between space-y-0 text-right">
+        <SheetHeader className="p-6 pe-12 border-b border-border flex flex-row items-center justify-between space-y-0 text-start">
           <div>
             <div className="flex items-center gap-2">
               <FileText className="h-5 w-5 text-primary" />
@@ -122,7 +130,7 @@ export function CampaignLogSheet({
                   return (
                     <TableRow key={log.id || idx}>
                       <TableCell className="text-center text-xs text-muted-foreground">
-                        {toPersianDigits(idx + 1)}
+                        {toPersianDigits((page - 1) * CAMPAIGN_LOGS_PAGE_SIZE + idx + 1)}
                       </TableCell>
                       <TableCell className="font-bold text-xs" dir="ltr">
                         {toPersianDigits(log.recipient)}
@@ -153,6 +161,18 @@ export function CampaignLogSheet({
             </Table>
           )}
         </div>
+
+        {totalPages > 1 && (
+          <div className="px-4 pb-4 border-t border-border/60 bg-card">
+            <PaginationFooter
+              page={page}
+              totalPages={totalPages}
+              total={totalLogs}
+              onPageChange={setPage}
+              itemLabel="رکورد"
+            />
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   );

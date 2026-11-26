@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { toPersianDigits } from "@/lib/formatters";
 import { apiFetch, downloadBlob } from "@/lib/api";
 import { useToast } from "@/lib/use-toast";
@@ -91,7 +92,7 @@ export function CsvImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-md font-vazirmatn text-right" dir="rtl">
+      <DialogContent className="max-w-md font-vazirmatn text-start" dir="rtl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-black text-foreground">
             <FileSpreadsheet className="h-5 w-5 text-accent-foreground" />
@@ -127,9 +128,9 @@ export function CsvImportDialog({
 
           {/* Step 2: Upload File (T083) */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-foreground block">
+            <Label className="text-xs font-bold text-foreground block">
               ۲. انتخاب فایل CSV برای بارگذاری:
-            </label>
+            </Label>
             <div className="flex items-center gap-3 p-3 rounded-2xl border border-dashed border-border bg-muted/20 hover:border-primary/50 transition-colors">
               <Button
                 type="button"

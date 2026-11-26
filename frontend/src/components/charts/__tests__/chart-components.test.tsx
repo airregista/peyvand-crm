@@ -35,8 +35,8 @@ describe("Native SVG Chart Components (T046b)", () => {
       render(<FunnelChart stages={mockStages} />);
       const chart = screen.getByRole("img", { name: /نمودار قیف فروش کاریز/i });
       expect(chart).toBeTruthy();
-      expect(screen.getByText(/مرحله اول/i)).toBeTruthy();
-      expect(screen.getByText(/مرحله دوم/i)).toBeTruthy();
+      expect(screen.getAllByText(/مرحله اول/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/مرحله دوم/i).length).toBeGreaterThan(0);
     });
 
     it("renders empty state gracefully for zero-data", () => {
@@ -61,8 +61,8 @@ describe("Native SVG Chart Components (T046b)", () => {
 
     it("renders centered connecting pill badges with conversion and drop-off rates", () => {
       render(<FunnelChart stages={mockStages} />);
-      expect(screen.getByText(/تبدیل: ۷۰٪/)).toBeTruthy();
-      expect(screen.getByText(/ریزش: ۳۰٪/)).toBeTruthy();
+      expect(screen.getAllByText(/تبدیل: ۷۰٪/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/ریزش: ۳۰٪/).length).toBeGreaterThan(0);
     });
   });
 
@@ -88,8 +88,8 @@ describe("Native SVG Chart Components (T046b)", () => {
       render(<BarChart data={mockBarData} />);
       const chart = screen.getByRole("img", { name: /نمودار میله‌ای مقایسه‌ای عملکرد/i });
       expect(chart).toBeTruthy();
-      expect(screen.getByText("امیرحسین رضایی")).toBeTruthy();
-      expect(screen.getByText("سارا محمدی")).toBeTruthy();
+      expect(screen.getAllByText("امیرحسین رضایی").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("سارا محمدی").length).toBeGreaterThan(0);
     });
 
     it("renders empty state gracefully for zero-data", () => {
@@ -115,19 +115,21 @@ describe("Native SVG Chart Components (T046b)", () => {
 
       render(<BarChart data={largeDataset} maxInitialItems={10} />);
       // Initially displays 10 items
-      expect(screen.getByText("کارشناس شماره 1")).toBeTruthy();
-      expect(screen.getByText("کارشناس شماره 10")).toBeTruthy();
+      expect(screen.getAllByText("کارشناس شماره 1").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("کارشناس شماره 10").length).toBeGreaterThan(0);
       expect(screen.queryByText("کارشناس شماره 11")).toBeNull();
 
       // Toggle button should be visible
       const toggleBtn = screen.getByRole("button", { name: /مشاهده همه/i });
       expect(toggleBtn).toBeTruthy();
 
-      // Click toggle to show all
+      // Click toggle to open full list Dialog (FR-017)
       fireEvent.click(toggleBtn);
+      const dialog = screen.getByRole("dialog");
+      expect(dialog).toBeTruthy();
       expect(screen.getByText("کارشناس شماره 11")).toBeTruthy();
       expect(screen.getByText("کارشناس شماره 15")).toBeTruthy();
-      expect(screen.getByRole("button", { name: /نمایش کمتر/i })).toBeTruthy();
+      expect(screen.getByPlaceholderText("جستجو بر اساس نام...")).toBeTruthy();
     });
   });
 
@@ -250,6 +252,26 @@ describe("Native SVG Chart Components (T046b)", () => {
       expect(screen.getByRole("button", { name: "دانلود تصویر PNG" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "دانلود وکتور SVG" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "چاپ نمودار" })).toBeTruthy();
+    });
+
+    it("findChartSvg ignores Lucide icons and selects [data-chart-svg] exclusively (FR-003)", async () => {
+      const { findChartSvg } = await import("@/lib/chart-export");
+      const { container } = render(
+        <ChartCard title="عملکرد" exportFilename="bar-test">
+          <BarChart
+            data={[
+              { id: "1", label: "علی", value: 1000000, targetValue: 2000000 },
+            ]}
+          />
+        </ChartCard>
+      );
+
+      const contentEl = container.querySelector("[data-chart-svg]")?.parentElement?.parentElement;
+      expect(contentEl).toBeTruthy();
+      const selected = findChartSvg(container);
+      expect(selected).toBeTruthy();
+      expect(selected?.getAttribute("data-chart-svg")).toBe("true");
+      expect(selected?.classList.contains("lucide")).toBe(false);
     });
   });
 

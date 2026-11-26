@@ -31,11 +31,11 @@ export function PipelineMetricWidget({ data, onViewPipeline }: PipelineMetricPro
   };
 
   return (
-    <Card className="w-full font-vazirmatn text-right border-border bg-card shadow-sm" dir="rtl">
+    <Card className="w-full font-vazirmatn text-start border-border bg-card shadow-sm" dir="rtl">
       <CardHeader className="p-3.5 pb-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-            <TrendingUp className="h-4 w-4 text-emerald-500" />
+            <TrendingUp className="h-4 w-4 text-success" />
             <span>شاخص‌های زنده مالی و پایپ‌لاین فروش</span>
           </div>
           <Button
@@ -54,7 +54,7 @@ export function PipelineMetricWidget({ data, onViewPipeline }: PipelineMetricPro
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div
             onClick={handleOpenPipeline}
-            className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 cursor-pointer hover:bg-emerald-500/15 transition-colors"
+            className="p-2.5 rounded-xl bg-success/10 border border-success/20 cursor-pointer hover:bg-success/15 transition-colors"
           >
             <span className="text-[10px] text-muted-foreground block">
               فروش محقق شده
@@ -94,7 +94,7 @@ export function DealPipelineCard({ data, onViewDeal, onUpdateDealStage }: DealPi
   const totalVal = data?.total_stage_value || 0;
 
   return (
-    <Card className="w-full font-vazirmatn text-right border-border bg-card shadow-sm" dir="rtl">
+    <Card className="w-full font-vazirmatn text-start border-border bg-card shadow-sm" dir="rtl">
       <CardHeader className="p-3.5 pb-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">

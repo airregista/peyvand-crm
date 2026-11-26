@@ -5,6 +5,7 @@ import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-reac
 import { cn } from "@/lib/utils";
 import { jalaliDayInfo, toPersianDigits } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 export interface ShamsiDatePickerProps {
@@ -16,6 +17,53 @@ export interface ShamsiDatePickerProps {
 }
 
 const WEEK_DAYS = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
+
+/**
+ * Steps a Date by exactly 1 Jalali month (direction: 1 for next, -1 for prev),
+ * clamping the day to the maximum valid days of the target Jalali month (T021).
+ */
+export function stepJalaliMonth(d: Date, direction: 1 | -1): Date {
+  const current = new Date(d);
+  current.setHours(12, 0, 0, 0);
+  const info = jalaliDayInfo(current);
+
+  // 1. Walk back to the 1st day of the current Jalali month
+  const first = new Date(current);
+  first.setDate(first.getDate() - (info.day - 1));
+  while (jalaliDayInfo(first).day !== 1 || jalaliDayInfo(first).month !== info.month) {
+    first.setDate(first.getDate() - 1);
+  }
+
+  // 2. Jump into the target month
+  const targetCandidate = new Date(first);
+  if (direction > 0) {
+    targetCandidate.setDate(targetCandidate.getDate() + 32);
+  } else {
+    targetCandidate.setDate(targetCandidate.getDate() - 1);
+  }
+
+  // 3. Find the 1st day of the target month
+  const targetInfo = jalaliDayInfo(targetCandidate);
+  const targetFirst = new Date(targetCandidate);
+  targetFirst.setDate(targetFirst.getDate() - (targetInfo.day - 1));
+  while (jalaliDayInfo(targetFirst).day !== 1 || jalaliDayInfo(targetFirst).month !== targetInfo.month) {
+    targetFirst.setDate(targetFirst.getDate() - 1);
+  }
+
+  // 4. Find the last day of the target month to determine max days
+  const targetLast = new Date(targetFirst);
+  targetLast.setDate(targetLast.getDate() + 32);
+  while (jalaliDayInfo(targetLast).month !== targetInfo.month) {
+    targetLast.setDate(targetLast.getDate() - 1);
+  }
+  const maxDays = jalaliDayInfo(targetLast).day;
+
+  // 5. Clamp current day to target month's maximum days
+  const clampedDay = Math.min(info.day, maxDays);
+  const result = new Date(targetFirst);
+  result.setDate(targetFirst.getDate() + (clampedDay - 1));
+  return result;
+}
 
 export function ShamsiDatePicker({
   value,
@@ -81,16 +129,12 @@ export function ShamsiDatePicker({
 
   const handlePrevMonth = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const prev = new Date(viewDate);
-    prev.setDate(prev.getDate() - 30);
-    setViewDate(prev);
+    setViewDate((prev) => stepJalaliMonth(prev, -1));
   };
 
   const handleNextMonth = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const next = new Date(viewDate);
-    next.setDate(next.getDate() + 30);
-    setViewDate(next);
+    setViewDate((prev) => stepJalaliMonth(prev, 1));
   };
 
   const handleSelectDay = (dayDate: Date) => {
@@ -110,9 +154,9 @@ export function ShamsiDatePicker({
   return (
     <div className={cn("relative w-full space-y-1 font-vazirmatn", className)}>
       {label && (
-        <label className="text-xs font-bold text-foreground block">
+        <Label className="text-xs font-bold text-foreground block">
           {label}
-        </label>
+        </Label>
       )}
 
       <Popover open={isOpen} onOpenChange={setIsOpen}>

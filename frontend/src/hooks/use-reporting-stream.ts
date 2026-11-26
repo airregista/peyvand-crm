@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
+import { tryRefreshSession } from "@/lib/api";
 import { API_BASE_URL } from "@/lib/constants";
+
+export type ReportingStreamStatus = "connected" | "connecting" | "paused" | "error";
 
 interface ReportingEventData {
   type: string;
@@ -14,23 +17,35 @@ interface ReportingEventData {
 /**
  * Hook to subscribe to SSE reporting stream (/api/v1/reporting/stream)
  * and selectively invalidate TanStack Query caches on coarse signal updates.
- * Handles graceful reconnection and fallback when backend stream is unreachable.
+ * Exposes live stream status and pause/resume controls (FR-048).
  */
 export function useReportingStream() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const [enabled, setEnabled] = useState(true);
+  const [status, setStatus] = useState<ReportingStreamStatus>("connecting");
   const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
+
+  const toggle = useCallback(() => {
+    setEnabled((prev) => !prev);
+  }, []);
 
   useEffect(() => {
     // Only subscribe in browser environment and when authenticated
     if (typeof window === "undefined" || !user) return;
+    if (!enabled) {
+      setStatus("paused");
+      return;
+    }
 
+    setStatus("connecting");
     let retryDelay = 3000;
     let isCancelled = false;
 
     function connect() {
       if (isCancelled) return;
+      setStatus("connecting");
 
       try {
         const streamUrl = `${API_BASE_URL}/reporting/stream`;
@@ -39,6 +54,7 @@ export function useReportingStream() {
 
         es.onopen = () => {
           retryDelay = 3000;
+          if (!isCancelled) setStatus("connected");
         };
 
         const handleUpdate = (event: MessageEvent) => {
@@ -90,9 +106,12 @@ export function useReportingStream() {
         es.onerror = () => {
           es.close();
           eventSourceRef.current = null;
-          // Reconnect with exponential backoff up to 30s
           if (!isCancelled) {
-            retryTimeoutRef.current = setTimeout(() => {
+            setStatus("error");
+            // Reconnect with exponential backoff up to 30s; refresh session cookie first
+            retryTimeoutRef.current = setTimeout(async () => {
+              if (isCancelled) return;
+              await tryRefreshSession();
               retryDelay = Math.min(retryDelay * 1.5, 30000);
               connect();
             }, retryDelay);
@@ -101,6 +120,7 @@ export function useReportingStream() {
       } catch {
         // Fallback gracefully without throwing
         if (!isCancelled) {
+          setStatus("error");
           retryTimeoutRef.current = setTimeout(() => {
             connect();
           }, retryDelay);
@@ -120,5 +140,7 @@ export function useReportingStream() {
         eventSourceRef.current = null;
       }
     };
-  }, [queryClient, user]);
+  }, [queryClient, user, enabled]);
+
+  return { status, enabled, setEnabled, toggle };
 }

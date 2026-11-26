@@ -2,18 +2,40 @@
 
 import { API_BASE_URL } from "@/lib/constants";
 
+function extractDetailText(detail: unknown): string | null {
+  if (typeof detail === "string") {
+    return detail.trim() ? detail : null;
+  }
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((item) => {
+        if (typeof item === "string") return item.trim();
+        if (typeof item === "object" && item !== null) {
+          const obj = item as { msg?: unknown; message?: unknown };
+          if (typeof obj.msg === "string" && obj.msg.trim()) return obj.msg;
+          if (typeof obj.message === "string" && obj.message.trim()) return obj.message;
+        }
+        return String(item);
+      })
+      .filter(Boolean);
+    return messages.length > 0 ? messages.join("، ") : null;
+  }
+  if (detail && typeof detail === "object") {
+    const obj = detail as { msg?: unknown; message?: unknown; detail?: unknown };
+    if (typeof obj.msg === "string" && obj.msg.trim()) return obj.msg;
+    if (typeof obj.message === "string" && obj.message.trim()) return obj.message;
+    if (obj.detail !== undefined) return extractDetailText(obj.detail);
+  }
+  return null;
+}
+
 export class ApiError<T = any> extends Error {
   detail: string | T;
   status: number;
   isConflict: boolean;
 
   constructor(status: number, detail: string | T) {
-    const msg =
-      typeof detail === "string"
-        ? detail
-        : detail && typeof detail === "object" && "message" in detail
-        ? String((detail as any).message)
-        : `خطای سرور (${status})`;
+    const msg = extractDetailText(detail) ?? `خطای سرور (${status})`;
     super(msg);
     this.name = status === 409 ? "ConflictError" : "ApiError";
     this.status = status;
@@ -83,21 +105,20 @@ export function getApiErrorMessage(
   err: unknown,
   fallback = "خطایی در برقراری ارتباط با سرور رخ داده است."
 ): string {
+  if (typeof err === "string" && err.trim()) {
+    return err;
+  }
   if (typeof err === "object" && err !== null) {
     if ("detail" in err) {
-      const detail = (err as { detail: unknown }).detail;
-      if (typeof detail === "string" && detail.trim()) return detail;
-      if (typeof detail === "object" && detail !== null) {
-        if ("message" in detail && typeof (detail as any).message === "string") {
-          return (detail as any).message;
-        }
-      }
+      const extracted = extractDetailText((err as { detail: unknown }).detail);
+      if (extracted) return extracted;
     }
     if ("message" in err && typeof (err as { message: unknown }).message === "string") {
-      return (err as { message: string }).message;
+      const msg = (err as { message: string }).message;
+      if (msg.trim()) return msg;
     }
   }
-  if (err instanceof Error) return err.message;
+  if (err instanceof Error && err.message.trim()) return err.message;
   return fallback;
 }
 
@@ -118,9 +139,42 @@ async function doRefreshToken(): Promise<boolean> {
   }
 }
 
+export function tryRefreshSession(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = doRefreshToken().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
+/**
+ * Validates that a post-login redirect target is a relative same-origin path.
+ */
+export function sanitizeNextPath(next: string | null | undefined): string | null {
+  if (!next || typeof next !== "string") return null;
+  const trimmed = next.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed, "http://localhost");
+    if (parsed.origin !== "http://localhost" || parsed.pathname === "/login") {
+      return null;
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
+}
+
 function redirectToLogin(): void {
   if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
-    window.location.href = "/login";
+    const current = `${window.location.pathname}${window.location.search || ""}`;
+    const safeNext = sanitizeNextPath(current);
+    window.location.href = safeNext
+      ? `/login?next=${encodeURIComponent(safeNext)}`
+      : "/login";
   }
 }
 
@@ -151,14 +205,12 @@ export async function apiFetch<T>(
   });
 
   // Handle 401 with automatic cookie refresh
-  if (response.status === 401 && !endpoint.includes("/auth/refresh")) {
-    if (!refreshPromise) {
-      refreshPromise = doRefreshToken().finally(() => {
-        refreshPromise = null;
-      });
-    }
-
-    const refreshed = await refreshPromise;
+  if (
+    response.status === 401 &&
+    !endpoint.includes("/auth/refresh") &&
+    !endpoint.includes("/auth/otp/")
+  ) {
+    const refreshed = await tryRefreshSession();
     if (refreshed) {
       response = await fetch(url, {
         ...options,
@@ -195,19 +247,18 @@ export async function apiFetch<T>(
 }
 
 export async function downloadBlob(endpoint: string, filename: string): Promise<void> {
-  let response = await fetch(`${API_BASE_URL}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`, {
+  const url = endpoint.startsWith("http")
+    ? endpoint
+    : `${API_BASE_URL}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
+
+  let response = await fetch(url, {
     credentials: "include",
   });
 
   if (response.status === 401) {
-    if (!refreshPromise) {
-      refreshPromise = doRefreshToken().finally(() => {
-        refreshPromise = null;
-      });
-    }
-    const refreshed = await refreshPromise;
+    const refreshed = await tryRefreshSession();
     if (refreshed) {
-      response = await fetch(`${API_BASE_URL}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`, {
+      response = await fetch(url, {
         credentials: "include",
       });
     } else {
@@ -216,16 +267,25 @@ export async function downloadBlob(endpoint: string, filename: string): Promise<
     }
   }
 
-  if (!response.ok) throw new Error("خطا در دریافت خروجی اکسل.");
+  if (!response.ok) {
+    let errorDetail: unknown = "خطا در دریافت خروجی اکسل.";
+    try {
+      const errJson = await response.json();
+      errorDetail = errJson.detail ?? errJson.message ?? errorDetail;
+    } catch {
+      // not JSON
+    }
+    throw new ApiError(response.status, errorDetail);
+  }
   const blob = await response.blob();
-  const url = window.URL.createObjectURL(blob);
+  const objectUrl = window.URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url;
+  a.href = objectUrl;
   a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  window.URL.revokeObjectURL(url);
+  window.URL.revokeObjectURL(objectUrl);
 }
 
 export async function logout(): Promise<void> {

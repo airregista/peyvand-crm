@@ -13,14 +13,57 @@ function triggerDownload(url: string, filename: string): void {
 }
 
 /**
- * Prepares an SVG element for export by embedding fonts and ensuring xmlns.
+ * Locates the actual chart SVG inside a ChartCard container,
+ * strictly excluding small UI/Lucide icons.
+ */
+export function findChartSvg(container: HTMLElement | null): SVGSVGElement | null {
+  if (!container) return null;
+  return (
+    container.querySelector<SVGSVGElement>("svg[data-chart-svg]") ??
+    container.querySelector<SVGSVGElement>("svg.recharts-surface")
+  );
+}
+
+const EXPORT_CSS_VARS = [
+  "--background",
+  "--foreground",
+  "--card",
+  "--muted",
+  "--muted-foreground",
+  "--primary",
+  "--accent",
+  "--info",
+  "--success",
+  "--warning",
+  "--destructive",
+  "--border",
+] as const;
+
+function buildThemeCssVarsBlock(): string {
+  if (typeof window === "undefined" || typeof getComputedStyle !== "function") {
+    return "";
+  }
+  const rootStyle = getComputedStyle(document.documentElement);
+  const declarations = EXPORT_CSS_VARS.map((name) => {
+    const val = rootStyle.getPropertyValue(name).trim();
+    return val ? `${name}: ${val};` : "";
+  }).filter(Boolean);
+  return declarations.length > 0 ? `:root { ${declarations.join(" ")} }` : "";
+}
+
+/**
+ * Prepares an SVG element for export by embedding fonts, theme CSS vars, and ensuring xmlns.
  */
 function prepareSvgString(svgElement: SVGSVGElement): { svgString: string; width: number; height: number } {
   const clone = svgElement.cloneNode(true) as SVGSVGElement;
+  clone.classList.remove("sr-only", "hidden");
+  clone.removeAttribute("aria-hidden");
 
   const rect = svgElement.getBoundingClientRect();
-  const width = rect.width || parseFloat(svgElement.getAttribute("width") || "600") || 600;
-  const height = rect.height || parseFloat(svgElement.getAttribute("height") || "400") || 400;
+  const attrWidth = parseFloat(svgElement.getAttribute("width") || "0");
+  const attrHeight = parseFloat(svgElement.getAttribute("height") || "0");
+  const width = rect.width > 10 ? rect.width : attrWidth || 640;
+  const height = rect.height > 10 ? rect.height : attrHeight || 400;
 
   clone.setAttribute("version", "1.1");
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
@@ -28,10 +71,10 @@ function prepareSvgString(svgElement: SVGSVGElement): { svgString: string; width
   clone.setAttribute("width", `${width}`);
   clone.setAttribute("height", `${height}`);
 
-  // Inline Vazirmatn font definition so the downloaded SVG renders with Persian typography anywhere
+  // Inline Vazirmatn font and resolved CSS variables so the downloaded SVG renders accurately anywhere
   const styleEl = document.createElement("style");
   styleEl.textContent = `
-    @import url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css');
+    ${buildThemeCssVarsBlock()}
     text {
       font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
       direction: rtl;

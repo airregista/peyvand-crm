@@ -20,7 +20,7 @@ import {
   Layers,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getApiErrorMessage } from "@/lib/api";
 import { toPersianDigits } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -92,7 +92,7 @@ export default function AutomationsPage() {
     } catch (err: any) {
       toast({
         title: "خطا در تغییر وضعیت قانون",
-        description: err.detail || "مشکلی پیش آمد",
+        description: getApiErrorMessage(err, "مشکلی پیش آمد"),
         variant: "destructive",
       });
     }
@@ -114,7 +114,7 @@ export default function AutomationsPage() {
     } catch (err: any) {
       toast({
         title: "خطا در حذف قانون",
-        description: err.detail || "مشکلی در حذف رخ داد",
+        description: getApiErrorMessage(err, "مشکلی در حذف رخ داد"),
         variant: "destructive",
       });
     }
@@ -326,7 +326,7 @@ export default function AutomationsPage() {
                     onClick={() => handleOpenEdit(rule)}
                     className="h-11 w-11 md:h-8 md:w-8 md:min-h-[36px] md:min-w-[36px] text-muted-foreground hover:text-foreground"
                     title="ویرایش قانون"
-                    aria-label="ویرایش"
+                    aria-label={`ویرایش قانون ${rule.name}`}
                   >
                     <Edit className="h-3.5 w-3.5" />
                   </Button>
@@ -336,7 +336,7 @@ export default function AutomationsPage() {
                     onClick={() => handleOpenDuplicate(rule)}
                     className="h-11 w-11 md:h-8 md:w-8 md:min-h-[36px] md:min-w-[36px] text-muted-foreground hover:text-foreground"
                     title="کپی / تکثیر قانون"
-                    aria-label="تکثیر"
+                    aria-label={`تکثیر قانون ${rule.name}`}
                   >
                     <Copy className="h-3.5 w-3.5" />
                   </Button>
@@ -348,7 +348,7 @@ export default function AutomationsPage() {
                     }}
                     className="h-11 w-11 md:h-8 md:w-8 md:min-h-[36px] md:min-w-[36px] text-destructive hover:bg-destructive/10"
                     title="حذف قانون"
-                    aria-label="حذف"
+                    aria-label={`حذف قانون ${rule.name}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>

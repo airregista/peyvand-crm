@@ -64,6 +64,7 @@ export interface LeadResponse {
   notes: string | null;
   custom_fields: Record<string, unknown>;
   assigned_to_id: string | null;
+  assigned_to_name?: string | null;
   converted_customer_id: string | null;
   lost_reason: string | null;
   assigned_to?: { full_name: string } | null;

@@ -8,6 +8,7 @@ import { useToast } from "@/lib/use-toast";
 import { PhoneField } from "@/components/shared/phone-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -154,9 +155,9 @@ export function CompanyDialog({
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">
+            <Label className="text-xs font-bold text-foreground">
               نام شرکت یا سازمان <span className="text-destructive">*</span>
-            </label>
+            </Label>
             <Input
               value={name}
               onChange={(e) => {
@@ -172,7 +173,7 @@ export function CompanyDialog({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">صنعت و حوزه فعالیت</label>
+            <Label className="text-xs font-bold text-foreground">صنعت و حوزه فعالیت</Label>
             <Input
               value={industry}
               onChange={(e) => setIndustry(e.target.value)}
@@ -192,7 +193,7 @@ export function CompanyDialog({
           />
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">وب‌سایت</label>
+            <Label className="text-xs font-bold text-foreground">وب‌سایت</Label>
             <Input
               value={website}
               onChange={(e) => setWebsite(e.target.value)}
@@ -203,7 +204,7 @@ export function CompanyDialog({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-foreground">آدرس دفتر مرکزی</label>
+            <Label className="text-xs font-bold text-foreground">آدرس دفتر مرکزی</Label>
             <Textarea
               value={address}
               onChange={(e) => setAddress(e.target.value)}

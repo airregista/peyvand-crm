@@ -62,7 +62,7 @@ export function TaskListCard({ data, onCompleteTask }: TaskListCardProps) {
 
   if (activities.length === 0) {
     return (
-      <Card className="w-full font-vazirmatn text-right border-border/80 bg-card/60 shadow-sm" dir="rtl">
+      <Card className="w-full font-vazirmatn text-start border-border/80 bg-card/60 shadow-sm" dir="rtl">
         <CardContent className="p-4 flex flex-col items-center justify-center text-center space-y-2">
           <CheckCircle2 className="h-8 w-8 text-muted-foreground/60" />
           <span className="text-xs font-medium text-muted-foreground">
@@ -74,7 +74,7 @@ export function TaskListCard({ data, onCompleteTask }: TaskListCardProps) {
   }
 
   return (
-    <Card className="w-full font-vazirmatn text-right border-border bg-card shadow-sm" dir="rtl">
+    <Card className="w-full font-vazirmatn text-start border-border bg-card shadow-sm" dir="rtl">
       <CardHeader className="p-3.5 pb-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
@@ -118,7 +118,7 @@ export function TaskListCard({ data, onCompleteTask }: TaskListCardProps) {
               </div>
 
               {isDone ? (
-                <Badge variant="outline" className="text-[10px] text-emerald-600 border-emerald-500/40 bg-emerald-500/10 gap-1 shrink-0 py-0.5">
+                <Badge variant="outline" className="text-[10px] text-success border-success/40 bg-success/10 gap-1 shrink-0 py-0.5">
                   <Check className="h-3 w-3" />
                   <span>انجام شد</span>
                 </Badge>
@@ -128,9 +128,9 @@ export function TaskListCard({ data, onCompleteTask }: TaskListCardProps) {
                   variant="outline"
                   disabled={loadingId === task.id}
                   onClick={() => handleComplete(task.id, task.title)}
-                  className="h-7 px-2.5 text-[10px] gap-1 shrink-0 font-medium hover:bg-emerald-500/10 hover:text-emerald-700 hover:border-emerald-500/40"
+                  className="h-7 px-2.5 text-[10px] gap-1 shrink-0 font-medium hover:bg-success/10 hover:text-success hover:border-success/40"
                 >
-                  <Check className="h-3 w-3 text-emerald-600" />
+                  <Check className="h-3 w-3 text-success" />
                   <span>{loadingId === task.id ? "در حال ثبت..." : "تکمیل"}</span>
                 </Button>
               ) : null}
@@ -168,8 +168,8 @@ export function TaskActionCard({ data, onConfirm, onCancel }: TaskActionCardProp
 
   if (confirmed) {
     return (
-      <Card className="w-full font-vazirmatn text-right border-emerald-500/40 bg-emerald-500/10 shadow-sm" dir="rtl">
-        <CardContent className="p-3.5 flex items-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+      <Card className="w-full font-vazirmatn text-start border-success/40 bg-success/10 shadow-sm" dir="rtl">
+        <CardContent className="p-3.5 flex items-center gap-2 text-xs font-bold text-success">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>عملیات «{data.title}» با موفقیت تأیید و در سیستم ثبت شد.</span>
         </CardContent>
@@ -179,7 +179,7 @@ export function TaskActionCard({ data, onConfirm, onCancel }: TaskActionCardProp
 
   if (cancelled) {
     return (
-      <Card className="w-full font-vazirmatn text-right border-muted bg-muted/30 shadow-sm" dir="rtl">
+      <Card className="w-full font-vazirmatn text-start border-muted bg-muted/30 shadow-sm" dir="rtl">
         <CardContent className="p-3.5 flex items-center gap-2 text-xs font-medium text-muted-foreground">
           <X className="h-4 w-4 shrink-0" />
           <span>عملیات توسط کاربر لغو گردید و داده‌ای ذخیره نشد.</span>
@@ -189,14 +189,14 @@ export function TaskActionCard({ data, onConfirm, onCancel }: TaskActionCardProp
   }
 
   return (
-    <Card className="w-full font-vazirmatn text-right border-primary/40 bg-card shadow-sm" dir="rtl">
+    <Card className="w-full font-vazirmatn text-start border-primary/40 bg-card shadow-sm" dir="rtl">
       <CardHeader className="p-3.5 pb-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
             <Sparkles className="h-4 w-4 text-primary" />
             <span>نیاز به تأیید کاربر (پیش‌نویس اقدام)</span>
           </div>
-          <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-500/40 bg-amber-500/10">
+          <Badge variant="outline" className="text-[10px] text-warning border-warning/40 bg-warning/10">
             در انتظار تأیید
           </Badge>
         </div>

@@ -19,6 +19,7 @@ import {
   PhoneCall,
   CheckSquare,
   Users,
+  Trash2,
 } from "lucide-react";
 import { apiFetch, getApiErrorMessage } from "@/lib/api";
 import { toPersianDigits } from "@/lib/formatters";
@@ -27,6 +28,16 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Sheet,
   SheetContent,
@@ -44,6 +55,8 @@ interface LeadDetailSheetProps {
   onReject: (lead: any) => void;
   onStatusChange: (leadId: string, status: string) => void;
   onLeadUpdated?: (updatedLead: any) => void;
+  canDelete?: boolean;
+  onDelete?: (lead: any) => void;
 }
 
 const activityTypeMeta: Record<string, { label: string; icon: any; color: string }> = {
@@ -61,12 +74,15 @@ export function LeadDetailSheet({
   onReject,
   onStatusChange,
   onLeadUpdated,
+  canDelete = false,
+  onDelete,
 }: LeadDetailSheetProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const [notes, setNotes] = useState("");
   const [savingNotes, setSavingNotes] = useState(false);
+  const [pendingStatusConfirm, setPendingStatusConfirm] = useState<"contacted" | "qualified" | null>(null);
 
   useEffect(() => {
     if (lead) {
@@ -159,9 +175,9 @@ export function LeadDetailSheet({
                 اولویت: {priorityMeta.label}
               </Badge>
             </div>
-            {lead.assigned_to && (
+            {(lead.assigned_to_name || lead.assigned_to?.full_name) && (
               <span className="text-[11px] text-muted-foreground font-bold">
-                مسئول: {lead.assigned_to.full_name}
+                مسئول: {lead.assigned_to_name || lead.assigned_to?.full_name}
               </span>
             )}
           </div>
@@ -248,7 +264,7 @@ export function LeadDetailSheet({
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => onStatusChange(lead.id, "contacted")}
+                onClick={() => setPendingStatusConfirm("contacted")}
                 className="text-xs font-bold"
               >
                 تماس اولیه
@@ -259,14 +275,69 @@ export function LeadDetailSheet({
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => onStatusChange(lead.id, "qualified")}
+                onClick={() => setPendingStatusConfirm("qualified")}
                 className="text-xs font-bold text-warning"
               >
                 واجد شرایط
               </Button>
             )}
+
+            {canDelete && onDelete && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isConverted}
+                onClick={() => onDelete(lead)}
+                aria-label={`حذف سرنخ ${lead.full_name}`}
+                title={
+                  isConverted
+                    ? "امکان حذف سرنخ تبدیل‌شده به مشتری وجود ندارد"
+                    : "انتقال سرنخ به سطل بازیافت"
+                }
+                className="gap-1.5 text-xs font-bold text-destructive hover:bg-destructive/10"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>حذف سرنخ</span>
+              </Button>
+            )}
           </div>
         </div>
+
+        {/* Pre-action confirmation dialog for quick status change (FR-025) */}
+        <AlertDialog
+          open={pendingStatusConfirm !== null}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) setPendingStatusConfirm(null);
+          }}
+        >
+          <AlertDialogContent dir="rtl" className="text-start">
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {pendingStatusConfirm === "contacted"
+                  ? "تایید ثبت تماس اولیه"
+                  : "تایید تغییر وضعیت به واجد شرایط"}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                آیا از تغییر وضعیت سرنخ «{lead.full_name}» به «
+                {pendingStatusConfirm === "contacted" ? "تماس اولیه" : "واجد شرایط"}» اطمینان دارید؟
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>انصراف</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  if (pendingStatusConfirm) {
+                    onStatusChange(lead.id, pendingStatusConfirm);
+                    setPendingStatusConfirm(null);
+                  }
+                }}
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                تایید و ثبت
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {/* Editable Notes Section */}
         <div className="space-y-2">

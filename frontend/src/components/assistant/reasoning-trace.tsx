@@ -30,7 +30,7 @@ export function ReasoningTrace({ trace, className }: ReasoningTraceProps) {
     <Collapsible
       open={isOpen}
       onOpenChange={setIsOpen}
-      className={cn("w-full font-vazirmatn text-right mb-2", className)}
+      className={cn("w-full font-vazirmatn text-start mb-2", className)}
       dir="rtl"
     >
       <CollapsibleTrigger

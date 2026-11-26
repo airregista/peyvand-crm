@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { MoneyField } from "@/components/shared/money-field";
 import { apiFetch, getApiErrorMessage } from "@/lib/api";
 import { useToast } from "@/lib/use-toast";
-import { Target, Loader2 } from "lucide-react";
+import { Target, Loader2, AlertCircle } from "lucide-react";
 
 export interface EditUserQuotaDialogProps {
   open: boolean;
@@ -36,6 +36,7 @@ export function EditUserQuotaDialog({
   onSuccess,
 }: EditUserQuotaDialogProps) {
   const [quota, setQuota] = useState<number>(currentQuota ?? 0);
+  const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -43,23 +44,21 @@ export function EditUserQuotaDialog({
   useEffect(() => {
     if (open) {
       setQuota(currentQuota ?? 0);
+      setError(null);
     }
   }, [open, currentQuota]);
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (quota <= 0) {
-      toast({
-        title: "خطا در ثبت سهمیه",
-        description: "مبلغ سهمیه باید مقداری مثبت و بزرگتر از صفر باشد.",
-        variant: "destructive",
-      });
+    setError(null);
+    if (!Number.isFinite(quota) || quota < 0) {
+      setError("مبلغ سهمیه نمی‌تواند منفی باشد.");
       return;
     }
 
     setIsSubmitting(true);
     try {
-      await apiFetch(`/analytics/quotas/${userId}`, {
+      await apiFetch(`/reporting/users/${userId}/quota`, {
         method: "PUT",
         body: JSON.stringify({ monthly_quota: quota }),
       });
@@ -77,11 +76,7 @@ export function EditUserQuotaDialog({
       onSuccess?.(quota);
       onOpenChange(false);
     } catch (err) {
-      toast({
-        title: "خطا در ذخیره‌سازی سهمیه",
-        description: getApiErrorMessage(err),
-        variant: "destructive",
-      });
+      setError(getApiErrorMessage(err, "خطا در ذخیره‌سازی سهمیه ماهانه"));
     } finally {
       setIsSubmitting(false);
     }
@@ -89,8 +84,8 @@ export function EditUserQuotaDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[420px] font-vazirmatn text-right" dir="rtl">
-        <DialogHeader className="text-right">
+      <DialogContent className="sm:max-w-[420px] font-vazirmatn text-start" dir="rtl">
+        <DialogHeader className="text-start">
           <div className="flex items-center gap-2 mb-1">
             <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
               <Target className="h-4 w-4" />
@@ -104,7 +99,18 @@ export function EditUserQuotaDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-2">
+          {error && (
+            <div
+              role="alert"
+              aria-live="polite"
+              className="flex items-center gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-bold"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
           <div className="p-3 rounded-xl bg-muted/30 border border-border/50 text-xs text-foreground flex items-center justify-between">
             <span className="text-muted-foreground">کارشناس فروش:</span>
             <span className="font-bold">{userName}</span>
@@ -114,10 +120,12 @@ export function EditUserQuotaDialog({
             <MoneyField
               label="سهمیه فروش هدف (تومان)"
               value={quota}
-              onChange={(val) => setQuota(val)}
+              onChange={(val) => {
+                setQuota(val);
+                if (error) setError(null);
+              }}
               placeholder="مثال: ۵۰,۰۰۰,۰۰۰"
               currencyLabel="تومان"
-              required
             />
           </div>
 
@@ -133,7 +141,7 @@ export function EditUserQuotaDialog({
             </Button>
             <Button
               type="submit"
-              disabled={isSubmitting || quota <= 0}
+              disabled={isSubmitting}
               className="text-xs font-bold"
             >
               {isSubmitting ? (

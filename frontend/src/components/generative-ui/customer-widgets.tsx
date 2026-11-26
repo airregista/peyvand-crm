@@ -26,7 +26,7 @@ export function CustomerSummaryCard({
   const acts = data?.recent_activities || [];
 
   return (
-    <Card className="w-full font-vazirmatn text-right border-border bg-card shadow-sm" dir="rtl">
+    <Card className="w-full font-vazirmatn text-start border-border bg-card shadow-sm" dir="rtl">
       <CardHeader className="p-3.5 pb-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
@@ -76,7 +76,7 @@ export function CustomerSummaryCard({
             {acts.slice(0, 3).map((act, idx) => (
               <div key={idx} className="flex items-center justify-between text-[11px] text-muted-foreground">
                 <div className="flex items-center gap-1.5 truncate">
-                  <CheckCircle2 className={`h-3 w-3 ${act.is_done ? "text-emerald-500" : "text-muted-foreground/60"}`} />
+                  <CheckCircle2 className={`h-3 w-3 ${act.is_done ? "text-success" : "text-muted-foreground/60"}`} />
                   <span className="truncate">{act.title}</span>
                 </div>
                 {act.date && <span>{toPersianDigits(act.date.substring(0, 10))}</span>}
