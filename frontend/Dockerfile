@@ -1,20 +1,18 @@
+# Standard build: npm ci + next build inside the container. The host-prebuilt
+# node_modules/.next workaround (host-node-modules context) was for a poisoned
+# local Windows network; CI/VPS builds use this path directly.
+# shortcut: build arg NEXT_PUBLIC_API_URL must be passed (Next inlines it at build time)
 FROM node:20-alpine AS runner
 
 WORKDIR /app
 
 ENV NODE_ENV=production
 
-# Poisoned/flaky-network workaround: npm ci inside the build keeps dying on large
-# tarballs (ECONNRESET at 40-110s) and next/font tries to download from fonts.googleapis.com
-# during build. The host builds the static pages (npm run build on host) and supplies
-# node_modules and .next directly into the image.
-# shortcut: requires `npm ci --prefix frontend && npm run build --prefix frontend` on the host before `docker compose build`
-COPY package.json package-lock.json next.config.mjs ./
-COPY --from=host-node-modules / ./node_modules
-COPY fix-bins.cjs ./
-RUN node /app/fix-bins.cjs
-COPY .next ./.next
-COPY public ./public
+COPY package.json package-lock.json next.config.mjs fix-bins.cjs ./
+RUN npm ci
+
+COPY . .
+RUN npm run build
 
 EXPOSE 3000
 
