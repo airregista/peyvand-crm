@@ -6,6 +6,11 @@ FROM node:20-alpine AS runner
 
 WORKDIR /app
 
+# Compose passes NEXT_PUBLIC_API_URL (see docker-compose.yml build.args);
+# without this ARG declaration the value never reaches the build.
+ARG NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+
 # devDependencies (tailwind, typescript, ...) are needed for the build —
 # npm ci must run before NODE_ENV=production, or with --include=dev
 COPY package.json package-lock.json next.config.mjs ./
