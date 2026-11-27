@@ -172,7 +172,7 @@ peyvand-crm/
 
 1. **Clone the repository and configure environment variables:**
    ```bash
-   git clone https://github.com/<your-username>/peyvand-crm.git
+   git clone https://github.com/airregista/peyvand-crm.git
    cd peyvand-crm
    cp .env.example .env
    ```
