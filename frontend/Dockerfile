@@ -6,10 +6,12 @@ FROM node:20-alpine AS runner
 
 WORKDIR /app
 
-ENV NODE_ENV=production
+# devDependencies (tailwind, typescript, ...) are needed for the build —
+# npm ci must run before NODE_ENV=production, or with --include=dev
+COPY package.json package-lock.json next.config.mjs ./
+RUN npm ci --include=dev
 
-COPY package.json package-lock.json next.config.mjs fix-bins.cjs ./
-RUN npm ci
+ENV NODE_ENV=production
 
 COPY . .
 RUN npm run build
