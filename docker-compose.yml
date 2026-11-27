@@ -36,6 +36,9 @@ services:
     build: ./backend
     container_name: peyvand_backend
     restart: unless-stopped
+    # Pass through all gateway/AI keys from the root .env (compose only exposes
+    # vars listed under `environment:` — pydantic-settings reads the rest here).
+    env_file: .env
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-crm_user}:${POSTGRES_PASSWORD:-crm_pass}@postgres:5432/${POSTGRES_DB:-crm_db}
       REDIS_URL: redis://redis:6379/0
@@ -64,6 +67,7 @@ services:
     restart: unless-stopped
     entrypoint: []
     command: ["python", "-m", "arq", "app.workers.worker.WorkerSettings"]
+    env_file: .env
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-crm_user}:${POSTGRES_PASSWORD:-crm_pass}@postgres:5432/${POSTGRES_DB:-crm_db}
       REDIS_URL: redis://redis:6379/0
