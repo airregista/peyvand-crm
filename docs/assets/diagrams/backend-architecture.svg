@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" fill="none">
+  <title>Peyvand CRM — Backend &amp; System Architecture</title>
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="960" y2="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1120" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+    <marker id="arrowLime" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C4F91A" />
+    </marker>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B" />
+    </marker>
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8" />
+    </marker>
+  </defs>
+
+  <!-- Background Card -->
+  <rect width="960" height="560" rx="16" fill="url(#bgGrad)" stroke="#1E293B" stroke-width="1.5" />
+
+  <!-- Header -->
+  <text x="36" y="42" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="20" font-weight="700" fill="#F8FAFC">Peyvand CRM — System &amp; Backend Architecture</text>
+  <text x="36" y="64" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" fill="#94A3B8">Async FastAPI + PostgreSQL 16 + Redis 7 + ARQ Worker + LangGraph ReAct AI</text>
+  <rect x="810" y="28" width="114" height="26" rx="13" fill="#1E293B" stroke="#C4F91A" stroke-width="1" />
+  <text x="867" y="45" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="600" fill="#C4F91A">API v1 • 13 Routers</text>
+
+  <!-- 1. Frontend Client Box -->
+  <rect x="36" y="96" width="210" height="176" rx="12" fill="#111827" stroke="#334155" stroke-width="1.5" />
+  <rect x="36" y="96" width="210" height="34" rx="12" fill="#1E293B" />
+  <rect x="36" y="118" width="210" height="12" fill="#1E293B" />
+  <circle cx="54" cy="113" r="4.5" fill="#C4F91A" />
+  <text x="66" y="117" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#F8FAFC">Frontend Client (:3000)</text>
+  <text x="52" y="152" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#E2E8F0">Next.js 16 (App Router)</text>
+  <text x="52" y="172" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#94A3B8">• React 19 + TypeScript + RTL</text>
+  <text x="52" y="190" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#94A3B8">• Tailwind + shadcn/ui + Recharts</text>
+  <text x="52" y="208" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#94A3B8">• TanStack Query + Generative UI</text>
+  <text x="52" y="226" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#94A3B8">• HttpOnly Cookies + CSRF Header</text>
+  <text x="52" y="252" font-family="Inter, system-ui, sans-serif" font-size="10.5" fill="#38BDF8">REST JSON + SSE Live Streams</text>
+
+  <!-- Arrow Client -> FastAPI -->
+  <line x1="246" y1="184" x2="298" y2="184" stroke="#C4F91A" stroke-width="2" marker-end="url(#arrowLime)" />
+  <text x="272" y="174" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#C4F91A">HTTP</text>
+
+  <!-- 2. FastAPI Core Box -->
+  <rect x="304" y="96" width="352" height="288" rx="12" fill="#111827" stroke="#C4F91A" stroke-width="1.5" />
+  <rect x="304" y="96" width="352" height="34" rx="12" fill="#1E293B" />
+  <rect x="304" y="118" width="352" height="12" fill="#1E293B" />
+  <circle cx="322" cy="113" r="4.5" fill="#C4F91A" />
+  <text x="334" y="117" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#F8FAFC">FastAPI Backend (:8000)</text>
+
+  <!-- Middleware Strip -->
+  <rect x="320" y="142" width="320" height="44" rx="8" fill="#0F172A" stroke="#334155" stroke-width="1" />
+  <text x="332" y="159" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#C4F91A">Middleware &amp; Security Layer</text>
+  <text x="332" y="176" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">CORS • CSRF Cookie Guard • X-Request-ID • 3-Tier RBAC</text>
+
+  <!-- API Routers Grid -->
+  <rect x="320" y="198" width="320" height="106" rx="8" fill="#0F172A" stroke="#334155" stroke-width="1" />
+  <text x="332" y="216" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#38BDF8">13 Domain Routers (/api/v1/*)</text>
+  <text x="332" y="236" font-family="Inter, system-ui, sans-serif" font-size="10.5" fill="#CBD5E1">• auth (OTP/JWT)   • leads        • customers &amp; companies</text>
+  <text x="332" y="254" font-family="Inter, system-ui, sans-serif" font-size="10.5" fill="#CBD5E1">• deals (Kanban)   • activities   • reporting (SSE + CSV)</text>
+  <text x="332" y="272" font-family="Inter, system-ui, sans-serif" font-size="10.5" fill="#CBD5E1">• campaigns        • automations  • ai-agent (LangGraph)</text>
+  <text x="332" y="290" font-family="Inter, system-ui, sans-serif" font-size="10.5" fill="#CBD5E1">• notifications    • attachments  • trash (soft-delete) • settings</text>
+
+  <!-- Service Layer -->
+  <rect x="320" y="316" width="320" height="54" rx="8" fill="#0F172A" stroke="#334155" stroke-width="1" />
+  <text x="332" y="334" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#E2E8F0">Async Service Layer &amp; Providers</text>
+  <text x="332" y="352" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">SQLAlchemy 2 Async • O(1) Streaming CSV • Kavenegar / SMS.ir / Pakat</text>
+
+  <!-- 3. AI Agent Box (Top Right) -->
+  <rect x="708" y="96" width="216" height="176" rx="12" fill="#111827" stroke="#38BDF8" stroke-width="1.5" />
+  <rect x="708" y="96" width="216" height="34" rx="12" fill="#1E293B" />
+  <rect x="708" y="118" width="216" height="12" fill="#1E293B" />
+  <circle cx="726" cy="113" r="4.5" fill="#38BDF8" />
+  <text x="738" y="117" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#F8FAFC">AI Copilot (LangGraph)</text>
+  <text x="724" y="152" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="600" fill="#38BDF8">ReAct Reasoning Graph</text>
+  <text x="724" y="172" font-family="Inter, system-ui, sans-serif" font-size="10.5" fill="#94A3B8">• Gemini / OpenAI Adapters</text>
+  <text x="724" y="190" font-family="Inter, system-ui, sans-serif" font-size="10.5" fill="#94A3B8">• Offline Keyword Fallback</text>
+  <text x="724" y="208" font-family="Inter, system-ui, sans-serif" font-size="10.5" fill="#94A3B8">• RBAC-Filtered Tool Registry</text>
+  <text x="724" y="226" font-family="Inter, system-ui, sans-serif" font-size="10.5" fill="#94A3B8">• Staged Action Cards (HITL)</text>
+  <text x="724" y="250" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#C4F91A">Prompt Boundary Guarded</text>
+
+  <!-- Arrow FastAPI <-> AI Agent -->
+  <line x1="656" y1="184" x2="702" y2="184" stroke="#38BDF8" stroke-width="2" marker-end="url(#arrowCyan)" />
+
+  <!-- 4. PostgreSQL 16 Box (Bottom Left) -->
+  <rect x="36" y="416" width="276" height="114" rx="12" fill="#111827" stroke="#334155" stroke-width="1.5" />
+  <rect x="36" y="416" width="276" height="32" rx="12" fill="#1E293B" />
+  <rect x="36" y="436" width="276" height="12" fill="#1E293B" />
+  <circle cx="54" cy="432" r="4.5" fill="#60A5FA" />
+  <text x="66" y="436" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#F8FAFC">PostgreSQL 16 (:5432)</text>
+  <text x="52" y="468" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#CBD5E1">• asyncpg + SQLAlchemy 2 Async</text>
+  <text x="52" y="486" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#94A3B8">• Alembic Migrations (0001–0008)</text>
+  <text x="52" y="504" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#94A3B8">• Partial Unique Indexes &amp; Soft Delete</text>
+
+  <!-- 5. Redis 7 Box (Bottom Center) -->
+  <rect x="342" y="416" width="276" height="114" rx="12" fill="#111827" stroke="#334155" stroke-width="1.5" />
+  <rect x="342" y="416" width="276" height="32" rx="12" fill="#1E293B" />
+  <rect x="342" y="436" width="276" height="12" fill="#1E293B" />
+  <circle cx="360" cy="432" r="4.5" fill="#F87171" />
+  <text x="372" y="436" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#F8FAFC">Redis 7 (:6379)</text>
+  <text x="358" y="468" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#CBD5E1">• OTP Codes (120s TTL + Rate Limit)</text>
+  <text x="358" y="486" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#94A3B8">• JWT JTI Logout Denylist</text>
+  <text x="358" y="504" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#94A3B8">• ARQ Job Broker &amp; Delayed Queue</text>
+
+  <!-- 6. ARQ Worker Box (Bottom Right) -->
+  <rect x="648" y="416" width="276" height="114" rx="12" fill="#111827" stroke="#C4F91A" stroke-width="1.5" />
+  <rect x="648" y="416" width="276" height="32" rx="12" fill="#1E293B" />
+  <rect x="648" y="436" width="276" height="12" fill="#1E293B" />
+  <circle cx="666" cy="432" r="4.5" fill="#C4F91A" />
+  <text x="678" y="436" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#F8FAFC">ARQ Async Worker</text>
+  <text x="664" y="468" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#CBD5E1">• send_sms_task / send_email_task</text>
+  <text x="664" y="486" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#94A3B8">• dispatch_campaign_batch</text>
+  <text x="664" y="504" font-family="Inter, system-ui, sans-serif" font-size="11" fill="#94A3B8">• execute_delayed_action_task</text>
+
+  <!-- Connectors to Data Layer -->
+  <path d="M 380 384 L 380 400 L 174 400 L 174 410" stroke="#64748B" stroke-width="1.75" marker-end="url(#arrowSlate)" />
+  <line x1="480" y1="384" x2="480" y2="410" stroke="#64748B" stroke-width="1.75" marker-end="url(#arrowSlate)" />
+  <line x1="618" y1="473" x2="642" y2="473" stroke="#C4F91A" stroke-width="2" marker-end="url(#arrowLime)" />
+  <path d="M 786 416 L 786 400 L 290 400 L 290 410" stroke="#64748B" stroke-width="1.25" stroke-dasharray="4 4" />
+</svg>

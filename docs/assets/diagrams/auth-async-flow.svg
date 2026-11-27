@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" fill="none">
+  <title>Peyvand CRM — Auth Security &amp; Automation Pipeline</title>
+  <defs>
+    <linearGradient id="bgGrad2" x1="0" y1="0" x2="960" y2="440" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1120" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+    <marker id="arrLime" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C4F91A" />
+    </marker>
+    <marker id="arrCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8" />
+    </marker>
+  </defs>
+
+  <rect width="960" height="440" rx="16" fill="url(#bgGrad2)" stroke="#1E293B" stroke-width="1.5" />
+
+  <text x="36" y="40" font-family="Inter, system-ui, sans-serif" font-size="18" font-weight="700" fill="#F8FAFC">Core Backend Pipelines: Authentication &amp; Event Automation</text>
+
+  <!-- LANE 1: OTP + JWT + Security -->
+  <rect x="36" y="64" width="888" height="162" rx="12" fill="#111827" stroke="#334155" stroke-width="1.2" />
+  <text x="54" y="88" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#38BDF8">1. Passwordless OTP Auth, HttpOnly Cookies &amp; Token Revocation</text>
+
+  <!-- Step 1 -->
+  <rect x="54" y="106" width="150" height="96" rx="8" fill="#0F172A" stroke="#334155" />
+  <text x="68" y="128" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#F8FAFC">Request OTP</text>
+  <text x="68" y="146" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">POST /auth/request-otp</text>
+  <text x="68" y="164" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">Iranian mobile regex</text>
+  <text x="68" y="182" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#38BDF8">Redis rate-limit check</text>
+
+  <line x1="204" y1="154" x2="226" y2="154" stroke="#38BDF8" stroke-width="2" marker-end="url(#arrCyan)" />
+
+  <!-- Step 2 -->
+  <rect x="232" y="106" width="150" height="96" rx="8" fill="#0F172A" stroke="#334155" />
+  <text x="246" y="128" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#F8FAFC">Redis + SMS</text>
+  <text x="246" y="146" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">5-digit OTP (120s TTL)</text>
+  <text x="246" y="164" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">Kavenegar VerifyLookup</text>
+  <text x="246" y="182" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">or SMS.ir SendVerify</text>
+
+  <line x1="382" y1="154" x2="404" y2="154" stroke="#38BDF8" stroke-width="2" marker-end="url(#arrCyan)" />
+
+  <!-- Step 3 -->
+  <rect x="410" y="106" width="150" height="96" rx="8" fill="#0F172A" stroke="#334155" />
+  <text x="424" y="128" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#F8FAFC">Verify &amp; Issue JWT</text>
+  <text x="424" y="146" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">POST /auth/verify-otp</text>
+  <text x="424" y="164" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">HS256 Access + Refresh</text>
+  <text x="424" y="182" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#C4F91A">HttpOnly Cookie Set</text>
+
+  <line x1="560" y1="154" x2="582" y2="154" stroke="#38BDF8" stroke-width="2" marker-end="url(#arrCyan)" />
+
+  <!-- Step 4 -->
+  <rect x="588" y="106" width="150" height="96" rx="8" fill="#0F172A" stroke="#334155" />
+  <text x="602" y="128" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#F8FAFC">RBAC &amp; CSRF Guard</text>
+  <text x="602" y="146" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">admin / manager / agent</text>
+  <text x="602" y="164" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">Blocks simple-type</text>
+  <text x="602" y="182" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">cross-origin form posts</text>
+
+  <line x1="738" y1="154" x2="760" y2="154" stroke="#38BDF8" stroke-width="2" marker-end="url(#arrCyan)" />
+
+  <!-- Step 5 -->
+  <rect x="766" y="106" width="140" height="96" rx="8" fill="#0F172A" stroke="#334155" />
+  <text x="780" y="128" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#F8FAFC">Secure Logout</text>
+  <text x="780" y="146" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">JTI added to Redis</text>
+  <text x="780" y="164" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">token denylist until</text>
+  <text x="780" y="182" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#F87171">token expiration</text>
+
+  <!-- LANE 2: Automation + ARQ -->
+  <rect x="36" y="246" width="888" height="162" rx="12" fill="#111827" stroke="#334155" stroke-width="1.2" />
+  <text x="54" y="270" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#C4F91A">2. Event-Driven Automation Engine &amp; ARQ Background Queue</text>
+
+  <!-- Step 1 -->
+  <rect x="54" y="288" width="150" height="96" rx="8" fill="#0F172A" stroke="#334155" />
+  <text x="68" y="310" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#F8FAFC">CRM Domain Event</text>
+  <text x="68" y="328" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">Lead Created</text>
+  <text x="68" y="346" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">Deal Stage Changed</text>
+  <text x="68" y="364" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">Activity Completed</text>
+
+  <line x1="204" y1="336" x2="226" y2="336" stroke="#C4F91A" stroke-width="2" marker-end="url(#arrLime)" />
+
+  <!-- Step 2 -->
+  <rect x="232" y="288" width="150" height="96" rx="8" fill="#0F172A" stroke="#334155" />
+  <text x="246" y="310" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#F8FAFC">Rule &amp; Condition</text>
+  <text x="246" y="328" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">Match active rules</text>
+  <text x="246" y="346" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">Evaluate AND/OR rules</text>
+  <text x="246" y="364" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#C4F91A">3-Layer Loop Guard</text>
+
+  <line x1="382" y1="336" x2="404" y2="336" stroke="#C4F91A" stroke-width="2" marker-end="url(#arrLime)" />
+
+  <!-- Step 3 -->
+  <rect x="410" y="288" width="150" height="96" rx="8" fill="#0F172A" stroke="#334155" />
+  <text x="424" y="310" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#F8FAFC">ARQ Redis Queue</text>
+  <text x="424" y="328" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">Immediate or delayed</text>
+  <text x="424" y="346" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">max_jobs = 10</text>
+  <text x="424" y="364" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">job_timeout = 300s</text>
+
+  <line x1="560" y1="336" x2="582" y2="336" stroke="#C4F91A" stroke-width="2" marker-end="url(#arrLime)" />
+
+  <!-- Step 4 -->
+  <rect x="588" y="288" width="150" height="96" rx="8" fill="#0F172A" stroke="#334155" />
+  <text x="602" y="310" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#F8FAFC">Execute Action</text>
+  <text x="602" y="328" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">Send SMS / Email</text>
+  <text x="602" y="346" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">Create Follow-up Task</text>
+  <text x="602" y="364" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">Batch Campaign Send</text>
+
+  <line x1="738" y1="336" x2="760" y2="336" stroke="#C4F91A" stroke-width="2" marker-end="url(#arrLime)" />
+
+  <!-- Step 5 -->
+  <rect x="766" y="288" width="140" height="96" rx="8" fill="#0F172A" stroke="#334155" />
+  <text x="780" y="310" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#F8FAFC">Audit &amp; Notify</text>
+  <text x="780" y="328" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">automation_logs</text>
+  <text x="780" y="346" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#94A3B8">campaign delivery log</text>
+  <text x="780" y="364" font-family="Inter, system-ui, sans-serif" font-size="10" fill="#38BDF8">Real-time UI bell</text>
+</svg>
